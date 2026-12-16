@@ -975,7 +975,7 @@ Object.assign(I18N_EN,{
 'تعذّر التصحيح: ':'Could not mark it: ',
 'حدث خطأ: ':'Something went wrong: ',
 'الاسم: ':'Name: ',
-'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.'
+'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.','جاري التلخيص...':'Summarising…','جاري التلخيص':'Summarising','جاري إنشاء الامتحان':'Building the exam','جاري التحضير...':'Getting ready…','جاري الشرح...':'Explaining…','جاري قراءة':'Reading','ارفع ملفًا أو الصق نصًا أولًا.':'Upload a file or paste some text first.','مفيش أسئلة رجعت من المادة. جرّب تاني':'No questions came back from the material. Try again','حاول مرة أخرى':'try again','حاول تاني':'try again','فشل الطلب (':'Request failed (','تعذّر الرد:':'No reply: ','تعذّر الشرح:':'Could not explain it: ','تعذّر:':'Could not: ','حصلت مشكلة في الدفع. جرّب تاني.':'Something went wrong with the payment. Try again.','صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول':'Unsupported format. Convert it to PDF or TXT first','مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PDF reader library did not load. Check your connection and try again','مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The Word reader library did not load. Check your connection and try again','مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PowerPoint reader library did not load. Check your connection and try again','مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول':'No readable text. If the file is a scanned image it needs OCR first','ملخص المادة':'Study summary','مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips','الإجابة النموذجية:':'Model answer: ','الدرجة:':'Score: ','ناقص:':'Missing: ','نقاط ناقصة':'Missing points','الطالب':'Student','اليوم':'Day','عدد الأسئلة:':'Number of questions:','عدد الأيام المتاحة':'Days available','ساعات المذاكرة يوميًا':'Study hours per day','الصعوبة':'Difficulty','مبسط جدًا (للمراجعة السريعة)':'Very simple (quick revision)','خطة المذاكرة':'Study plan','الإجابة:':'Answer: ','كويس. ارجع لمصطلحات الملخص وجرّب «مرشد الحفظ» في النقاط اللي غلطت فيها.':'Good. Go back to the summary key terms and try the memory mentor on the points you missed.','مستواك قوي. جرّب امتحان بمستوى «صعب» أو روح للمرشدين لبطاقات مراجعة سريعة.':'Strong level. Try an exam at "hard" level, or go to the mentors for quick revision cards.','محتاج مراجعة. اقرأ الملخص تاني، واسأل «مرشد الأسئلة» يشرحلك النقط اللي غلطت فيها، وبعدين أعد الامتحان.':'A review pass would help. Read the summary again, ask the question mentor to explain the points you missed, then retake the exam.'
 });
 function PT(ar,en){return LANG==='ar'?ar:en}
 function trOpt(o){if(LANG==='ar')return o;return o==='صح'?'True':o==='خطأ'?'False':o}
@@ -994,7 +994,12 @@ const I18N_PATTERNS=[
  [/^اشتراكك شغّال لحد (.+)$/,'Your subscription is active until $1.'],
  [/^اشتراكك خلص في (.+)$/,'Your subscription ended on $1. Renew from the plans below.'],
  [/^اختار باقة عشان تفعّل الاشتراك\. الدفع بيتم بـ Pi جوه متصفح Pi\.$/,'Pick a plan to turn the subscription on. Payment happens in Pi inside the Pi Browser.'],
- [/^من (\d+) سؤال$/,'of $1 questions'],
+ [/^من (\d+) سؤال$/,'of $1 questions']
+ [/^حدث خطأ: (.+)$/,'Something went wrong: $1'],
+ [/^تعذّر التصحيح: (.+)$/,'Could not mark it: $1'],
+ [/^تعذّر الرد: (.+)$/,'No reply: $1'],
+ [/^تعذّر الشرح: (.+)$/,'Could not explain it: $1'],
+ [/^فشل الطلب \((.+)\)$/,'Request failed ($1)'],,
  [/ · عدد الأسئلة: (\d+)$/,' · Questions: $1'],
  [/^الإجابة: (.+)$/,'Answer: $1'],
  [/^إجابة نموذجية: (.+)$/,'Model answer: $1'],
