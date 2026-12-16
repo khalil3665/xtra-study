@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "XTRA STUDY — لخّص منهجك وامتحن نفسك",
+  "short_name": "XTRA STUDY",
+  "description": "ارفع المحاضرات أو الكتاب، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f4f3fb",
+  "theme_color": "#f4f3fb",
+  "categories": ["education", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
