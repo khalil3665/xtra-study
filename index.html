@@ -328,7 +328,7 @@ a{color:var(--brand)}
  <div id="mres"></div>
 </section>
 
-<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a></div>
+<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1072,11 +1072,18 @@ function autoDir(root){
  new MutationObserver(function(){autoDir(el)}).observe(el,{childList:true,subtree:true});
  autoDir(el);
 });
+function syncLegalLinks(){
+ const map=LANG==='en'?{privacy:'/privacy-en',terms:'/terms-en'}:{privacy:'/privacy',terms:'/terms'};
+ document.querySelectorAll('a[data-doc]').forEach(function(a){
+  const k=a.getAttribute('data-doc');
+  if(map[k])a.setAttribute('href',map[k]);
+ });
+}
 function applyLang(){
  document.documentElement.lang=LANG;
  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
  document.title=LANG==='ar'?'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself';
- i18nTree(document.body);
+ i18nTree(document.body);syncLegalLinks();
  const sw=document.getElementById('langSwitch');
  if(sw)sw.textContent=LANG==='ar'?'English':'عربي';
  try{localStorage.setItem('xs_lang',LANG)}catch(_){}
