@@ -5,11 +5,20 @@
 <title>XTRA STUDY — لخّص منهجك وامتحن نفسك</title>
 <meta name="description" content="XTRA STUDY is a study app. You upload lecture notes or textbooks (PDF, Word, PowerPoint, text), get a simplified summary, and generate an exam with true/false, multiple-choice and essay questions.">
 <meta name="theme-color" content="#5b3df5">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="XTRA STUDY — لخّص منهجك وامتحن نفسك">
 <meta property="og:description" content="ارفع المحاضرات أو الكتاب، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج.">
 <meta property="og:locale" content="ar_KW">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://xtra-study.vercel.app/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="XTRA STUDY">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xtra-study.vercel.app/assets/og-image.png">
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -56,7 +65,8 @@ body{margin:0;background:
 .hero:before{width:220px;height:220px;top:-120px;left:-60px}
 .hero:after{width:150px;height:150px;bottom:-90px;right:-30px}
 .brandrow{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
-.mark{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.18);display:grid;place-items:center;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.3);flex:0 0 auto}
+.mark{width:52px;height:52px;display:block;flex:0 0 auto}
+.brandrow h1 .wordmark{display:block;height:22px;width:auto;margin-bottom:3px}
 .brandrow h1{font-size:23px;margin:0;letter-spacing:.5px;font-weight:800;line-height:1.3}
 .brandrow h1 span{display:block;font-size:12.5px;font-weight:600;opacity:.88;letter-spacing:0;margin-top:2px}
 .hero p{margin:14px 0 0;text-align:right;font-size:15px;opacity:.95;position:relative;z-index:1;max-width:52ch}
@@ -173,6 +183,8 @@ a{color:var(--brand)}
  .wrap{padding:12px 12px 6px}
  .hero{padding:22px 18px 18px;border-radius:24px}
  .brandrow h1{font-size:20px}
+ .brandrow h1 .wordmark{height:19px}
+ .mark{width:44px;height:44px}
  nav.steps button{font-size:12.5px;gap:6px;padding:9px 4px}
  nav.steps button .n{width:20px;height:20px;font-size:11px}
  .card{padding:16px;border-radius:20px}
@@ -209,14 +221,8 @@ a{color:var(--brand)}
 
 <header class="hero">
  <div class="brandrow">
-  <div class="mark" aria-hidden="true">
-   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/>
-    <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5"/>
-    <path d="M9 8.5h6M9 11.5h4"/>
-   </svg>
-  </div>
-  <h1>XTRA STUDY<span>من منهجك لملخص وامتحان في دقايق</span></h1>
+  <img class="mark" src="assets/logo-mark.webp" alt="" width="52" height="52" decoding="async">
+  <h1><img class="wordmark" src="assets/logo-wordmark.webp" alt="XTRA STUDY" width="130" height="22" decoding="async"><span>من منهجك لملخص وامتحان في دقايق</span></h1>
  </div>
  <p>ارفع المحاضرات أو الكتاب، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج.</p>
  <div class="pills">
