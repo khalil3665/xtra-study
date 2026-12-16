@@ -978,6 +978,7 @@ Object.assign(I18N_EN,{
 'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.'
 });
 function PT(ar,en){return LANG==='ar'?ar:en}
+function trOpt(o){if(LANG==='ar')return o;return o==='صح'?'True':o==='خطأ'?'False':o}
 document.addEventListener('DOMContentLoaded',function(){
  try{var _t=window.todayAr;if(typeof _t==='function'){window.todayAr=function(){if(LANG==='en'){var d=new Date();return d.getDate()+' '+d.toLocaleDateString('en-GB',{month:'long'})+' '+d.getFullYear()}return _t.apply(null,arguments)}}}catch(_){}
 });
@@ -1195,7 +1196,7 @@ function printBlocks(kind,withKey){
   if(q.type==='essay'){
    inner+='<div class="lines">'+'<div class="line"></div>'.repeat(7)+'</div>';
   }else{
-   const opts=q._opts||(q.type==='tf'?['صح','خطأ']:(q.options||[]));
+   const opts=(q._opts||(q.type==='tf'?['صح','خطأ']:(q.options||[]))).map(trOpt);
    inner+='<div class="opts">'+opts.map((o,j)=>'<div class="opt">'+PRINT_LETTERS[j]+') '+escHtml(o)+'</div>').join('')+'</div>';
   }
   inner+='</div>';
@@ -1205,7 +1206,7 @@ function printBlocks(kind,withKey){
   const keyItems=qs.map((q,i)=>{
    let right='';
    if(q.type==='essay')right=PT('إجابة نموذجية: ','Model answer: ')+escHtml(q.answer||'');
-   else if(q.type==='tf')right=PT('الإجابة: ','Answer: ')+escHtml((q._opts||['صح','خطأ'])[q._right||0]||'');
+   else if(q.type==='tf')right=PT('الإجابة: ','Answer: ')+escHtml(trOpt((q._opts||['صح','خطأ'])[q._right||0]||''));
    else right=PT('الإجابة: ','Answer: ')+escHtml((q._opts||q.options||[])[q._right||0]||'');
    const why=q.explanation?' — '+escHtml(q.explanation):'';
    return '<div class="keyitem"><b>'+(i+1)+')</b> '+right+why+'</div>';
