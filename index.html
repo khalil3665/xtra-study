@@ -337,7 +337,7 @@ a{color:var(--brand)}
 <script>
 const $=s=>document.querySelector(s);
 const MAXCHARS=120000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
-const LETTERS=LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D'];
+function letters(){return LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D']}
 let texts={},summary=null;
 
 function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e.addEventListener(a.slice(2),p[a]);else e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e}
@@ -613,7 +613,7 @@ function renderExam(qs,sampled,asked){
     if(bs[right]){bs[right].classList.add('ok');const mk=bs[right].querySelector('.mk');if(mk)mk.textContent='✓'}
     if(j!==right){bs[j].classList.add('bad');const mk=bs[j].querySelector('.mk');if(mk)mk.textContent='✕'}
     exp.classList.remove('hide');if(j!==right)exp.append(explainBtn(q,opts[right]));upd(j===right)}},
-    h('span',{class:'lt'},LETTERS[j]||String(j+1)),h('span',{},o),h('span',{class:'mk'})));
+    h('span',{class:'lt'},letters()[j]||String(j+1)),h('span',{},o),h('span',{class:'mk'})));
   c.append(...bs,exp);
   return c});
  const askedTotal=asked?(asked.tf+asked.mc+asked.es):qs.length;
