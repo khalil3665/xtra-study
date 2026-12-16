@@ -1001,7 +1001,7 @@ function printKind(kind,withKey){
  setTimeout(()=>{root.innerHTML=''},120000);
 }
 function standaloneHtml(doc){
- return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style></head><body><div class="ptools"><button onclick="window.print()">طباعة</button><span>لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.</span></div><div id="printRoot" class="pdoc">'+pagesHtml(doc)+'</div></body></html>';
+ return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">طباعة</button><span>لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.</span></div><div id="printRoot" class="pdoc">'+pagesHtml(doc)+'</div></body></html>';
 }
 function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
