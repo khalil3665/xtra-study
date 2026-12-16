@@ -337,7 +337,7 @@ a{color:var(--brand)}
 <script>
 const $=s=>document.querySelector(s);
 const MAXCHARS=120000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
-const LETTERS=['أ','ب','ج','د','هـ'];
+const LETTERS=LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D'];
 let texts={},summary=null;
 
 function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e.addEventListener(a.slice(2),p[a]);else e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e}
@@ -963,6 +963,24 @@ const I18N_EN={
 'محتاج اشتراك نشط عشان تستخدم المذاكرة.':'You need an active subscription to use this.'
 };
 
+Object.assign(I18N_EN,{
+'صح':'True','خطأ':'False',
+'امتحان XTRA STUDY':'XTRA STUDY exam',
+'مفتاح الإجابة':'Answer key',
+'الإجابات والشرح':'Answers and explanations',
+'امتحان جديد':'New exam',
+'اعرض الإجابة النموذجية':'Show the model answer',
+'صحّح إجابتي':'Mark my answer',
+'مفيش حاجة جاهزة للطباعة لسه.':'Nothing is ready to print yet.',
+'تعذّر التصحيح: ':'Could not mark it: ',
+'حدث خطأ: ':'Something went wrong: ',
+'الاسم: ':'Name: ',
+'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.'
+});
+function PT(ar,en){return LANG==='ar'?ar:en}
+document.addEventListener('DOMContentLoaded',function(){
+ try{var _t=window.todayAr;if(typeof _t==='function'){window.todayAr=function(){if(LANG==='en'){var d=new Date();return d.getDate()+' '+d.toLocaleDateString('en-GB',{month:'long'})+' '+d.getFullYear()}return _t.apply(null,arguments)}}}catch(_){}
+});
 /* patterns for sentences with numbers inside */
 const I18N_PATTERNS=[
  [/^صفحة (\d+) من (\d+)$/,'Page $1 of $2'],
@@ -975,7 +993,11 @@ const I18N_PATTERNS=[
  [/^اشتراكك شغّال لحد (.+)$/,'Your subscription is active until $1.'],
  [/^اشتراكك خلص في (.+)$/,'Your subscription ended on $1. Renew from the plans below.'],
  [/^اختار باقة عشان تفعّل الاشتراك\. الدفع بيتم بـ Pi جوه متصفح Pi\.$/,'Pick a plan to turn the subscription on. Payment happens in Pi inside the Pi Browser.'],
- [/^من (\d+) سؤال$/,'of $1 questions']
+ [/^من (\d+) سؤال$/,'of $1 questions'],
+ [/ · عدد الأسئلة: (\d+)$/,' · Questions: $1'],
+ [/^الإجابة: (.+)$/,'Answer: $1'],
+ [/^إجابة نموذجية: (.+)$/,'Model answer: $1'],
+ [/^الاسم: (.+)$/,'Name: $1']
 ];
 
 let LANG=(function(){
@@ -1106,7 +1128,7 @@ function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/<
 const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function arDate(d){const x=d||new Date();return x.getDate()+' '+AR_MONTHS[x.getMonth()]+' '+x.getFullYear()}
 function todayAr(){return arDate(new Date())}
-const PRINT_LETTERS=['أ','ب','ج','د'];
+const PRINT_LETTERS=LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D'];
 
 const PAGE_CSS=`#printRoot{display:none}
 @page{size:A4;margin:0}
@@ -1161,13 +1183,13 @@ function printBlocks(kind,withKey){
    blocks.push({html:'<h2>نصائح للمذاكرة</h2><ul><li>'+escHtml(S.tips[0])+'</li></ul>'});
    if(S.tips.length>1)blocks.push({html:'<ul>'+S.tips.slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
   }
-  return {label:'ملخص مذاكرة — XTRA STUDY',blocks:blocks};
+  return {label:PT('ملخص مذاكرة — XTRA STUDY','Study summary — XTRA STUDY'),blocks:blocks};
  }
 
  const qs=lastExam;
  if(!qs||!qs.length)return null;
  const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
- blocks.push({newpage:true,html:'<div class="dochead"><h1>امتحان XTRA STUDY</h1><div class="meta">'+escHtml(todayAr())+' · عدد الأسئلة: '+qs.length+'</div></div><div class="note">الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.</div>'});
+ blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('امتحان XTRA STUDY','XTRA STUDY exam')+'</h1><div class="meta">'+escHtml(todayAr())+PT(' · عدد الأسئلة: ',' · Questions: ')+qs.length+'</div><div class="note">'+PT('الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.','Name: ..............................   ·   Write your answer in the space provided, and read each question fully before answering.')+'</div></div>'});
  qs.forEach((q,i)=>{
   let inner='<div class="q"><div class="qhead"><span class="qn">'+(i+1)+')</span><span>'+escHtml(q.q||'')+'</span><span class="qt">'+escHtml(TL[q.type]||'')+'</span></div>';
   if(q.type==='essay'){
@@ -1182,16 +1204,16 @@ function printBlocks(kind,withKey){
  if(withKey){
   const keyItems=qs.map((q,i)=>{
    let right='';
-   if(q.type==='essay')right='إجابة نموذجية: '+escHtml(q.answer||'');
-   else if(q.type==='tf')right='الإجابة: '+escHtml((q._opts||['صح','خطأ'])[q._right||0]||'');
-   else right='الإجابة: '+escHtml((q._opts||q.options||[])[q._right||0]||'');
+   if(q.type==='essay')right=PT('إجابة نموذجية: ','Model answer: ')+escHtml(q.answer||'');
+   else if(q.type==='tf')right=PT('الإجابة: ','Answer: ')+escHtml((q._opts||['صح','خطأ'])[q._right||0]||'');
+   else right=PT('الإجابة: ','Answer: ')+escHtml((q._opts||q.options||[])[q._right||0]||'');
    const why=q.explanation?' — '+escHtml(q.explanation):'';
    return '<div class="keyitem"><b>'+(i+1)+')</b> '+right+why+'</div>';
   });
-  blocks.push({newpage:true,html:'<div class="dochead"><h1>مفتاح الإجابة</h1><div class="meta">XTRA STUDY · '+escHtml(todayAr())+'</div></div><h2>الإجابات والشرح</h2>'+keyItems.slice(0,1).join('')});
+ blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('مفتاح الإجابة','Answer key')+'</h1><div class="meta">XTRA STUDY · '+escHtml(todayAr())+'</div></div><h2>'+PT('الإجابات والشرح','Answers and explanations')+'</h2>'+keyItems.slice(0,1).join('')});
   if(keyItems.length>1)blocks.push({html:keyItems.slice(1).join('')});
  }
- return {label:'امتحان — XTRA STUDY',blocks:blocks};
+ return {label:PT('امتحان — XTRA STUDY','Exam — XTRA STUDY'),blocks:blocks};
 }
 
 function measureBlockHeights(htmls){
@@ -1242,7 +1264,7 @@ function printKind(kind,withKey){
 }
 function standaloneHtml(doc){
  const docDir=LANG==='ar'?'rtl':'ltr';
- return '<!DOCTYPE html><html lang="'+LANG+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">طباعة</button><span>لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
+ return '<!DOCTYPE html><html lang="'+LANG+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">'+PT('طباعة','Print')+'</button><span>'+PT('لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.','If nothing prints, open this file in your device browser and print from there.')+'</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
 }
 function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
