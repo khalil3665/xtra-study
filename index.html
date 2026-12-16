@@ -460,6 +460,7 @@ button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop{touch-action:manipulation}
 .hbtn .hi svg{width:18px;height:18px}
 /* small buttons inside the app */
 .savedbar .lnk{min-height:40px;padding:0 10px;display:inline-flex;align-items:center}
+.savedbar .when{white-space:nowrap}
 .foot a{display:inline-block;padding:8px 4px}
 .sheetx{width:40px;height:40px;font-size:15px;display:grid;place-items:center;top:6px}
 .guide .x{width:40px;height:40px;display:grid;place-items:center;font-size:17px;margin:-6px -8px -6px 0;flex:0 0 auto}
@@ -473,13 +474,14 @@ textarea#paste,textarea.ans,.chatrow input,input[type=text],input[type=password]
 /* the sticky rails respect the notch and the home indicator in an installed app */
 nav.steps{top:calc(env(safe-area-inset-top,0px) + 4px)}
 @media(max-width:560px){
- .hbtn{min-width:44px;min-height:44px;padding:10px}
- .hbtn.lbtn{flex-direction:column;gap:2px}
+ .hbtn{min-width:44px;min-height:44px;padding:6px}
+ .hbtn.lbtn{flex-direction:column;gap:1px}
  nav.steps button{min-height:44px}
  .savedbar{padding:5px 8px}
  .savedbar #savedTxt{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5}
  .actionbar{bottom:env(safe-area-inset-bottom,0px)}
 }
+@media(max-width:345px){.savedbar .when{display:none}}
 /* phones too narrow for four 44px targets beside the brand: actions get their own full-width row */
 @media(max-width:420px){
  .hero{row-gap:10px}
@@ -1263,6 +1265,7 @@ const I18N_EN={
 'لسه مفيش ملخص':'No summary yet',
 'ارفع ملف أو الصق نص في الخطوة الأولى، واضغط «لخّص المحتوى».':'Upload a file or paste text in step one, then tap "Summarise".',
 'نسخ الملخص':'Copy summary','تم النسخ ✓':'Copied ✓',
+'تنزيل الملخص':'Download summary','تم التنزيل ✓':'Downloaded ✓',
 'النسخ غير متاح هنا، حدد النص وانسخه يدويًا':'Copy is not available here. Select the text and copy it manually.',
 'طباعة الملخص':'Print summary','حفظ نسخة للطباعة':'Save a printable copy',
 'اختبر نفسك الآن ←':'Test yourself now →',
