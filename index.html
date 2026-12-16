@@ -153,6 +153,7 @@ ul.pts li{margin:3px 0;color:var(--ink2);font-size:14.5px}
 .tag.tf{background:var(--brand-soft);color:var(--brand)}
 .tag.mcq{background:var(--accent-soft);color:#8a5a00}
 .tag.essay{background:var(--ok-soft);color:var(--ok)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.mcq{color:var(--accent)}}
 :root[data-theme="dark"] .tag.mcq{color:var(--accent)}
 .opt{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--bg);border:1.5px solid var(--line);color:var(--ink);font:inherit;font-size:14.5px;border-radius:14px;padding:11px 13px;margin:8px 0;cursor:pointer;transition:.16s}
 .opt:hover{border-color:var(--brand);background:var(--brand-soft)}
@@ -160,9 +161,13 @@ ul.pts li{margin:3px 0;color:var(--ink2);font-size:14.5px}
 .opt .mk{margin-inline-start:auto;font-weight:800}
 .opt.ok{border-color:var(--ok);background:var(--ok-soft)}
 .opt.ok .lt{background:var(--ok);border-color:var(--ok);color:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .opt.ok .lt{color:#04231a}}
+:root[data-theme="dark"] .opt.ok .lt{color:#04231a}
 .opt.ok .mk{color:var(--ok)}
 .opt.bad{border-color:var(--bad);background:var(--bad-soft)}
 .opt.bad .lt{background:var(--bad);border-color:var(--bad);color:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .opt.bad .lt{color:#2b0b0b}}
+:root[data-theme="dark"] .opt.bad .lt{color:#2b0b0b}
 .opt.bad .mk{color:var(--bad)}
 .opt.locked{cursor:default}
 .exp{font-size:13.5px;color:var(--ink2);background:var(--brand-soft);border-inline-start:3px solid var(--brand);border-radius:0 12px 12px 0;padding:10px 12px;margin-top:10px}
@@ -220,6 +225,20 @@ a{color:var(--brand)}
  --bg:#f6f6f9; --bg2:#f1f0f6; --card:#ffffff; --ink:#15141d; --ink2:#3f3d4b; --mute:#767381;
  --brand:#5b3df5; --brand2:#5b3df5; --brand-soft:#f0eeff; --line:#e9e7f1;
  --r:18px; --shadow:0 1px 2px rgba(17,15,40,.04); --shadow-sm:0 1px 2px rgba(17,15,40,.05);
+ /* surfaces + filled buttons: one token per role so both themes resolve them */
+ --surface:#fbfbfd; --surface-2:#fffbf0; --surface-2-line:#f4e6c8;
+ --drop-bg:#fbfaff; --drop-line:#d6d2e6;
+ --fill:var(--brand); --fill2:var(--brand2);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --surface:#1c1a2e; --surface-2:#241d10; --surface-2-line:#3d3320;
+ --drop-bg:#1b1930; --drop-line:#38345c;
+ --fill:#6b4bf0; --fill2:#7a58f5;
+}}
+:root[data-theme="dark"]{
+ --surface:#1c1a2e; --surface-2:#241d10; --surface-2-line:#3d3320;
+ --drop-bg:#1b1930; --drop-line:#38345c;
+ --fill:#6b4bf0; --fill2:#7a58f5;
 }
 body{background:var(--bg);line-height:1.7}
 .wrap{max-width:720px;padding:14px 16px 48px}
@@ -291,7 +310,7 @@ nav.steps{background:var(--card);border:1px solid var(--line);border-radius:14px
  margin-bottom:14px;box-shadow:var(--shadow);position:sticky;top:6px;z-index:20;backdrop-filter:blur(10px)}
 nav.steps button{border-radius:10px;font-size:13.5px;font-weight:700;color:var(--mute);padding:9px 6px;gap:7px}
 nav.steps button .n{width:20px;height:20px;border-radius:6px;font-size:11.5px;background:var(--bg);color:var(--mute)}
-nav.steps button.on{background:var(--brand);color:#fff;box-shadow:none}
+nav.steps button.on{background:var(--fill);color:#fff;box-shadow:none}
 nav.steps button.on .n{background:rgba(255,255,255,.22);color:#fff}
 nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 
@@ -308,14 +327,14 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 .actionbar .msg{margin:8px 2px 0;text-align:center}
 
 /* dropzone: the obvious thing to do */
-.drop{border:1.5px dashed #d6d2e6;border-radius:16px;padding:30px 16px;background:#fbfaff;color:var(--mute)}
+.drop{border:1.5px dashed var(--drop-line);border-radius:16px;padding:30px 16px;background:var(--drop-bg);color:var(--mute)}
 .drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
 .drop .ico{width:46px;height:46px;border-radius:13px;background:var(--card);border:1px solid var(--line);box-shadow:none}
 .drop b{font-size:15.5px;margin-bottom:4px}
 .chip{background:var(--card);border:1px solid var(--line);color:var(--mute);font-size:11px}
 
 /* buttons: solid, quiet, no glow */
-.btn{background:var(--brand);border-radius:12px;padding:13px 20px;font-size:15px;font-weight:700;
+.btn{background:var(--fill);border-radius:12px;padding:13px 20px;font-size:15px;font-weight:700;
  box-shadow:none;transition:.15s}
 .btn:hover{background:#4d31e0;transform:none;box-shadow:none}
 .btn:active{transform:scale(.995)}
@@ -327,18 +346,18 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
  border-inline-start:4px solid var(--brand);border-radius:14px;padding:16px 18px;margin-bottom:8px}
 .sumhead h2{color:var(--ink);font-size:19px;margin:0 0 6px}
 .sumhead p{color:var(--ink2);opacity:1;font-size:14.5px}
-.sec{background:#fbfbfd;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
-.term{background:#fbfbfd;border:1px solid var(--line)}
-.tip{background:#fffbf0;border:1px solid #f4e6c8}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.term{background:var(--surface);border:1px solid var(--line)}
+.tip{background:var(--surface-2);border:1px solid var(--surface-2-line)}
 
 /* exam + mentor surfaces */
 .qcard{border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
 .score{border-radius:14px;padding:10px 14px;box-shadow:var(--shadow)}
-.opt{border-radius:12px;padding:12px 14px;margin:8px 0;background:#fbfbfd}
+.opt{border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--surface)}
 .opt:hover{background:var(--brand-soft)}
 .bar i{background:var(--brand)}
-.bub.me{background:var(--brand)}
-.mbtn,.fcard{background:#fbfbfd;border-radius:14px}
+.bub.me{background:var(--fill)}
+.mbtn,.fcard{background:var(--surface);border-radius:14px}
 
 /* sheet: settings and subscription live here now */
 .sheetwrap{position:fixed;inset:0;background:rgba(15,13,32,.4);z-index:80;display:none;
@@ -377,7 +396,7 @@ nav.steps button .n svg{width:16px;height:16px;display:block;stroke:currentColor
  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav.steps button .n{background:transparent;border:1px solid var(--line);color:var(--mute)}
 nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
-.drop .ico{width:58px;height:58px;border-radius:16px;background:linear-gradient(180deg,#fbfaff,#f3f0ff);
+.drop .ico{width:58px;height:58px;border-radius:16px;background:linear-gradient(180deg,var(--drop-bg),var(--brand-soft));
  border:1px solid var(--line);margin-bottom:12px}
 .drop .ico svg{width:34px;height:34px}
 .empty{position:relative;overflow:hidden;isolation:isolate}
