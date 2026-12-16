@@ -752,7 +752,7 @@ try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(save
 let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:false,tiers:[]};
 let ENT=null, PI_AUTH=null;
 function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
-function fmtDate(d){try{return new Date(d).toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}catch(_){return ''}}
+function fmtDate(d){try{return arDate(new Date(d))}catch(_){return ''}}
 function renderTiers(){
  const row=$('#tierRow');if(!row)return;
  row.replaceChildren();
@@ -850,8 +850,14 @@ const PRINT_HINT=PI_UA
  :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».';
 let lastExam=null,lastExamAsked=null;
 
+const AR_DIGITS='٠١٢٣٤٥٦٧٨٩', FA_DIGITS='۰۱۲۳۴۵۶۷۸۹';
+function latinDigits(t){
+ return String(t==null?'':t)
+  .replace(/[٠-٩]/g,c=>String(AR_DIGITS.indexOf(c)))
+  .replace(/[۰-۹]/g,c=>String(FA_DIGITS.indexOf(c)));
+}
 function arFix(t){
- let s=String(t==null?'':t);
+ let s=latinDigits(t);
  s=s.replace(/\u00a0/g,' ').replace(/[ \t]{2,}/g,' ');
  s=s.replace(/\s+([،؛؟!٪])/g,'$1');
  s=s.replace(/([،؛؟!٪])(?=[^\s،؛؟!٪])/g,'$1 ');
@@ -871,7 +877,9 @@ function polishDeep(o){
  return o;
 }
 function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function todayAr(){try{return new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}catch(_){return new Date().toISOString().slice(0,10)}}
+const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function arDate(d){const x=d||new Date();return x.getDate()+' '+AR_MONTHS[x.getMonth()]+' '+x.getFullYear()}
+function todayAr(){return arDate(new Date())}
 const PRINT_LETTERS=['أ','ب','ج','د'];
 
 const PAGE_CSS=`#printRoot{display:none}
