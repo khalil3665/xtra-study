@@ -1392,7 +1392,9 @@ function printKind(kind,withKey){
 }
 function standaloneHtml(doc){
  const docDir=LANG==='ar'?'rtl':'ltr';
- return '<!DOCTYPE html><html lang="'+LANG+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">'+PT('طباعة','Print')+'</button><span>'+PT('لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.','If nothing prints, open this file in your device browser and print from there.')+'</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
+ return '<!DOCTYPE html><html lang="'+LANG+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}
+.brandname{display:block;font-size:17px;font-weight:800;letter-spacing:.6px;color:var(--ink);line-height:1.2}
+</style></head><body><div class="ptools"><button onclick="window.print()">'+PT('طباعة','Print')+'</button><span>'+PT('لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.','If nothing prints, open this file in your device browser and print from there.')+'</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
 }
 function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
@@ -1427,6 +1429,8 @@ function downloadKind(kind,withKey){
   var up=document.getElementById('up');
 
   /* 1. header: one quiet row of small actions */
+  var wm=hero.querySelector('.wordmark');
+  if(wm){var bn=el('span','brandname','XTRA STUDY');wm.parentNode.insertBefore(bn,wm);wm.style.display='none'}
   var hrow=el('div','hrow');
   if(help)hrow.appendChild(help);
   if(lang)hrow.appendChild(lang);
