@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy Policy — XTRA STUDY</title>
+<meta name="description" content="XTRA STUDY privacy policy: what is sent, where it is stored, and how to ask for your data to be deleted.">
+<meta name="theme-color" content="#5b3df5">
+<link rel="icon" href="/assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<style>
+:root{--brand:#5b3df5;--ink:#1a1730;--ink2:#4a4560;--line:#e4e0f5;--bg:#f7f6fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.9}
+header{background:linear-gradient(135deg,#5b3df5,#8b5cf6);color:#fff;padding:26px 20px}
+.wrap{max-width:820px;margin:0 auto}
+header .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff}
+header img{width:44px;height:44px;display:block}
+header b{font-size:20px;letter-spacing:.4px}
+main{background:#fff;margin:-18px auto 0;max-width:820px;border-radius:16px;padding:26px 22px 34px;box-shadow:0 10px 30px rgba(40,20,120,.08);position:relative}
+h1{font-size:26px;margin:6px 0 4px}
+h2{font-size:18px;margin:26px 0 8px;color:var(--brand)}
+h3{font-size:15.5px;margin:18px 0 6px}
+p,li{font-size:15.5px;color:var(--ink2)}
+ul{padding-inline-start:22px}
+li{margin-bottom:6px}
+.meta{font-size:13px;color:#7a7490;margin:0 0 6px}
+.note{background:#f4f2ff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top;color:var(--ink2)}
+th{background:#f7f6fc;color:var(--ink)}
+a{color:var(--brand)}
+footer{max-width:820px;margin:18px auto 40px;padding:0 22px;font-size:13.5px;color:#7a7490;display:flex;gap:14px;flex-wrap:wrap}
+.langbar{max-width:820px;margin:12px auto 0;padding:0 22px;font-size:14px}
+.langbar a{color:var(--brand);text-decoration:none;font-weight:600}
+footer a{color:var(--brand);text-decoration:none}
+.en{direction:ltr;text-align:left;border-top:1px solid var(--line);margin-top:28px;padding-top:18px;font-size:14px}
+.en h2{font-size:16px}
+@media(max-width:520px){header img{width:38px;height:38px}h1{font-size:22px}main{margin-top:-12px;padding:20px 16px 28px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <a class="brand" href="/"><img src="/assets/logo-mark.webp" alt=""><b>XTRA STUDY</b></a>
+ </div>
+</header>
+<main>
+ <h1>Privacy Policy</h1>
+ <p class="meta">Effective date: 16 December 2026 · Last updated: 16 December 2026</p>
+ <p class="langbar"><a href="/privacy">اقرأ هذه الصفحة بالعربي</a></p>
+
+ <p>This page explains exactly what happens to your data when you use XTRA STUDY: what is read on your device, what is sent to the server, what is stored, and how to ask for it to be deleted. There are no accounts on the site, no emails are collected, and no data is sold.</p>
+
+ <h2>1. What you upload</h2>
+ <ul>
+  <li>You can upload lecture or textbook files (PDF, Word, PowerPoint, plain text, CSV, JSON, HTML) or paste the text into the box provided.</li>
+  <li>The files themselves are never uploaded to any server. Reading the file and pulling the text out of it happen inside the browser on your device.</li>
+  <li>What leaves your device is the extracted or pasted text, and that is what gets summarised and what the exam is built from.</li>
+ </ul>
+
+ <h2>2. Where the text goes</h2>
+ <table>
+  <tr><th>Step</th><th>Who sees what</th></tr>
+  <tr><td>Your device</td><td>The file and the full text</td></tr>
+  <tr><td>The app server</td><td>The text that will be sent to the model, the time of the request, and the IP address used to rate-limit requests</td></tr>
+  <tr><td>Google Gemini API</td><td>The text and the request, so the summary or the exam can be generated</td></tr>
+ </table>
+ <p>The app server is a single function hosted on Vercel. Its job is to add the service key and forward the request to the Google Gemini model (current model: gemini-3.1-flash-lite). Google processes the text under its own terms of service, and we do not control how long Google keeps it.</p>
+ <div class="note">Important: the text you send to the model has to be study material you are allowed to use. Do not paste personal or confidential data into it (ID numbers, bank details, passwords, medical files).</div>
+
+ <h2>3. What we store</h2>
+ <p>The app does not keep your files, your text, your summaries or your exams on the server. Once the reply reaches your device, we hold no copy of it.</p>
+ <p>The only thing that is stored is subscription state, if you subscribe with Pi:</p>
+ <ul>
+  <li>your app-specific Pi user id (uid) and the subscription expiry date;</li>
+  <li>a marker for each payment (the payment id), so the same payment is never recorded twice.</li>
+ </ul>
+ <p>That record lives in a private repository on GitHub. It is not publicly readable, and only the app server can reach it.</p>
+ <p>We also keep a short-lived internal log of request outcomes (success or failure) for operations, without the text of your material.</p>
+
+ <h2>4. What is stored on your device</h2>
+ <p>The browser keeps a few small things in localStorage on your device only. They are never sent to anyone:</p>
+ <ul>
+  <li>the last summary, so you can come back to it when you reopen the app;</li>
+  <li>dismissals of the guidance notes, so they do not show every time;</li>
+  <li>an optional personal Anthropic key, if you choose to use your own key instead of the app key from “advanced settings”. That key stays on your device and is sent to our server only at the moment of a request, to be used in place of the app key. It is never stored on our side and never written to the logs. You can clear it at any time from the same field.</li>
+ </ul>
+ <p>You can clear all of this from your browser settings (clear site data) at any time.</p>
+
+ <h2>5. Signing in with Pi</h2>
+ <p>If you use the subscription, the app asks Pi for your username and account identifier so it knows who the subscriber is. We do not take an email address, a phone number, or any payment details. Payment itself happens inside the Pi wallet, and the app never sees your wallet keys or your balance.</p>
+
+ <h2>6. Third parties that receive technical requests</h2>
+ <ul>
+  <li><b>Vercel</b>: hosts the site and the functions.</li>
+  <li><b>Google Gemini API</b>: generates the summary and the exam from your text.</li>
+  <li><b>cdnjs (Cloudflare)</b>: the PDF, Word and PowerPoint reading libraries, loaded without any of your data.</li>
+  <li><b>Google Fonts</b>: the fonts. As with any request for a font from Google, your IP address reaches them.</li>
+  <li><b>GitHub</b>: stores subscription state in a private repository.</li>
+  <li><b>Pi Network</b>: sign-in and payment.</li>
+ </ul>
+ <p>There are no analytics tools, no ads, and no selling or renting of any data.</p>
+
+ <h2>7. Retention</h2>
+ <ul>
+  <li>Text, files and summaries: never stored on our side in the first place.</li>
+  <li>Subscription state: kept while the subscription is active, and afterwards it may stay until you ask for deletion.</li>
+  <li>Operations logs: short-lived, without the content of your material.</li>
+  <li>On your device: until you clear it.</li>
+ </ul>
+
+ <h2>8. Asking for your data to be deleted</h2>
+ <p>Email <a href="mailto:khalildrwish@gmail.com">khalildrwish@gmail.com</a> with the subject “XTRA STUDY data deletion”, and include your Pi username if you have a subscription. We delete the subscription record and the markers attached to it, and we reply within 30 days at most. Deletion does not remove anything on your device; clear that from your browser settings.</p>
+
+ <h2>9. Security</h2>
+ <p>All traffic is encrypted (HTTPS). Service keys live on the server only and never reach the browser. Even so, no system is completely secure, so do not use the app for anything sensitive or confidential.</p>
+
+ <h2>10. Changes to this policy</h2>
+ <p>If we change something material, we update the “last updated” date above. Continuing to use the app after an update means you accept the new version.</p>
+</main>
+<footer>
+ <a href="/">App</a>
+ <a href="/privacy-en">Privacy Policy</a>
+ <a href="/terms-en">Terms of Service</a>
+ <a href="/privacy">العربية</a>
+ <span>XTRA STUDY</span>
+</footer>
+</body>
+</html>
