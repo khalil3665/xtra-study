@@ -350,7 +350,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
 .mgrid{position:relative}
 @media(max-width:560px){
  .actionbar{position:sticky;bottom:0;z-index:14;padding:10px 0 10px;
-  background:linear-gradient(to top,var(--bg) 68%,rgba(246,246,249,0))}
+  background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(20,18,40,.05)}
 }
 </style>
 </head>
@@ -1570,6 +1570,9 @@ function downloadKind(kind,withKey){
  }
  var prev=window.__syncHdr;
  window.__syncHdr=function(){if(prev){try{prev()}catch(_){}}sync()};
+ try{new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']})}catch(_){}
+ function hook(){try{if(window.applyLang&&!window.applyLang.__pn){var a=window.applyLang;var w=function(){var r=a.apply(this,arguments);sync();return r};w.__pn=1;window.applyLang=w}}catch(_){}sync()}
+ setTimeout(hook,0);setTimeout(hook,60);setTimeout(hook,400);
  sync();
 })();
 </script>
