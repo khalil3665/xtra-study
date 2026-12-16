@@ -247,6 +247,7 @@ body{background:var(--bg);line-height:1.7}
  .hrow{gap:5px}
  .hbtn{padding:6px 7px;font-size:11px}
 }
+.pnote{font-size:11.5px;line-height:1.65;color:var(--mute);margin:10px 2px 0;text-align:start;font-weight:500}
 
 /* steps: plain white rail, solid brand for the active one */
 nav.steps{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;
@@ -395,6 +396,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
    </span>
    <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" hidden>
   </label>
+  <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. متارفعش مواد سرية.</p>
   <div class="msg" id="fmsg"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
   <textarea id="paste" rows="4" placeholder="الصق المحتوى الدراسي..."></textarea>
@@ -1558,5 +1560,18 @@ function downloadKind(kind,withKey){
 })();
 </script>
 
+<script>
+(function(){
+ var EN="Processed by Google's Gemini API on its free tier; it may be used to improve their products and reviewed by people. Don't upload confidential material.";
+ var AR="بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. متارفعش مواد سرية.";
+ function sync(){
+  var n=document.getElementById('pnote');if(!n)return;
+  n.textContent=(document.documentElement.lang==='en')?EN:AR;
+ }
+ var prev=window.__syncHdr;
+ window.__syncHdr=function(){if(prev){try{prev()}catch(_){}}sync()};
+ sync();
+})();
+</script>
 </body>
 </html>
