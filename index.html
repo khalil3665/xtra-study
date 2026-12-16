@@ -1003,9 +1003,9 @@ function i18nNode(n){
 function i18nAttrs(el){
  ['placeholder','title','aria-label','alt'].forEach(a=>{
   if(!el.hasAttribute||!el.hasAttribute(a))return;
-  const key='i18n-orig-'+a;
-  if(!el.dataset[key])el.dataset[key]=el.getAttribute(a);
-  const base=el.dataset[key];
+  const key='data-i18n-orig-'+a;
+  if(!el.hasAttribute(key))el.setAttribute(key,el.getAttribute(a));
+  const base=el.getAttribute(key);
   const next=LANG==='ar'?base:i18nText(base);
   if(el.getAttribute(a)!==next)el.setAttribute(a,next);
  });
