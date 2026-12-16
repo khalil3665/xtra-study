@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية — XTRA STUDY</title>
+<meta name="description" content="سياسة الخصوصية في تطبيق XTRA STUDY: إيه اللي بيتبعت، وفين بيتخزن، وإزاي تطلب حذف بياناتك.">
+<meta name="theme-color" content="#5b3df5">
+<link rel="icon" href="/assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<style>
+:root{--brand:#5b3df5;--ink:#1a1730;--ink2:#4a4560;--line:#e4e0f5;--bg:#f7f6fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,Arial,sans-serif;line-height:1.9}
+header{background:linear-gradient(135deg,#5b3df5,#8b5cf6);color:#fff;padding:26px 20px}
+.wrap{max-width:820px;margin:0 auto}
+header .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff}
+header img{width:44px;height:44px;display:block}
+header b{font-size:20px;letter-spacing:.4px}
+main{background:#fff;margin:-18px auto 0;max-width:820px;border-radius:16px;padding:26px 22px 34px;box-shadow:0 10px 30px rgba(40,20,120,.08);position:relative}
+h1{font-size:26px;margin:6px 0 4px}
+h2{font-size:18px;margin:26px 0 8px;color:var(--brand)}
+h3{font-size:15.5px;margin:18px 0 6px}
+p,li{font-size:15.5px;color:var(--ink2)}
+ul{padding-inline-start:22px}
+li{margin-bottom:6px}
+.meta{font-size:13px;color:#7a7490;margin:0 0 6px}
+.note{background:#f4f2ff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top;color:var(--ink2)}
+th{background:#f7f6fc;color:var(--ink)}
+a{color:var(--brand)}
+footer{max-width:820px;margin:18px auto 40px;padding:0 22px;font-size:13.5px;color:#7a7490;display:flex;gap:14px;flex-wrap:wrap}
+footer a{color:var(--brand);text-decoration:none}
+.en{direction:ltr;text-align:left;border-top:1px solid var(--line);margin-top:28px;padding-top:18px;font-size:14px}
+.en h2{font-size:16px}
+@media(max-width:520px){header img{width:38px;height:38px}h1{font-size:22px}main{margin-top:-12px;padding:20px 16px 28px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <a class="brand" href="/"><img src="/assets/logo-mark.webp" alt=""><b>XTRA STUDY</b></a>
+ </div>
+</header>
+<main>
+ <h1>سياسة الخصوصية</h1>
+ <p class="meta">تاريخ السريان: 16 ديسمبر 2026 · آخر تحديث: 16 ديسمبر 2026</p>
+
+ <p>الصفحة دي بتشرح بالظبط إيه اللي بيحصل لبياناتك لما تستخدم XTRA STUDY: إيه اللي بيتقرأ على جهازك، وإيه اللي بيتبعت للسيرفر، وإيه اللي بيتخزن، وإزاي تطلب حذفه. مفيش حسابات على الموقع، ومفيش إيميلات بتتجمع، ومفيش بيع بيانات.</p>
+
+ <h2>1. إيه اللي بترفعه</h2>
+ <p>تقدر ترفع ملفات محاضرات أو كتب (PDF وWord وPowerPoint ونص عادي وCSV وJSON وHTML) أو تلصق النص في الخانة المخصصة.</p>
+ <ul>
+  <li><b>الملفات نفسها مش بتترفع على أي سيرفر.</b> قراءة الملف واستخراج النص منه بيحصلوا جوه المتصفح على جهازك.</li>
+  <li>اللي بيتبعت من جهازك هو <b>النص المستخرج</b> أو النص اللي لصقته، وده اللي بيتلخص وبيتبني عليه الامتحان.</li>
+ </ul>
+
+ <h2>2. النص بيروح فين</h2>
+ <table>
+  <tr><th>الخطوة</th><th>مين بيشوف إيه</th></tr>
+  <tr><td>جهازك</td><td>الملف والنص بالكامل</td></tr>
+  <tr><td>سيرفر التطبيق</td><td>النص اللي هيتبعت للموديل، ووقت الطلب، وعنوان IP المستخدم في تنظيم عدد الطلبات</td></tr>
+  <tr><td>Google Gemini API</td><td>النص والطلب، عشان يتولّد الملخص أو الامتحان</td></tr>
+ </table>
+ <p>سيرفر التطبيق هو دالة واحدة مستضافة على Vercel، ومهمتها إنها تضيف مفتاح الخدمة وتبعت الطلب لموديل Google Gemini (الموديل الحالي: gemini-3.1-flash-lite). Google بتعالج النص حسب شروط خدمتها الخاصة بها، وإحنا مش بنتحكم في مدة الاحتفاظ عندها.</p>
+ <div class="note">مهم: النص اللي بتبعت للموديل لازم يكون نص مادة دراسية مسموح لك باستخدامه. متلصقش فيه بيانات شخصية أو سرية (أرقام هوية، بيانات بنكية، كلمات مرور، ملفات طبية).</div>
+
+ <h2>3. إيه اللي بيتخزن عندنا</h2>
+ <p>التطبيق مش بيحتفظ بالملفات ولا بالنص ولا بالملخصات ولا بالامتحانات على السيرفر. بعد ما الرد يرجع لجهازك، مفيش نسخة منه عندنا.</p>
+ <p>الشيء الوحيد اللي بيتخزن هو <b>حالة الاشتراك</b> لو اشتركت بـ Pi:</p>
+ <ul>
+  <li>معرّف مستخدم Pi الخاص بك عند التطبيق (uid) وتاريخ انتهاء الاشتراك.</li>
+  <li>علامة لكل عملية دفع (رقم العملية) عشان العملية ما تتسجلش مرتين.</li>
+ </ul>
+ <p>التخزين ده في مستودع خاص (private repository) على GitHub، مش متاح للعامة، ومحدش بيقدر يوصله غير سيرفر التطبيق.</p>
+ <p>بنحتفظ كمان بسجل داخلي لمدة قصيرة فيه نتيجة الطلبات (نجح/فشل) لأغراض تشغيلية، من غير نص المادة.</p>
+
+ <h2>4. إيه اللي بيتخزن على جهازك</h2>
+ <p>المتصفح بيحفظ حاجات صغيرة في <code>localStorage</code> على جهازك بس، مش بتتبعت لحد:</p>
+ <ul>
+  <li><b>آخر ملخص</b> عشان ترجعله لما تفتح التطبيق تاني.</li>
+  <li><b>علامات إغلاق الإرشادات</b> عشان ما تظهرش كل مرة.</li>
+  <li><b>مفتاح Anthropic شخصي (اختياري)</b> لو حبيت تستخدم مفتاحك بدل مفتاح التطبيق من «إعدادات متقدمة». المفتاح ده بيفضل على جهازك، وبيتبعت لسيرفرنا لحظة الطلب فقط لاستخدامه بدل مفتاح التطبيق، ومش بيتخزن عندنا ولا في السجلات. تقدر تمسحه في أي وقت من نفس الخانة.</li>
+ </ul>
+ <p>تقدر تمسح كل ده من إعدادات المتصفح (مسح بيانات الموقع) في أي وقت.</p>
+
+ <h2>5. تسجيل الدخول بـ Pi</h2>
+ <p>لو استخدمت الاشتراك، التطبيق بيطلب من Pi اسم المستخدم ومعرّف الحساب عشان يعرف مين المشترك. إحنا مش بناخد إيميل ولا رقم موبايل ولا أي بيانات دفع. الدفع نفسه بيتم جوه محفظة Pi، والتطبيق ما بيشوفش مفاتيح محفظتك ولا رصيدك.</p>
+
+ <h2>6. أطراف تانية بتوصلها طلبات تقنية</h2>
+ <ul>
+  <li><b>Vercel</b>: استضافة الموقع والدوال.</li>
+  <li><b>Google Gemini API</b>: توليد الملخص والامتحان من النص.</li>
+  <li><b>cdnjs (Cloudflare)</b>: مكتبات قراءة PDF وWord وPowerPoint، بتتحمل من غير أي بيانات منك.</li>
+  <li><b>Google Fonts</b>: الخطوط. زي أي طلب لخط من جوجل، بيوصلهم عنوان IP بتاعك.</li>
+  <li><b>GitHub</b>: تخزين حالة الاشتراك في مستودع خاص.</li>
+  <li><b>Pi Network</b>: تسجيل الدخول والدفع.</li>
+ </ul>
+ <p>مفيش أدوات تحليلات، ولا إعلانات، ولا بيع أو تأجير لأي بيانات.</p>
+
+ <h2>7. مدة الاحتفاظ</h2>
+ <ul>
+  <li>النص والملفات والملخصات: مش متخزنة عندنا من الأصل.</li>
+  <li>حالة الاشتراك: محفوظة طول فترة الاشتراك، وبعدها ممكن تفضل لحد ما تطلب الحذف.</li>
+  <li>سجلات التشغيل: مدة قصيرة، من غير محتوى المادة.</li>
+  <li>على جهازك: لحد ما تمسحها.</li>
+ </ul>
+
+ <h2>8. طلب حذف بياناتك</h2>
+ <p>ابعت رسالة على <b>khalildrwish@gmail.com</b> بعنوان «حذف بيانات XTRA STUDY»، واذكر اسم مستخدم Pi لو عندك اشتراك. بنحذف سجل الاشتراك والعلامات المرتبطة بيه، وبنجاوب في مدة أقصاها 30 يوم. الحذف ما بيطالش حاجات على جهازك، امسحها من إعدادات المتصفح.</p>
+
+ <h2>9. الأمان</h2>
+ <p>كل الاتصالات مشفرة (HTTPS). مفاتيح الخدمة موجودة على السيرفر بس ومش بتنزل للمتصفح. رغم ده، مفيش نظام آمن 100%، فمتستخدمش التطبيق في حاجة حساسة أو سرية.</p>
+
+ <h2>10. تغييرات على السياسة</h2>
+ <p>لو غيرنا حاجة جوهرية، بنحدّث «آخر تحديث» فوق. استمرارك في استخدام التطبيق بعد التحديث معناه إنك موافق على النسخة الجديدة.</p>
+
+ <div class="en">
+  <h2>Privacy Policy (English summary)</h2>
+  <p>XTRA STUDY is a study app. Files you upload are parsed on your device; only the extracted text is sent to our serverless function on Vercel and forwarded to the Google Gemini API to produce a summary or an exam. We do not store your files, text, summaries or exams on our servers. If you subscribe with Pi we store only your app-specific Pi user id, your subscription expiry date and a payment-id marker in a private GitHub repository. Your browser keeps the last summary and, if you enter one, your own Anthropic API key in localStorage; that key is never stored on our servers. No accounts, no email collection, no analytics, no selling of data. To delete your record, email khalildrwish@gmail.com. Effective 16 December 2026.</p>
+ </div>
+</main>
+<footer>
+ <a href="/">التطبيق</a>
+ <a href="/terms">شروط الاستخدام</a>
+ <span>XTRA STUDY</span>
+</footer>
+</body>
+</html>
