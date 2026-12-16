@@ -1058,6 +1058,20 @@ function i18nHtmlString(html){
   return '>'+txt.replace(core,i18nText(core))+'<';
  });
 }
+function autoDir(root){
+ if(!root)return;
+ const sel='.sumhead h2,.sumhead p,.sec h4,.pts li,.term,.tip,.qtext,.opt,.qhead span,#mres p,#mres li,#mres h1,#mres h2,#mres h3,#mres h4,#mres div,#mres b,#mres span';
+ root.querySelectorAll(sel).forEach(function(el){
+  if(el.closest('.idx,.qnum,.tag'))return;
+  el.setAttribute('dir','auto');
+ });
+}
+['sumOut','examOut','mres'].forEach(function(id){
+ const el=document.getElementById(id);
+ if(!el)return;
+ new MutationObserver(function(){autoDir(el)}).observe(el,{childList:true,subtree:true});
+ autoDir(el);
+});
 function applyLang(){
  document.documentElement.lang=LANG;
  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
