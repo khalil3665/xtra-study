@@ -66,7 +66,7 @@ body{margin:0;background:
 .hero:after{width:150px;height:150px;bottom:-90px;right:-30px}
 .brandrow{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
 .mark{width:56px;height:56px;display:block;flex:0 0 auto}
-.brandrow h1 .wordmark{display:block;height:22px;width:auto;margin-bottom:3px}
+.brandrow h1 .wordmark{display:block;height:22px;width:186px;margin-bottom:3px;color:#1b1b5e;flex:0 0 auto}
 .brandrow h1{font-size:23px;margin:0;letter-spacing:.5px;font-weight:800;line-height:1.3}
 .brandrow h1 span{display:block;font-size:12.5px;font-weight:600;opacity:.88;letter-spacing:0;margin-top:2px}
 .hero p{margin:14px 0 0;text-align:right;font-size:15px;opacity:.95;position:relative;z-index:1;max-width:52ch}
@@ -183,7 +183,7 @@ a{color:var(--brand)}
  .wrap{padding:12px 12px 6px}
  .hero{padding:22px 18px 18px;border-radius:24px}
  .brandrow h1{font-size:20px}
- .brandrow h1 .wordmark{height:19px}
+ .brandrow h1 .wordmark{height:19px;width:161px}
  .mark{width:56px;height:56px}
  nav.steps button{font-size:12.5px;gap:6px;padding:9px 4px}
  nav.steps button .n{width:20px;height:20px;font-size:11px}
@@ -230,8 +230,10 @@ body{background:var(--bg);line-height:1.7}
 .hero:before,.hero:after{display:none}
 .mark{width:56px;height:56px}
 .brandrow h1{font-size:18px;color:var(--ink);font-weight:800;letter-spacing:.2px}
-.brandrow h1 .wordmark{height:18px;margin-bottom:2px}
+.brandrow h1 .wordmark{height:18px;width:152px;margin-bottom:2px;color:#1b1b5e}
 .brandrow h1 span{color:var(--mute);font-size:12px;font-weight:600;opacity:1;margin-top:3px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .brandrow h1 .wordmark{color:var(--ink)}}
+:root[data-theme="dark"] .brandrow h1 .wordmark{color:var(--ink)}
 .hero p{color:var(--ink2);font-size:14px;margin:12px 0 0;max-width:56ch;text-align:start}
 .pills{display:none}
 .hrow{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;margin-top:14px;max-width:100%}
@@ -255,8 +257,9 @@ body{background:var(--bg);line-height:1.7}
  .hero{padding:11px 13px;margin-bottom:12px;border-radius:16px;display:flex;flex-wrap:wrap;
   align-items:center;justify-content:space-between;gap:8px}
  .hero p{display:none}
- .brandrow{gap:10px;flex:0 0 auto;min-width:0}
- .mark{width:56px;height:56px}
+ .brandrow{gap:8px;flex:0 0 auto;min-width:0}
+ .mark{width:48px;height:48px}
+ .brandrow h1 .wordmark{height:13px;width:110px;margin-bottom:0}
  .brandname{font-size:14.5px;letter-spacing:.7px;line-height:1}
  .brandrow h1 span:not(.brandname){display:none}
  .hrow{gap:6px;margin-top:0;flex:0 0 auto}
@@ -377,7 +380,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
 <header class="hero">
  <div class="brandrow">
   <img class="mark" src="assets/logo-mark.png" alt="" width="56" height="56" decoding="async">
-  <h1><img class="wordmark" src="assets/logo-wordmark.webp" alt="XTRA STUDY" width="186" height="22" decoding="async"><span>من منهجك لملخص وامتحان في دقايق</span></h1>
+  <h1><svg class="wordmark" viewBox="0 0 607.70 71.90" width="186" height="22" role="img" aria-label="XTRA STUDY" focusable="false"><g fill="currentColor"><path transform="translate(-2.40 71.20) scale(0.100000 -0.100000)" d="M492 0 349 215 223 0H29L254 357L24 702H223L364 490L488 702H682L459 348L691 0Z"/><path transform="translate(67.90 71.20) scale(0.100000 -0.100000)" d="M567 702V565H381V0H210V565H24V702Z"/><path transform="translate(125.80 71.20) scale(0.100000 -0.100000)" d="M420 0 274 265H233V0H62V702H349Q432 702 490.5 673.0Q549 644 578.0 593.5Q607 543 607 481Q607 411 567.5 356.0Q528 301 451 278L613 0ZM233 386H339Q386 386 409.5 409.0Q433 432 433 474Q433 514 409.5 537.0Q386 560 339 560H233Z"/><path transform="translate(189.80 71.20) scale(0.100000 -0.100000)" d="M499 124H237L195 0H16L270 702H468L722 0H541ZM455 256 368 513 282 256Z"/><path transform="translate(282.30 71.20) scale(0.100000 -0.100000)" d="M42 210H224Q228 171 251.0 150.5Q274 130 311 130Q349 130 371.0 147.5Q393 165 393 196Q393 222 375.5 239.0Q358 256 332.5 267.0Q307 278 260 292Q192 313 149.0 334.0Q106 355 75.0 396.0Q44 437 44 503Q44 601 115.0 656.5Q186 712 300 712Q416 712 487.0 656.5Q558 601 563 502H378Q376 536 353.0 555.5Q330 575 294 575Q263 575 244.0 558.5Q225 542 225 511Q225 477 257.0 458.0Q289 439 357 417Q425 394 467.5 373.0Q510 352 541.0 312.0Q572 272 572 209Q572 149 541.5 100.0Q511 51 453.0 22.0Q395 -7 316 -7Q239 -7 178.0 18.0Q117 43 80.5 92.0Q44 141 42 210Z"/><path transform="translate(342.60 71.20) scale(0.100000 -0.100000)" d="M567 702V565H381V0H210V565H24V702Z"/><path transform="translate(400.50 71.20) scale(0.100000 -0.100000)" d="M230 702V282Q230 219 261.0 185.0Q292 151 352 151Q412 151 444.0 185.0Q476 219 476 282V702H647V283Q647 189 607.0 124.0Q567 59 499.5 26.0Q432 -7 349 -7Q266 -7 200.5 25.5Q135 58 97.0 123.5Q59 189 59 283V702Z"/><path transform="translate(469.80 71.20) scale(0.100000 -0.100000)" d="M693 351Q693 248 647.5 168.0Q602 88 518.5 44.0Q435 0 325 0H62V702H325Q436 702 519.0 658.0Q602 614 647.5 534.5Q693 455 693 351ZM519 351Q519 448 465.0 502.0Q411 556 314 556H233V148H314Q411 148 465.0 201.0Q519 254 519 351Z"/><path transform="translate(541.30 71.20) scale(0.100000 -0.100000)" d="M664 702 421 232V0H250V232L7 702H201L337 408L472 702Z"/></g></svg><span>من منهجك لملخص وامتحان في دقايق</span></h1>
  </div>
  <p>ارفع المحاضرات أو الكتاب، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج.</p>
  <div class="pills">
@@ -1483,8 +1486,6 @@ function downloadKind(kind,withKey){
   var up=document.getElementById('up');
 
   /* 1. header: one quiet row of small actions */
-  var wm=hero.querySelector('.wordmark');
-  if(wm){var bn=el('span','brandname','XTRA STUDY');wm.parentNode.insertBefore(bn,wm);wm.style.display='none'}
   var hrow=el('div','hrow');
   if(help)hrow.appendChild(help);
   if(lang)hrow.appendChild(lang);
