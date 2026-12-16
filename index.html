@@ -396,7 +396,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
    </span>
    <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" hidden>
   </label>
-  <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. متارفعش مواد سرية.</p>
+  <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
   <textarea id="paste" rows="4" placeholder="الصق المحتوى الدراسي..."></textarea>
@@ -1563,7 +1563,7 @@ function downloadKind(kind,withKey){
 <script>
 (function(){
  var EN="Processed by Google's Gemini API on its free tier; it may be used to improve their products and reviewed by people. Don't upload confidential material.";
- var AR="بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. متارفعش مواد سرية.";
+ var AR="بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.";
  function sync(){
   var n=document.getElementById('pnote');if(!n)return;
   n.textContent=(document.documentElement.lang==='en')?EN:AR;
