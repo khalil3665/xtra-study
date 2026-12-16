@@ -431,7 +431,7 @@ function parseJSON(txt){
  if(a<0||b<=a)throw new Error('الرد مش JSON صالح. جرّب تاني');
  return JSON.parse(clean.slice(a,b+1));
 }
-async function ask(prompt,maxTokens){return parseJSON(await rawCall(prompt,maxTokens))}
+async function ask(prompt,maxTokens){return polishDeep(parseJSON(await rawCall(prompt,maxTokens)))}
 
 /* ---------- تقسيم المادة الطويلة ---------- */
 function plan(t){
@@ -492,6 +492,9 @@ function renderSummary(){
    S.tips&&S.tips.length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
      h('div',{class:'tips'},S.tips.map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('button',{class:'btn ghost wide',onclick:async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(summaryText());b.textContent='تم النسخ ✓';setTimeout(()=>b.textContent='نسخ الملخص',1800)}catch(_){b.textContent='النسخ غير متاح هنا، حدد النص وانسخه يدويًا'}}},'نسخ الملخص'),
+   h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
+   h('button',{class:'btn ghost wide',onclick:()=>downloadKind('summary',false)},'حفظ نسخة للطباعة'),
+   h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'))));
 }
 
@@ -545,6 +548,7 @@ async function buildExam(t,counts,diff,onProgress){
 
 function TARGETICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','18');d.setAttribute('height','18');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.9');d.setAttribute('stroke-linecap','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>';return d}
 function renderExam(qs,sampled,asked){
+ lastExam=qs;lastExamAsked=asked||null;
  score=0;done=0;total=qs.filter(q=>q.type!=='essay').length;
  essayTotal=qs.filter(q=>q.type==='essay').length;essayScore=0;essayDone=0;
  const valObj=h('span',{class:'val',dir:'ltr'},''),valEssay=h('span',{class:'val'},''),fill=h('i');
@@ -599,6 +603,7 @@ function renderExam(qs,sampled,asked){
    for(let k=src.length-1;k>0;k--){const m=Math.floor(Math.random()*(k+1));[src[k],src[m]]=[src[m],src[k]]}
    opts=src.map(x=>x.t);right=src.findIndex(x=>x.ok);
    if(right<0)right=0;
+   q._opts=opts;q._right=right;
   }
   let locked=false;
   const bs=opts.map((o,j)=>h('button',{class:'opt',onclick:()=>{
@@ -613,7 +618,11 @@ function renderExam(qs,sampled,asked){
  const askedTotal=asked?(asked.tf+asked.mc+asked.es):qs.length;
  const short=askedTotal>qs.length?h('div',{class:'msg'},'رجعت '+qs.length+' سؤال من '+askedTotal+' اللي طلبتهم. جرّب «امتحان جديد» أو قلّل العدد شوية.'):'';
  const note=sampled?h('div',{class:'msg'},'المنهج طويل، فالأسئلة دي متوزعة على أجزاء من المنهج كله مش من أوله بس.'):'';
- $('#examOut').replaceChildren(sc,advice,short,note,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'));
+ $('#examOut').replaceChildren(sc,advice,short,note,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
+  h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
+  h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
+  h('button',{class:'btn ghost wide',onclick:()=>downloadKind('exam',false)},'حفظ نسخة للطباعة'),
+  h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT));
 }
 
 /* ===== المرشدون ===== */
@@ -834,6 +843,184 @@ async function loadConfig(){
  renderTiers();paintSub();
 }
 loadConfig();
+/* ---------- الطباعة والتنسيق ---------- */
+const PI_UA=/PiBrowser|Pi Browser/i.test(navigator.userAgent||'');
+const PRINT_HINT=PI_UA
+ ?'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «حفظ نسخة للطباعة» وافتح الملف في متصفح الجهاز واطبع منه.'
+ :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».';
+let lastExam=null,lastExamAsked=null;
+
+function arFix(t){
+ let s=String(t==null?'':t);
+ s=s.replace(/\u00a0/g,' ').replace(/[ \t]{2,}/g,' ');
+ s=s.replace(/\s+([،؛؟!٪])/g,'$1');
+ s=s.replace(/([،؛؟!٪])(?=[^\s،؛؟!٪])/g,'$1 ');
+ s=s.replace(/([\u0600-\u06FF])[ ]?\?[ ]?/g,'$1؟ ');
+ s=s.replace(/([\u0600-\u06FF])[ ]?,[ ]?/g,'$1، ');
+ s=s.replace(/([\u0600-\u06FF])[ ]?;[ ]?/g,'$1؛ ');
+ s=s.replace(/\.\.\./g,'…');
+ s=s.replace(/[ ]+([.,:])(?=[ ]|$)/g,'$1');
+ s=s.replace(/([،؛؟!])\1+/g,'$1');
+ s=s.replace(/ +/g,' ').trim();
+ return s;
+}
+function polishDeep(o){
+ if(typeof o==='string')return arFix(o);
+ if(Array.isArray(o))return o.map(polishDeep);
+ if(o&&typeof o==='object'){const r={};for(const k in o)r[k]=polishDeep(o[k]);return r}
+ return o;
+}
+function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function todayAr(){try{return new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}catch(_){return new Date().toISOString().slice(0,10)}}
+const PRINT_LETTERS=['أ','ب','ج','د'];
+
+const PAGE_CSS=`#printRoot{display:none}
+@page{size:A4;margin:0}
+.pdoc,.pdoc *{box-sizing:border-box}
+.pdoc{font-family:"Segoe UI","Noto Naskh Arabic","Traditional Arabic",Tahoma,Arial,sans-serif}
+.pdoc .page{width:210mm;height:297mm;padding:18mm 16mm 20mm;background:#fff;color:#111;position:relative;overflow:hidden;page-break-after:always;break-after:page}
+.pdoc .page:last-child{page-break-after:auto;break-after:auto}
+.pdoc .pfoot{position:absolute;left:16mm;right:16mm;bottom:9mm;display:flex;justify-content:space-between;gap:8px;font-size:9pt;color:#555;border-top:.5pt solid #bbb;padding-top:2mm}
+.pdoc h1{font-size:19pt;margin:0 0 2mm;line-height:1.4;font-weight:800}
+.pdoc h2{font-size:12.5pt;margin:0 0 2mm;line-height:1.5;font-weight:700}
+.pdoc h3{font-size:11pt;margin:0 0 1.5mm;font-weight:700}
+.pdoc p{margin:0 0 2.5mm;font-size:11pt;line-height:1.85}
+.pdoc ul,.pdoc ol{margin:0 0 3mm;padding-inline-start:6mm}
+.pdoc li{font-size:11pt;line-height:1.85;margin-bottom:1.2mm}
+.pdoc .blk{break-inside:avoid;page-break-inside:avoid}
+.pdoc .blk+.blk{margin-top:2.5mm}
+.pdoc .dochead{border-bottom:1.2pt solid #000;padding-bottom:3mm;margin-bottom:4mm}
+.pdoc .meta{font-size:9.5pt;color:#444}
+.pdoc .note{font-size:9.5pt;color:#333;border:.5pt solid #999;padding:2mm 3mm;margin-bottom:3mm}
+.pdoc .q{border-bottom:.5pt dotted #999;padding-bottom:3mm}
+.pdoc .qhead{display:flex;gap:2mm;align-items:flex-start;margin-bottom:2mm}
+.pdoc .qn{font-weight:700;min-width:8mm}
+.pdoc .qt{font-size:8.5pt;color:#444;border:.5pt solid #999;border-radius:2mm;padding:0 1.5mm;white-space:nowrap}
+.pdoc .opts{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 6mm;margin:0 0 1mm}
+.pdoc .opt{font-size:10.5pt;line-height:1.8}
+.pdoc .line{height:9mm;border-bottom:.5pt solid #bbb}
+.pdoc .keyitem{margin-bottom:2.5mm;font-size:10.5pt;line-height:1.75}
+.pdoc .keyitem b{font-weight:700}
+@media print{body>*{display:none!important}#printRoot{display:block!important}html,body{background:#fff!important;margin:0!important;padding:0!important}}
+.ptools{padding:10px 14px;display:flex;gap:10px;align-items:center;font-family:Tahoma,Arial,sans-serif;font-size:13px;background:#f4f2ff;color:#222}
+.ptools button{padding:8px 14px;border-radius:8px;border:1px solid #5b3df5;background:#5b3df5;color:#fff;font-size:13px;cursor:pointer}`;
+(function(){const st=document.createElement('style');st.id='printPageStyles';st.textContent=PAGE_CSS;document.head.appendChild(st)})();
+
+function printBlocks(kind,withKey){
+ const blocks=[];
+ if(kind==='summary'){
+  const S=summary;
+  if(!S)return null;
+  blocks.push({newpage:true,html:'<div class="dochead"><h1>'+escHtml(S.title||'ملخص المادة')+'</h1><div class="meta">XTRA STUDY · ملخص مذاكرة · '+escHtml(todayAr())+'</div></div>'});
+  if(S.overview)blocks.push({html:'<p>'+escHtml(S.overview)+'</p>'});
+  (S.sections||[]).forEach((sec,i)=>{
+   const pts=(sec.points||[]).filter(Boolean);
+   if(!pts.length){blocks.push({html:'<h2>'+(i+1)+'. '+escHtml(sec.heading||'')+'</h2>'});return}
+   blocks.push({html:'<h2>'+(i+1)+'. '+escHtml(sec.heading||'')+'</h2><ul><li>'+escHtml(pts[0])+'</li></ul>'});
+   if(pts.length>1)blocks.push({html:'<ul>'+pts.slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
+  });
+  if((S.terms||[]).length){
+   blocks.push({html:'<h2>مصطلحات مهمة</h2><ul><li><b>'+escHtml(S.terms[0].term||'')+'</b> — '+escHtml(S.terms[0].def||'')+'</li></ul>'});
+   if(S.terms.length>1)blocks.push({html:'<ul>'+S.terms.slice(1).map(x=>'<li><b>'+escHtml(x.term||'')+'</b> — '+escHtml(x.def||'')+'</li>').join('')+'</ul>'});
+  }
+  if((S.tips||[]).length){
+   blocks.push({html:'<h2>نصائح للمذاكرة</h2><ul><li>'+escHtml(S.tips[0])+'</li></ul>'});
+   if(S.tips.length>1)blocks.push({html:'<ul>'+S.tips.slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
+  }
+  return {label:'ملخص مذاكرة — XTRA STUDY',blocks:blocks};
+ }
+
+ const qs=lastExam;
+ if(!qs||!qs.length)return null;
+ const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
+ blocks.push({newpage:true,html:'<div class="dochead"><h1>امتحان XTRA STUDY</h1><div class="meta">'+escHtml(todayAr())+' · عدد الأسئلة: '+qs.length+'</div></div><div class="note">الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.</div>'});
+ qs.forEach((q,i)=>{
+  let inner='<div class="q"><div class="qhead"><span class="qn">'+(i+1)+')</span><span>'+escHtml(q.q||'')+'</span><span class="qt">'+escHtml(TL[q.type]||'')+'</span></div>';
+  if(q.type==='essay'){
+   inner+='<div class="lines">'+'<div class="line"></div>'.repeat(7)+'</div>';
+  }else{
+   const opts=q._opts||(q.type==='tf'?['صح','خطأ']:(q.options||[]));
+   inner+='<div class="opts">'+opts.map((o,j)=>'<div class="opt">'+PRINT_LETTERS[j]+') '+escHtml(o)+'</div>').join('')+'</div>';
+  }
+  inner+='</div>';
+  blocks.push({html:inner});
+ });
+ if(withKey){
+  const keyItems=qs.map((q,i)=>{
+   let right='';
+   if(q.type==='essay')right='إجابة نموذجية: '+escHtml(q.answer||'');
+   else if(q.type==='tf')right='الإجابة: '+escHtml((q._opts||['صح','خطأ'])[q._right||0]||'');
+   else right='الإجابة: '+escHtml((q._opts||q.options||[])[q._right||0]||'');
+   const why=q.explanation?' — '+escHtml(q.explanation):'';
+   return '<div class="keyitem"><b>'+(i+1)+')</b> '+right+why+'</div>';
+  });
+  blocks.push({newpage:true,html:'<div class="dochead"><h1>مفتاح الإجابة</h1><div class="meta">XTRA STUDY · '+escHtml(todayAr())+'</div></div><h2>الإجابات والشرح</h2>'+keyItems.slice(0,1).join('')});
+  if(keyItems.length>1)blocks.push({html:keyItems.slice(1).join('')});
+ }
+ return {label:'امتحان — XTRA STUDY',blocks:blocks};
+}
+
+function measureBlockHeights(htmls){
+ const probe=document.createElement('div');
+ probe.className='pdoc';
+ probe.setAttribute('style','position:absolute;left:-9999px;top:0;width:210mm;padding:0 16mm;visibility:hidden;pointer-events:none');
+ probe.innerHTML=htmls.map(x=>'<div class="blk">'+x+'</div>').join('');
+ document.body.appendChild(probe);
+ const hs=Array.from(probe.querySelectorAll(':scope > .blk')).map(el=>el.getBoundingClientRect().height+9);
+ probe.remove();
+ return hs;
+}
+
+function paginateBlocks(blocks){
+ const LIMIT=940; // px of A4 content height minus the footer band
+ const heights=measureBlockHeights(blocks.map(b=>b.html));
+ const pages=[];let cur=[],used=0;
+ blocks.forEach((b,i)=>{
+  const h=heights[i]||60;
+  if((b.newpage&&cur.length)||(used+h>LIMIT&&cur.length)){pages.push(cur);cur=[];used=0}
+  cur.push(b.html);used+=h;
+ });
+ if(cur.length)pages.push(cur);
+ return pages;
+}
+
+function buildDoc(kind,withKey){
+ const built=printBlocks(kind,withKey);
+ if(!built)return null;
+ return {label:built.label,pages:paginateBlocks(built.blocks)};
+}
+function pagesHtml(doc){
+ return doc.pages.map((pg,i)=>'<section class="page"><div class="pbody">'+pg.join('')+'</div><div class="pfoot"><span>'+escHtml(doc.label)+'</span><span>صفحة '+(i+1)+' من '+doc.pages.length+'</span></div></section>').join('');
+}
+function printKind(kind,withKey){
+ const doc=buildDoc(kind,withKey);
+ if(!doc){alert('مفيش حاجة جاهزة للطباعة لسه.');return}
+ const root=document.getElementById('printRoot');
+ root.innerHTML=pagesHtml(doc);
+ try{window.print()}catch(e){}
+ setTimeout(()=>{root.innerHTML=''},120000);
+}
+function standaloneHtml(doc){
+ return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style></head><body><div class="ptools"><button onclick="window.print()">طباعة</button><span>لو مفيش طباعة، افتح الملف ده في متصفح الجهاز واطبع منه.</span></div><div id="printRoot" class="pdoc">'+pagesHtml(doc)+'</div></body></html>';
+}
+function downloadKind(kind,withKey){
+ const doc=buildDoc(kind,withKey);
+ if(!doc){alert('مفيش حاجة جاهزة للطباعة لسه.');return}
+ const html=standaloneHtml(doc);
+ try{
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='xtra-study-'+(kind==='summary'?'summary':'exam')+(withKey?'-answers':'')+'.html';
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
+ }catch(e){
+  const w=window.open('','_blank');
+  if(w){w.document.write(html);w.document.close()}
+ }
+}
+
 </script>
+<div id="printRoot" class="pdoc"></div>
 </body>
 </html>
