@@ -214,6 +214,107 @@ a{color:var(--brand)}
  nav.steps button{font-size:11.5px;gap:4px;padding:9px 2px}
  nav.steps button .n{display:none}
 }
+
+/* ================= 2026 interface pass: calm, one job per screen ================= */
+:root{
+ --bg:#f6f6f9; --bg2:#f1f0f6; --card:#ffffff; --ink:#15141d; --ink2:#3f3d4b; --mute:#767381;
+ --brand:#5b3df5; --brand2:#5b3df5; --brand-soft:#f0eeff; --line:#e9e7f1;
+ --r:18px; --shadow:0 1px 2px rgba(17,15,40,.04); --shadow-sm:0 1px 2px rgba(17,15,40,.05);
+}
+body{background:var(--bg);line-height:1.7}
+.wrap{max-width:720px;padding:14px 16px 48px}
+
+/* header: quiet brand bar, no gradient */
+.hero{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;
+ padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow);overflow:visible}
+.hero:before,.hero:after{display:none}
+.mark{width:40px;height:40px}
+.brandrow h1{font-size:18px;color:var(--ink);font-weight:800;letter-spacing:.2px}
+.brandrow h1 .wordmark{height:18px;margin-bottom:2px}
+.brandrow h1 span{color:var(--mute);font-size:12px;font-weight:600;opacity:1;margin-top:3px}
+.hero p{color:var(--ink2);font-size:14px;margin:12px 0 0;max-width:56ch;text-align:start}
+.pills{display:none}
+.hrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hbtn{margin-top:0;border:1px solid var(--line);background:var(--card);color:var(--ink2);
+ border-radius:10px;padding:7px 13px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
+.hbtn:hover{background:var(--brand-soft);color:var(--brand);border-color:transparent}
+
+/* steps: plain white rail, solid brand for the active one */
+nav.steps{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;
+ margin-bottom:14px;box-shadow:var(--shadow);position:sticky;top:6px;z-index:20;backdrop-filter:blur(10px)}
+nav.steps button{border-radius:10px;font-size:13.5px;font-weight:700;color:var(--mute);padding:9px 6px;gap:7px}
+nav.steps button .n{width:20px;height:20px;border-radius:6px;font-size:11.5px;background:var(--bg);color:var(--mute)}
+nav.steps button.on{background:var(--brand);color:#fff;box-shadow:none}
+nav.steps button.on .n{background:rgba(255,255,255,.22);color:#fff}
+nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
+
+/* surfaces */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;
+ margin-bottom:12px;box-shadow:var(--shadow)}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:800;letter-spacing:-.1px}
+.eyebrow{font-size:11.5px;font-weight:800;letter-spacing:.3px;color:var(--brand);
+ background:var(--brand-soft);padding:3px 9px;border-radius:8px;margin-bottom:8px}
+
+/* the one action on the upload screen */
+.actionbar{margin:0 0 12px}
+.actionbar .btn{width:100%;padding:15px 20px;font-size:16px;border-radius:14px}
+.actionbar .msg{margin:8px 2px 0;text-align:center}
+
+/* dropzone: the obvious thing to do */
+.drop{border:1.5px dashed #d6d2e6;border-radius:16px;padding:30px 16px;background:#fbfaff;color:var(--mute)}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.drop .ico{width:46px;height:46px;border-radius:13px;background:var(--card);border:1px solid var(--line);box-shadow:none}
+.drop b{font-size:15.5px;margin-bottom:4px}
+.chip{background:var(--card);border:1px solid var(--line);color:var(--mute);font-size:11px}
+
+/* buttons: solid, quiet, no glow */
+.btn{background:var(--brand);border-radius:12px;padding:13px 20px;font-size:15px;font-weight:700;
+ box-shadow:none;transition:.15s}
+.btn:hover{background:#4d31e0;transform:none;box-shadow:none}
+.btn:active{transform:scale(.995)}
+.btn.ghost{background:var(--card);color:var(--ink2);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--bg);color:var(--brand)}
+
+/* summary: white header with a brand edge instead of a purple block */
+.sumhead{background:var(--card);color:var(--ink);border:1px solid var(--line);
+ border-inline-start:4px solid var(--brand);border-radius:14px;padding:16px 18px;margin-bottom:8px}
+.sumhead h2{color:var(--ink);font-size:19px;margin:0 0 6px}
+.sumhead p{color:var(--ink2);opacity:1;font-size:14.5px}
+.sec{background:#fbfbfd;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.term{background:#fbfbfd;border:1px solid var(--line)}
+.tip{background:#fffbf0;border:1px solid #f4e6c8}
+
+/* exam + mentor surfaces */
+.qcard{border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+.score{border-radius:14px;padding:10px 14px;box-shadow:var(--shadow)}
+.opt{border-radius:12px;padding:12px 14px;margin:8px 0;background:#fbfbfd}
+.opt:hover{background:var(--brand-soft)}
+.bar i{background:var(--brand)}
+.bub.me{background:var(--brand)}
+.mbtn,.fcard{background:#fbfbfd;border-radius:14px}
+
+/* sheet: settings and subscription live here now */
+.sheetwrap{position:fixed;inset:0;background:rgba(15,13,32,.4);z-index:80;display:none;
+ align-items:flex-end;justify-content:center;padding:0}
+.sheetwrap.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow:auto;
+ border-radius:20px 20px 0 0;padding:6px 16px 26px;position:relative;animation:sheetup .2s ease}
+.sheet .grab{width:42px;height:4px;border-radius:99px;background:var(--line);margin:8px auto 10px}
+.sheetx{position:absolute;top:10px;inset-inline-end:12px;border:0;background:var(--bg);color:var(--ink2);
+ width:30px;height:30px;border-radius:50%;font-size:14px;cursor:pointer;line-height:1}
+.sheet .card{border:0;box-shadow:none;padding:6px 0 0;margin-bottom:18px}
+@keyframes sheetup{from{transform:translateY(14px);opacity:.7}to{transform:none;opacity:1}}
+@media(min-width:700px){.sheetwrap{align-items:center}.sheet{border-radius:18px;margin:24px;max-height:82vh}}
+
+/* phone */
+@media(max-width:560px){
+ .wrap{padding:10px 12px 40px}
+ .hero{padding:14px;border-radius:16px}
+ .hero p{font-size:13.5px}
+ nav.steps{top:4px}
+ .card{padding:15px;border-radius:16px}
+ .actionbar .btn{padding:14px 18px}
+}
 </style>
 </head>
 <body>
@@ -1312,5 +1413,75 @@ function downloadKind(kind,withKey){
 
 </script>
 <div id="printRoot" class="pdoc"></div>
+<script>
+/* ---------- interface structure pass: one job per screen ---------- */
+(function(){
+ function el(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+ function ready(){
+  var hero=document.querySelector('.hero'); if(!hero)return;
+  var help=document.getElementById('help'), lang=document.getElementById('langSwitch');
+  var sub=document.getElementById('subCard');
+  var lvl=document.getElementById('lvl');
+  var setCard=lvl?lvl.closest('.card'):null;
+  var goSum=document.getElementById('goSum'), smsg=document.getElementById('smsg');
+  var up=document.getElementById('up');
+
+  /* 1. header: one quiet row of small actions */
+  var hrow=el('div','hrow');
+  if(help)hrow.appendChild(help);
+  if(lang)hrow.appendChild(lang);
+  var subBtn=null,setBtn=null;
+  if(sub){subBtn=el('button','hbtn',(sub.querySelector('.eyebrow')||{}).textContent||'الاشتراك');hrow.appendChild(subBtn)}
+  if(setCard){setBtn=el('button','hbtn',(setCard.querySelector('.eyebrow')||{}).textContent||'الإعداد');hrow.appendChild(setBtn)}
+  hero.appendChild(hrow);
+
+  /* 2. the one action on the upload screen */
+  if(goSum&&up){
+   var bar=el('div','actionbar'); bar.id='actionBar';
+   bar.appendChild(goSum);
+   if(smsg)bar.appendChild(smsg);
+   var firstCard=up.querySelector('.card');
+   if(firstCard&&firstCard.nextSibling)up.insertBefore(bar,firstCard.nextSibling);
+   else up.appendChild(bar);
+  }
+
+  /* 3. settings and subscription move into a sheet */
+  var wrap=el('div','sheetwrap'); wrap.id='sheetWrap';
+  var sheet=el('div','sheet');
+  sheet.appendChild(el('div','grab'));
+  var x=el('button','sheetx','✕'); x.setAttribute('aria-label','إغلاق'); x.id='sheetX';
+  sheet.appendChild(x);
+  var body=el('div','sheetBody');
+  if(sub)body.appendChild(sub);
+  if(setCard)body.appendChild(setCard);
+  sheet.appendChild(body);
+  wrap.appendChild(sheet);
+  document.body.appendChild(wrap);
+
+  function open(which){
+   wrap.classList.add('open');
+   document.documentElement.style.overflow='hidden';
+   var target=which==='sub'?sub:setCard;
+   if(target&&target.scrollIntoView)target.scrollIntoView({block:'start'});
+   else sheet.scrollTop=0;
+  }
+  function close(){
+   wrap.classList.remove('open');
+   document.documentElement.style.overflow='';
+  }
+  if(subBtn)subBtn.addEventListener('click',function(){open('sub')});
+  if(setBtn)setBtn.addEventListener('click',function(){open('set')});
+  x.addEventListener('click',close);
+  wrap.addEventListener('click',function(e){if(e.target===wrap)close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+
+  /* 4. keep the i18n layer on the new labels */
+  if(window.applyLang){try{applyLang()}catch(_){}}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);
+ else ready();
+})();
+</script>
+
 </body>
 </html>
