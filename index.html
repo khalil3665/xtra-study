@@ -273,6 +273,17 @@ body{background:var(--bg);line-height:1.7}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
+/* language button: shows the language you are working in, not the one you would switch to */
+.hbtn.lbtn{display:inline-flex;align-items:center;gap:6px}
+.hbtn.lbtn .lcode{display:inline-flex;align-items:center;justify-content:center;
+ font:inherit;font-size:9.5px;font-weight:800;line-height:1;letter-spacing:.5px;
+ padding:2.5px 4px;border-radius:5px;background:var(--fill);color:#fff}
+@media(max-width:560px){
+ .hbtn.lbtn{flex-direction:column;gap:3px;padding:6px 7px}
+ .hbtn.lbtn .lcode{font-size:9.5px;padding:2px 3.5px;letter-spacing:.4px;border-radius:4px}
+}
+@media(max-width:380px){.hbtn.lbtn{padding:5px 6px;gap:2px}}
+@media(max-width:345px){.hbtn.lbtn{padding:4px 5px}.hbtn.lbtn .lcode{font-size:9px;padding:1.5px 3px}}
 @media(max-width:560px){
  .hero{padding:11px 13px;margin-bottom:12px;border-radius:16px;display:flex;flex-wrap:wrap;
   align-items:center;justify-content:space-between;gap:8px}
@@ -426,7 +437,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
   <span class="pill">صح/خطأ · اختيار · مقالي</span>
  </div>
  <button class="hbtn" id="help">دليل الاستخدام</button>
- <button class="hbtn" id="langSwitch" onclick="setLang(LANG==='ar'?'en':'ar')">English</button>
+ <button class="hbtn lbtn" id="langSwitch" onclick="setLang(LANG==='ar'?'en':'ar')" title="اللغة الحالية: العربية" aria-label="اللغة الحالية: العربية"><span class="hi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.4 9.5h17.2M3.4 14.5h17.2"/><path d="M12 3.2c2.4 2.4 3.6 5.5 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.5-3.6-8.8S9.6 5.6 12 3.2z"/></svg></span><span class="lcode" id="langCode">AR</span><span class="hl">العربية</span></button>
 </header>
 
 <nav class="steps" id="nav">
@@ -1281,7 +1292,16 @@ function applyLang(){
  document.title=LANG==='ar'?'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself';
  i18nTree(document.body);syncLegalLinks();if(window.__syncHdr)window.__syncHdr();
  const sw=document.getElementById('langSwitch');
- if(sw)sw.textContent=LANG==='ar'?'English':'عربي';
+ if(sw){
+  const cur=LANG==='ar'?'ar':'en';
+  const cc=sw.querySelector('.lcode'); if(cc)cc.textContent=cur==='ar'?'AR':'EN';
+  const hl=sw.querySelector('.hl'); if(hl)hl.textContent=cur==='ar'?'العربية':'English';
+  const t=cur==='ar'?'اللغة الحالية: العربية — اضغط للتبديل إلى English'
+                  :'Current language: English — press to switch to العربية';
+  sw.setAttribute('title',t); sw.setAttribute('aria-label',t);
+  sw.setAttribute('data-i18n-orig-title',t); sw.setAttribute('data-i18n-orig-aria-label',t);
+  sw.setAttribute('data-lang',cur);
+ }
  try{localStorage.setItem('xs_lang',LANG)}catch(_){}
  // re-render language-dependent views
  try{if(typeof summary!=='undefined'&&summary&&document.querySelector('#sumOut')&&!document.querySelector('#sum').classList.contains('hide'))renderSummary()}catch(_){}
@@ -1642,6 +1662,9 @@ function downloadKind(kind,withKey){
   sub:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5.5" width="18.4" height="13" rx="3"/><path d="M2.8 10.2h18.4"/><path d="M6.6 14.8h3.2"/></svg>',
   set:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.2a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
  };
+ /* the Arabic source for a label, so a header label seeded while the app is in English can still flip back */
+ var REV=(function(){var m={};try{for(var k in I18N_EN){var v=I18N_EN[k];if(!Object.prototype.hasOwnProperty.call(m,v))m[v]=k}}catch(_){}return m})();
+ function arLabel(t){return REV[t]||t}
  function decorate(){
   var map={'help':'help','langSwitch':'lang'};
   var row=document.querySelector('.hrow');
@@ -1654,8 +1677,9 @@ function downloadKind(kind,withKey){
     var label=b.textContent.trim();
     b.textContent='';
     var sp=document.createElement('span');sp.className='hi';sp.innerHTML=svg;
-    var lp=document.createElement('span');lp.className='hl';lp.textContent=label;
+    var lp=document.createElement('span');lp.className='hl';lp.textContent=arLabel(label);
     b.appendChild(sp);b.appendChild(lp);
+    try{i18nTree(b)}catch(_){}
     b.dataset.hi='1';
     b.setAttribute('aria-label',label);b.setAttribute('title',label);
     b.dataset.kind=k;
@@ -1666,6 +1690,7 @@ function downloadKind(kind,withKey){
  function syncAria(){
   var bs=document.querySelectorAll('.hrow .hbtn');
   for(var i=0;i<bs.length;i++){
+   if(bs[i].id==='langSwitch')continue;
    var lp=bs[i].querySelector('.hl');if(!lp)continue;
    var t=lp.textContent.trim();
    bs[i].setAttribute('aria-label',t);bs[i].setAttribute('title',t);
