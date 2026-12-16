@@ -258,10 +258,14 @@ a{color:var(--brand)}
 
  <div class="card">
   <span class="eyebrow">الإعداد</span>
-  <h2>المفتاح وأسلوب التلخيص</h2>
-  <label class="fld" for="key">مفتاح Anthropic API (يتحفظ على جهازك فقط)</label>
-  <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
-  <div class="small" style="margin-top:6px"><a href="#" id="clearKey">مسح المفتاح المحفوظ</a></div>
+  <h2>أسلوب التلخيص</h2>
+  <div class="small" style="margin-bottom:10px">التطبيق شغّال على طول من غير أي مفتاح. الخانة اللي تحت اختيارية بس لو حابب تستخدم مفتاحك الخاص بدل مفتاح التطبيق.</div>
+  <details>
+   <summary class="small" style="cursor:pointer;margin-bottom:8px">إعدادات متقدمة (اختياري)</summary>
+   <label class="fld" for="key">مفتاح Anthropic API خاص بك (اختياري، يتحفظ على جهازك فقط)</label>
+   <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
+   <div class="small" style="margin-top:6px"><a href="#" id="clearKey">مسح المفتاح المحفوظ</a></div>
+  </details>
   <div class="row">
    <div style="flex:1;min-width:160px">
     <label class="fld" for="lvl">أسلوب التلخيص</label>
@@ -393,13 +397,12 @@ function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'
 
 /* ---------- الـ API ---------- */
 async function rawCall(prompt,maxTokens){
- const key=localStorage.getItem('xs_key')||$('#key').value.trim();
- if(!key)throw new Error('أدخل مفتاح API أولًا');
- localStorage.setItem('xs_key',key);
- const payload={model:MODEL,max_tokens:maxTokens||8000,messages:[{role:'user',content:prompt}]};
+ const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
+ const payload={prompt:prompt,max_tokens:maxTokens||8000};
+ const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
  for(let attempt=0;attempt<3;attempt++){
-  r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(payload)});
+  r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload)});
   if(r.status===429||r.status>=500){await new Promise(s=>setTimeout(s,700*(attempt+1)));continue}
   break;
  }
@@ -601,7 +604,7 @@ function renderExam(qs,sampled,asked){
 
 /* ===== المرشدون ===== */
 const GUIDES={
- up:'أهلًا! ارفع ملف المنهج أو الصق النص، حط مفتاح API، واضغط «لخّص المحتوى». المنهج الطويل بيتقسم على أجزاء تلقائيًا.',
+ up:'أهلًا! ارفع ملف المنهج أو الصق النص، واضغط «لخّص المحتوى». المنهج الطويل بيتقسم على أجزاء تلقائيًا.',
  sum:'اقرأ الملخص وركّز على المصطلحات. بعدها اختبر نفسك، أو روح للمرشدين لخطة مذاكرة وبطاقات مراجعة.',
  exam:'ابدأ بمستوى سهل أو متوسط. لو غلطت في سؤال اضغط «اشرحلي أكتر». حاول تحل المقالي بإيدك قبل ما تشوف الإجابة النموذجية.',
  mentor:'ابدأ بمرشد التنظيم لو الامتحان قريب، ومرشد المراجعة قبل الامتحان بيوم، ومرشد الأسئلة لأي نقطة مش مفهومة.'};
