@@ -256,7 +256,14 @@ a{color:var(--brand)}
   <textarea id="paste" rows="4" placeholder="الصق المحتوى الدراسي..."></textarea>
  </div>
 
- <div class="card">
+ <div class="card" id="subCard">
+  <span class="eyebrow">الاشتراك</span>
+  <h2>فعّل XTRA STUDY بـ Pi</h2>
+  <div class="small" id="subStatus">بنجهّز حالة الاشتراك...</div>
+  <div class="row" id="tierRow" style="margin-top:10px"></div>
+  <div class="small" id="subMsg" style="margin-top:8px"></div>
+ </div>
+<div class="card">
   <span class="eyebrow">الإعداد</span>
   <h2>أسلوب التلخيص</h2>
   <div class="small" style="margin-bottom:10px">التطبيق شغّال على طول من غير أي مفتاح. الخانة اللي تحت اختيارية بس لو حابب تستخدم مفتاحك الخاص بدل مفتاح التطبيق.</div>
@@ -485,6 +492,7 @@ function renderSummary(){
 /* ---------- الامتحان ---------- */
 let score=0,done=0,total=0,essayTotal=0,essayScore=0,essayDone=0;
 $('#goExam').addEventListener('click',async()=>{
+ if(!(await ensureAccess()))return;
  const t=material();
  if(t.length<30){$('#emsg').textContent='ارفع المادة أولًا.';return}
  const counts={tf:Math.max(0,+$('#ntf').value||0),mc:Math.max(0,+$('#nmc').value||0),es:Math.max(0,+$('#nes').value||0)};
@@ -670,7 +678,8 @@ function runGen(title,prompt,render){
   .catch(e=>out.replaceChildren(h('div',{class:'card err'},'حدث خطأ: '+(e.message||'حاول مرة أخرى'))));
 }
 
-function openMentor(id){
+async function openMentor(id){
+ if(!(await ensureAccess()))return;
  $('#mres').replaceChildren();$('#mui').replaceChildren();
  if(material().length<30){
   $('#mui').replaceChildren(h('div',{class:'card empty'},h('b',{},'محتاج مادة الأول'),'ارفع ملف أو الصق نص في الخطوة 1 عشان المرشد يشتغل عليها.'));
@@ -723,6 +732,102 @@ function chatUI(M,note){
 }
 
 try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(saved);renderSummary()}}catch(_){}
+
+/* ---------- اشتراك Pi ---------- */
+let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:false,tiers:[]};
+let ENT=null, PI_AUTH=null;
+function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
+function fmtDate(d){try{return new Date(d).toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}catch(_){return ''}}
+function renderTiers(){
+ const row=$('#tierRow');if(!row)return;
+ row.replaceChildren();
+ const names={day:'يوم',week:'أسبوع',month:'شهر'};
+ (PAY.tiers||[]).forEach(t=>{
+  row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:()=>subscribe(t.key)},(names[t.key]||t.key)+' · '+t.amount+' Pi'));
+ });
+}
+function paintSub(){
+ const el=$('#subStatus');if(!el)return;
+ if(!PAY.paymentsReady){el.textContent='الاشتراك مش متاح دلوقتي. التطبيق شغّال عادي بالمجان.';return}
+ if(ENT&&ENT.active){el.textContent='اشتراكك شغّال لحد '+fmtDate(ENT.expiresAt)+'.';return}
+ if(ENT&&ENT.expiresAt){el.textContent='اشتراكك خلص في '+fmtDate(ENT.expiresAt)+'. جدّده من الباقات تحت.';return}
+ el.textContent='اختار باقة عشان تفعّل الاشتراك. الدفع بيتم بـ Pi جوه متصفح Pi.';
+}
+function inPi(){return typeof window.Pi!=='undefined'&&!!window.Pi.createPayment}
+async function ensurePi(){
+ if(inPi())return true;
+ await new Promise(res=>{const sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=()=>res();sc.onerror=()=>res();document.head.appendChild(sc)});
+ if(!inPi())return false;
+ try{await Pi.init({version:'2.0',sandbox:!!PAY.sandbox});return true}catch(_){return false}
+}
+async function ensureAuth(){
+ if(PI_AUTH)return PI_AUTH;
+ if(!(await ensurePi()))return null;
+ try{
+  PI_AUTH=await Pi.authenticate(['username','payments'],p=>{
+   if(p&&p.identifier&&p.transaction&&p.transaction.txid)completeOnServer(p.identifier,p.transaction.txid).catch(()=>{});
+  });
+  return PI_AUTH;
+ }catch(_){return null}
+}
+async function postJson(url,body){
+ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error((d.error&&d.error.message)||('فشل الطلب ('+r.status+')'));
+ return d;
+}
+function completeOnServer(paymentId,txid){
+ return postJson('/api/pi/complete',{paymentId:paymentId,txid:txid,accessToken:PI_AUTH&&PI_AUTH.accessToken});
+}
+async function subscribe(tierKey){
+ const t=(PAY.tiers||[]).find(x=>x.key===tierKey);
+ if(!t){subMsg('الباقة دي مش متاحة.');return}
+ if(!PAY.paymentsReady){subMsg('الدفع مش متاح دلوقتي.');return}
+ const a=await ensureAuth();
+ if(!a){subMsg('الدفع بيشتغل جوه متصفح Pi بس. افتح التطبيق من Pi Browser وجرّب تاني.');return}
+ subMsg('بنفتح صفحة الدفع...');
+ try{
+  await new Promise((resolve,reject)=>{
+   try{
+    Pi.createPayment({amount:t.amount,memo:t.memo,metadata:{tier:t.key}},{
+     onReadyForServerApproval:async(pid)=>{try{await postJson('/api/pi/approve',{paymentId:pid,accessToken:a.accessToken})}catch(e){reject(e)}},
+     onReadyForServerCompletion:async(pid,txid)=>{try{const d=await completeOnServer(pid,txid);resolve(d)}catch(e){reject(e)}},
+     onCancel:()=>reject(new Error('cancel')),
+     onError:(e)=>reject(e)
+    });
+   }catch(e){reject(e)}
+  });
+  ENT=null;
+  const me=await postJson('/api/pi/me',{accessToken:a.accessToken});
+  ENT=me.entitlement||{active:false};
+  paintSub();
+  subMsg(ENT.active?'تم التفعيل. بالتوفيق في المذاكرة.':'الدفعة تمت، بس التفعيل محتاج لحظة. حدّث الصفحة.');
+ }catch(e){
+  subMsg(e&&e.message==='cancel'?'الدفعة اتلغت.':(e&&e.message)||'حصلت مشكلة في الدفع. جرّب تاني.');
+ }
+}
+async function entitlement(){
+ if(ENT)return ENT;
+ if(!PAY.paymentsReady)return ENT={active:false};
+ const a=await ensureAuth();
+ if(!a)return ENT={active:false};
+ try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
+ return ENT;
+}
+/* البوابة: مكان واحد بس. لو PAYWALL_ENABLED مش متظبط، كل حاجة زي ما هي. */
+async function ensureAccess(){
+ if(!PAY.paywall)return true;
+ const e=await entitlement();
+ if(e&&e.active)return true;
+ const card=$('#subCard');if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
+ subMsg('محتاج اشتراك نشط. اختار باقة تحت.');
+ return false;
+}
+async function loadConfig(){
+ try{const r=await fetch('/api/pi/config');if(r.ok)PAY=await r.json()}catch(_){}
+ renderTiers();paintSub();
+}
+loadConfig();
 </script>
 </body>
 </html>
