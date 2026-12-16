@@ -1211,7 +1211,7 @@ function applyLang(){
  document.documentElement.lang=LANG;
  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
  document.title=LANG==='ar'?'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself';
- i18nTree(document.body);syncLegalLinks();
+ i18nTree(document.body);syncLegalLinks();if(window.__syncHdr)window.__syncHdr();
  const sw=document.getElementById('langSwitch');
  if(sw)sw.textContent=LANG==='ar'?'English':'عربي';
  try{localStorage.setItem('xs_lang',LANG)}catch(_){}
@@ -1505,7 +1505,14 @@ function downloadKind(kind,withKey){
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 
   /* 4. keep the i18n layer on the new labels */
+  window.__syncHdr=function(){
+   try{
+    if(subBtn&&sub)subBtn.textContent=(sub.querySelector('.eyebrow')||{}).textContent||subBtn.textContent;
+    if(setBtn&&setCard)setBtn.textContent=(setCard.querySelector('.eyebrow')||{}).textContent||setBtn.textContent;
+   }catch(_){}
+  };
   if(window.applyLang){try{applyLang()}catch(_){}}
+  window.__syncHdr();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);
  else ready();
