@@ -317,6 +317,27 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 }
 
 .brandname{display:block;font-size:17px;font-weight:800;letter-spacing:.6px;color:var(--ink);line-height:1.2}
+
+/* ---------- graphic accents: flat, geometric, same palette ---------- */
+.hero{position:relative;overflow:hidden;isolation:isolate}
+.hero:before{content:"";display:block;position:absolute;z-index:-1;inset-inline-end:-70px;top:-90px;
+ width:230px;height:230px;border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,rgba(91,61,245,.16),rgba(91,61,245,0) 68%)}
+.hero:after{content:"";display:block;position:absolute;z-index:-1;inset-inline-start:-40px;bottom:-70px;
+ width:170px;height:170px;border-radius:50%;
+ background:radial-gradient(circle at 60% 40%,rgba(255,176,32,.14),rgba(255,176,32,0) 70%)}
+nav.steps button .n svg{width:16px;height:16px;display:block;stroke:currentColor;fill:none;
+ stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav.steps button .n{background:transparent;border:1px solid var(--line);color:var(--mute)}
+nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.drop .ico{width:58px;height:58px;border-radius:16px;background:linear-gradient(180deg,#fbfaff,#f3f0ff);
+ border:1px solid var(--line);margin-bottom:12px}
+.drop .ico svg{width:34px;height:34px}
+.empty{position:relative;overflow:hidden;isolation:isolate}
+.empty:before{content:"";position:absolute;z-index:-1;inset-inline-start:50%;top:-40px;transform:translateX(-50%);
+ width:210px;height:150px;border-radius:50%;
+ background:radial-gradient(circle at 50% 40%,rgba(91,61,245,.10),rgba(91,61,245,0) 70%)}
+.mgrid{position:relative}
 </style>
 </head>
 <body>
@@ -1484,6 +1505,36 @@ function downloadKind(kind,withKey){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);
  else ready();
+})();
+</script>
+
+<script>
+/* ---------- graphic accents: step icons and an upload illustration ---------- */
+(function(){
+ var ICO={
+  up:'<path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 15v3A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/>',
+  sum:'<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7"/><path d="M8.5 12h7"/><path d="M8.5 15.5h4"/>',
+  exam:'<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="m8.5 9 1.6 1.6 3-3"/><path d="M14.5 10h2"/><path d="m8.5 15 1.6 1.6 3-3"/><path d="M14.5 16h2"/>',
+  mentor:'<path d="M20 12.5a7.5 7.5 0 0 1-7.5 7.5H8l-3.5 2v-4.2A7.5 7.5 0 0 1 12.5 5 7.5 7.5 0 0 1 20 12.5Z"/><path d="M9.5 12.5h.01M12.5 12.5h.01M15.5 12.5h.01"/>'
+ };
+ var ILL='<svg viewBox="0 0 48 48" aria-hidden="true">'+
+  '<rect x="9" y="6" width="24" height="30" rx="4" fill="#f0eeff" stroke="#5b3df5" stroke-width="1.6"/>'+
+  '<path d="M15 15h12M15 20h12M15 25h7" stroke="#5b3df5" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>'+
+  '<circle cx="34" cy="33" r="8" fill="#5b3df5"/>'+
+  '<path d="M34 36.5v-7M30.8 32.6 34 29.4l3.2 3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'+
+  '<circle cx="38.5" cy="12.5" r="3" fill="#ffb020" opacity=".85"/>'+
+  '</svg>';
+ function go(){
+  document.querySelectorAll('#nav button').forEach(function(b){
+   var n=b.querySelector('.n'); if(!n)return;
+   var k=b.getAttribute('data-t'); if(!ICO[k])return;
+   n.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICO[k]+'</svg>';
+   n.setAttribute('aria-hidden','true');
+  });
+  var ico=document.querySelector('.drop .ico');
+  if(ico)ico.innerHTML=ILL;
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
 })();
 </script>
 
