@@ -11,10 +11,12 @@ const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || '';
 
 const MAX_OUTPUT_TOKENS = 8000; // hard cap per request, whatever the client asks for
 const MAX_PROMPT_CHARS = 200000;
+const UPSTREAM_TIMEOUT_MS = 45000; // Vercel kills the function at 60s
 const PER_MINUTE = 10;
 const PER_DAY = 60;
 const MINUTE_MS = 60 * 1000;
@@ -77,85 +79,86 @@ function normalise(text, stopReason, provider, model) {
   };
 }
 
-async function callAnthropic(apiKey, prompt, maxTokens) {
-  let upstream;
+async function postJson(url, headers, bodyObj) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
-    upstream = await fetch(ANTHROPIC_URL, {
+    const r = await fetch(url, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: ANTHROPIC_MODEL,
-        max_tokens: maxTokens,
-        messages: [{ role: 'user', content: prompt }],
-      }),
+      headers: headers,
+      body: JSON.stringify(bodyObj),
+      signal: controller.signal,
     });
+    const d = await r.json().catch(() => null);
+    return { status: r.status, data: d, timedOut: false };
   } catch (e) {
-    return { status: 502, body: { error: { message: 'مش قادر أوصل لخدمة الذكاء الاصطناعي. جرّب تاني.' } } };
+    return { status: 0, data: null, timedOut: true };
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await upstream.json().catch(() => null);
-  if (!upstream.ok) {
-    const message = (data && data.error && data.error.message) || 'فشل الطلب (' + upstream.status + ')';
-    return { status: upstream.status, body: { error: { message: message } } };
-  }
-  return { status: 200, body: data };
 }
 
-function geminiBody(prompt, maxTokens, withThinkingOff) {
-  const generationConfig = { maxOutputTokens: maxTokens, temperature: 0.4 };
-  if (withThinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  return JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: generationConfig,
-  });
+async function callAnthropic(apiKey, prompt, maxTokens) {
+  const out = await postJson(
+    ANTHROPIC_URL,
+    { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    { model: ANTHROPIC_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }
+  );
+  if (out.status === 0) {
+    return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
+  }
+  if (out.status >= 400) {
+    const message = (out.data && out.data.error && out.data.error.message) || 'فشل الطلب (' + out.status + ')';
+    return { status: out.status, body: { error: { message: message } }, retryable: out.status >= 500 };
+  }
+  return { status: 200, body: out.data, retryable: false };
 }
 
-async function callGemini(apiKey, prompt, maxTokens) {
-  const url = GEMINI_BASE + '/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent';
+async function callGemini(apiKey, model, prompt, maxTokens) {
+  const url = GEMINI_BASE + '/' + encodeURIComponent(model) + ':generateContent';
   const headers = { 'content-type': 'application/json', 'x-goog-api-key': apiKey };
-
-  const post = async (withThinkingOff) => {
-    try {
-      const r = await fetch(url, { method: 'POST', headers: headers, body: geminiBody(prompt, maxTokens, withThinkingOff) });
-      const d = await r.json().catch(() => null);
-      return { r: r, d: d };
-    } catch (e) {
-      return { r: null, d: null };
-    }
+  const body = (thinkingOff) => {
+    const generationConfig = { maxOutputTokens: maxTokens, temperature: 0.4 };
+    if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    return { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: generationConfig };
   };
 
-  // 2.5-class models think by default and that can eat the output budget; turn
-  // it off when the model allows it, and retry plainly when it does not.
-  let out = await post(true);
-  if (out.r && out.r.status === 400) {
-    const m = (out.d && out.d.error && out.d.error.message) || '';
-    if (/thinking/i.test(m)) out = await post(false);
-  }
-  if (!out.r) {
-    return { status: 502, body: { error: { message: 'مش قادر أوصل لخدمة الذكاء الاصطناعي. جرّب تاني.' } } };
+  // 2.5/3.x models think by default and that can eat the output budget; turn it
+  // off when the model allows it, and retry plainly when it does not.
+  let out = await postJson(url, headers, body(true));
+  if (out.status === 400) {
+    const m = (out.data && out.data.error && out.data.error.message) || '';
+    if (/thinking/i.test(m)) out = await postJson(url, headers, body(false));
   }
 
-  const status = out.r.status;
-  const data = out.d || {};
+  if (out.status === 0) {
+    return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: true };
+  }
+  const data = out.data || {};
 
-  if (status === 429) {
+  if (out.status === 429) {
     return {
       status: 429,
       body: { error: { message: 'الخدمة مزدحمة دلوقتي (حد مجاني محدود). استنى نص دقيقة وجرّب تاني.' } },
+      retryable: false,
     };
   }
-  if (status === 401 || status === 403) {
-    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } } };
+  if (out.status === 401 || out.status === 403) {
+    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
   }
-  if (status === 400 && /API[_ ]key not valid|API_KEY_INVALID/i.test((data.error && data.error.message) || '')) {
-    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } } };
+  if (out.status === 400 && /API[_ ]key not valid|API_KEY_INVALID/i.test((data.error && data.error.message) || '')) {
+    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
   }
-  if (status >= 400) {
-    const m = (data.error && data.error.message) || 'فشل الطلب (' + status + ')';
-    return { status: status, body: { error: { message: m } } };
+  if (out.status >= 500) {
+    return {
+      status: 503,
+      body: { error: { message: 'الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.' } },
+      retryable: true,
+    };
+  }
+  if (out.status >= 400) {
+    const m = (data.error && data.error.message) || 'فشل الطلب (' + out.status + ')';
+    return { status: out.status, body: { error: { message: m } }, retryable: false };
   }
 
   const cand = data.candidates && data.candidates[0];
@@ -170,14 +173,14 @@ async function callGemini(apiKey, prompt, maxTokens) {
             : 'مفيش رد من الموديل. جرّب تاني.',
         },
       },
+      retryable: false,
     };
   }
   const text = (cand.content && cand.content.parts ? cand.content.parts : [])
     .map((p) => p.text || '')
     .join('');
-  const finish = cand.finishReason;
-  const stopReason = finish === 'MAX_TOKENS' ? 'max_tokens' : 'end_turn';
-  return { status: 200, body: normalise(text, stopReason, 'gemini', GEMINI_MODEL) };
+  const stopReason = cand.finishReason === 'MAX_TOKENS' ? 'max_tokens' : 'end_turn';
+  return { status: 200, body: normalise(text, stopReason, 'gemini', model), retryable: false };
 }
 
 module.exports = async function handler(req, res) {
@@ -229,7 +232,10 @@ module.exports = async function handler(req, res) {
   if (anthropicKey) {
     out = await callAnthropic(anthropicKey, prompt, maxTokens);
   } else if (geminiKey) {
-    out = await callGemini(geminiKey, prompt, maxTokens);
+    out = await callGemini(geminiKey, GEMINI_MODEL, prompt, maxTokens);
+    if (out.retryable && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
+      out = await callGemini(geminiKey, GEMINI_FALLBACK_MODEL, prompt, maxTokens);
+    }
   } else {
     return send(res, 500, { error: { message: 'مفتاح الخدمة مش متظبط على السيرفر.' } });
   }

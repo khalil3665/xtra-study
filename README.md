@@ -20,7 +20,7 @@ npx serve .
 2. `ANTHROPIC_API_KEY` لو موجود على المشروع.
 3. `GEMINI_API_KEY` (Google Gemini، الخطة المجانية) وهو الافتراضي.
 
-- **الموديل:** `ANTHROPIC_MODEL` افتراضيًا `claude-sonnet-5-5`، و`GEMINI_MODEL` افتراضيًا `gemini-2.5-flash`.
+- **الموديل:** `GEMINI_MODEL` افتراضيًا `gemini-3.1-flash-lite`، و`GEMINI_FALLBACK_MODEL` اختياري بيتجرب لو الموديل الأول رجع خطأ سيرفر أو استغرق وقت طويل. و`ANTHROPIC_MODEL` افتراضيًا `claude-sonnet-5-5` لو رجع مفتاح Anthropic.
 - **الردود:** رد Gemini بيتحوّل لنفس شكل رد Anthropic، فالصفحة مش فارقة معاها مين اللي رد.
 - **429:** لو الخطة المجانية رفضت الطلب، الدالة بترجّع 429 ورسالة عربية قصيرة بدل خطأ خام.
 - **حد المخرجات:** الدالة بتقصّ `max_tokens` على 8000 مهما كان الطلب.
