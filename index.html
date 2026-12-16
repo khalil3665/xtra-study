@@ -449,6 +449,43 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
  .actionbar{position:sticky;bottom:0;z-index:14;padding:10px 0 10px;
   background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(20,18,40,.05)}
 }
+
+/* ================= mobile pass: touch targets, safe areas, viewport units ================= */
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
+button,.btn,.hbtn,.opt,.drop,.mbtn,.fcard,label.drop,textarea{-webkit-tap-highlight-color:transparent}
+button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop{touch-action:manipulation}
+.vhidden{position:absolute!important;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;padding:0;margin:-1px}
+/* header actions: a real 44px target on every screen, not a 28px icon */
+.hbtn{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.hbtn .hi svg{width:18px;height:18px}
+/* small buttons inside the app */
+.savedbar .lnk{min-height:40px;padding:0 10px;display:inline-flex;align-items:center}
+.foot a{display:inline-block;padding:8px 4px}
+.sheetx{width:40px;height:40px;font-size:15px;display:grid;place-items:center;top:6px}
+.guide .x{width:40px;height:40px;display:grid;place-items:center;font-size:17px;margin:-6px -8px -6px 0;flex:0 0 auto}
+.duo .btn{min-height:44px}
+.actionbar .btn{min-height:48px}
+/* viewport units that survive the iOS toolbars, and the home indicator under the sheet */
+.sheet{max-height:88vh;max-height:88dvh;padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+.chatlog{max-height:52vh;max-height:52dvh}
+/* keep a focused field clear of the sticky action bar and the keyboard */
+textarea#paste,textarea.ans,.chatrow input,input[type=text],input[type=password]{scroll-margin-bottom:150px}
+/* the sticky rails respect the notch and the home indicator in an installed app */
+nav.steps{top:calc(env(safe-area-inset-top,0px) + 4px)}
+@media(max-width:560px){
+ .hbtn{min-width:44px;min-height:44px;padding:10px}
+ .hbtn.lbtn{flex-direction:column;gap:2px}
+ nav.steps button{min-height:44px}
+ .savedbar{padding:5px 8px}
+ .savedbar #savedTxt{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5}
+ .actionbar{bottom:env(safe-area-inset-bottom,0px)}
+}
+/* phones too narrow for four 44px targets beside the brand: actions get their own full-width row */
+@media(max-width:420px){
+ .hero{row-gap:10px}
+ .hrow{flex:1 1 100%;gap:6px}
+ .hbtn{flex:1 1 0;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -498,7 +535,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
     <span class="chip">PDF</span><span class="chip">Word</span><span class="chip">PowerPoint</span>
     <span class="chip">TXT</span><span class="chip">MD</span><span class="chip">CSV</span><span class="chip">JSON</span><span class="chip">HTML</span>
    </span>
-   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" hidden>
+   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden" tabindex="-1">
   </label>
   <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg"></div>
@@ -750,8 +787,10 @@ function legacyCopy(txt){
  try{
   const ta=document.createElement('textarea');
   ta.value=txt;ta.setAttribute('readonly','');
-  ta.style.cssText='position:fixed;top:0;left:-9999px;opacity:0';
+  /* iOS refuses execCommand copy from a field parked off-screen; it has to be on-screen and tiny */
+  ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0';
   document.body.appendChild(ta);
+  try{ta.focus()}catch(_){}
   ta.select();try{ta.setSelectionRange(0,txt.length)}catch(_){}
   const ok=document.execCommand('copy');
   ta.remove();return !!ok;
@@ -765,20 +804,39 @@ function copySummary(){
   }else res(legacyCopy(txt));
  });
 }
-function downloadSummary(){
- if(!summary)return;
- const md=summaryMarkdown();
- const name=safeFileName(sourceBase())+(LANG==='ar'?' - ملخص.md':' - summary.md');
+function isIOS(){try{return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}catch(_){return false}}
+/* Save a file. iOS Safari and the WebViews wrapped around it often ignore a blob download and
+   open the file in a tab or do nothing at all, so there the share sheet is the route that really
+   writes the file (Save to Files). Everything else downloads directly. */
+async function saveBlob(blob,name){
  try{
-  const blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
+  if(isIOS()&&typeof File==='function'&&navigator.canShare&&navigator.share){
+   const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
+   if(navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});return true}
+    catch(e){if(e&&e.name==='AbortError')return false}
+   }
+  }
+ }catch(_){}
+ try{
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=name;
+  a.href=URL.createObjectURL(blob);a.download=name;a.rel='noopener';
   document.body.appendChild(a);a.click();
   setTimeout(function(){try{URL.revokeObjectURL(a.href)}catch(_){}a.remove()},4000);
- }catch(_){
+  return true;
+ }catch(_){return false}
+}
+async function downloadSummary(){
+ if(!summary)return false;
+ const md=summaryMarkdown();
+ const name=safeFileName(sourceBase())+(LANG==='ar'?' - ملخص.md':' - summary.md');
+ const ok=await saveBlob(new Blob([md],{type:'text/markdown;charset=utf-8'}),name);
+ if(ok)return true;
+ try{
   const w=window.open('','_blank');
-  if(w){w.document.write('<pre dir="auto" style="white-space:pre-wrap;font:14px system-ui;padding:16px"></pre>');w.document.querySelector('pre').textContent=md}
- }
+  if(w){w.document.write('<pre dir="auto" style="white-space:pre-wrap;font:14px system-ui;padding:16px"></pre>');w.document.querySelector('pre').textContent=md;return true}
+ }catch(_){}
+ return false;
 }
 function renderSummary(){
  const S=summary,o=$('#sumOut');
@@ -794,7 +852,7 @@ function renderSummary(){
      h('div',{class:'tips'},S.tips.map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
-    h('button',{class:'btn ghost',onclick:e=>{const b=e.currentTarget;downloadSummary();b.textContent=PT('تم التنزيل ✓','Downloaded ✓');setTimeout(()=>{b.textContent=PT('تنزيل الملخص','Download summary')},1800)}},PT('تنزيل الملخص','Download summary'))),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await downloadSummary();if(!ok)return;b.textContent=PT('تم التنزيل ✓','Downloaded ✓');setTimeout(()=>{b.textContent=PT('تنزيل الملخص','Download summary')},1800)}},PT('تنزيل الملخص','Download summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('button',{class:'btn ghost wide',onclick:()=>downloadKind('summary',false)},'حفظ نسخة للطباعة'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
@@ -1622,17 +1680,11 @@ function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
  if(!doc){alert('مفيش حاجة جاهزة للطباعة لسه.');return}
  const html=standaloneHtml(doc);
- try{
-  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='xtra-study-'+(kind==='summary'?'summary':'exam')+(withKey?'-answers':'')+'.html';
-  document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
- }catch(e){
-  const w=window.open('','_blank');
-  if(w){w.document.write(html);w.document.close()}
- }
+ const name='xtra-study-'+(kind==='summary'?'summary':'exam')+(withKey?'-answers':'')+'.html';
+ saveBlob(new Blob([html],{type:'text/html;charset=utf-8'}),name).then(ok=>{
+  if(ok)return;
+  try{const w=window.open('','_blank');if(w){w.document.write(html);w.document.close()}}catch(_){}
+ });
 }
 
 </script>
