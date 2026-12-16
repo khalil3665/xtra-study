@@ -326,6 +326,17 @@ nav.steps button.on{background:var(--fill);color:#fff;box-shadow:none}
 nav.steps button.on .n{background:rgba(255,255,255,.22);color:#fff}
 nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 
+/* saved-work strip: quiet, one line, with the clear action at the end */
+.savedbar{display:flex;align-items:center;gap:8px;margin:-6px 2px 12px;padding:7px 11px;
+ border:1px solid var(--line);background:var(--card);border-radius:10px;
+ color:var(--mute);font-size:11.5px;font-weight:600;box-shadow:var(--shadow-sm)}
+.savedbar .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.savedbar .when{margin-inline-start:auto;font-weight:500;font-variant-numeric:tabular-nums}
+.savedbar .lnk{border:0;background:none;color:var(--brand);font:inherit;font-weight:800;
+ cursor:pointer;padding:3px 7px;border-radius:7px;margin-inline-start:4px}
+.savedbar .lnk:hover{background:var(--brand-soft)}
+.savedbar .lnk[data-armed]{color:var(--bad);background:var(--bad-soft)}
+
 /* surfaces */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;
  margin-bottom:12px;box-shadow:var(--shadow)}
@@ -446,6 +457,13 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
  <button data-t="exam"><span class="n">3</span><span class="lbl">الامتحان</span></button>
  <button data-t="mentor"><span class="n">4</span><span class="lbl">المرشدون</span></button>
 </nav>
+
+<div class="savedbar hide" id="savedBar" role="status">
+ <span class="dot" aria-hidden="true"></span>
+ <span id="savedTxt">شغلك محفوظ على هذا الجهاز</span>
+ <span class="when" id="savedWhen"></span>
+ <button class="lnk" id="wipeBtn" type="button">مسح</button>
+</div>
 
 <section id="up">
  <div class="card">
@@ -659,7 +677,7 @@ $('#goSum').addEventListener('click',async()=>{
  try{
   const style=$('#lvl').value==='simple'?'بأسلوب مبسط جدًا وجمل قصيرة وكأنك تشرح لطالب مبتدئ':'بشكل مفصل مع أمثلة توضيحية';
   summary=await summarize(t,style,msg=>busy($('#smsg'),$('#goSum'),msg));
-  renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} $('#smsg').textContent='';show('sum');
+  renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} $('#smsg').textContent='';show('sum');
  }catch(e){$('#smsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
  $('#goSum').disabled=false});
 
@@ -755,8 +773,9 @@ async function buildExam(t,counts,diff,onProgress){
  return{questions,sampled}}
 
 function TARGETICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','18');d.setAttribute('height','18');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.9');d.setAttribute('stroke-linecap','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>';return d}
-function renderExam(qs,sampled,asked){
- lastExam=qs;lastExamAsked=asked||null;
+function renderExam(qs,sampled,asked,restore){
+ lastExam=qs;lastExamAsked=asked||null;lastExamSampled=!!sampled;
+ examAnswers=restore?Object.assign({},restore):{};
  score=0;done=0;total=qs.filter(q=>q.type!=='essay').length;
  essayTotal=qs.filter(q=>q.type==='essay').length;essayScore=0;essayDone=0;
  const valObj=h('span',{class:'val',dir:'ltr'},''),valEssay=h('span',{class:'val'},''),fill=h('i');
@@ -778,6 +797,7 @@ function renderExam(qs,sampled,asked){
   }else{valEssay.style.display='none';valEssay.replaceChildren()}
  };
  paint();
+ const upd=ok=>{done++;if(ok)score++;paint()};
  const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
  const cards=qs.map((q,i)=>{
   const c=h('div',{class:'qcard'},
@@ -788,6 +808,9 @@ function renderExam(qs,sampled,asked){
    const ans=h('div',{class:'exp hide'},'الإجابة النموذجية: '+(q.answer||''));
    const fb=h('div',{class:'exp hide'});
    let graded=false;
+   const rv=restore?restore[i]:null;
+   if(rv&&typeof rv.text==='string')ta.value=rv.text;
+   ta.addEventListener('input',function(){examAnswers[i]=Object.assign({},examAnswers[i]||{},{text:ta.value});queueSave()});
    const gb=h('button',{class:'btn',style:'margin-top:10px;margin-inline-end:8px',onclick:async()=>{
     const a=ta.value.trim();
     fb.classList.remove('hide');
@@ -799,19 +822,24 @@ function renderExam(qs,sampled,asked){
      if(!graded){essayScore+=got;essayDone++;graded=true}
      fb.textContent='الدرجة: '+got+' / 10 — '+(r.feedback||'')+((r.missing||[]).length?' | ناقص: '+r.missing.join('، '):'');
      paint();gb.textContent='أعد التصحيح';
+     examAnswers[i]={text:a,graded:true,score:got,feedback:fb.textContent};saveState();
     }catch(e){fb.textContent='تعذّر التصحيح: '+(e.message||'حاول تاني')}
     gb.disabled=false;
    }},'صحّح إجابتي');
+   if(rv&&rv.graded){graded=true;essayScore+=Math.max(0,Math.min(10,+rv.score||0));essayDone++;fb.classList.remove('hide');fb.textContent=rv.feedback||'';gb.textContent='أعد التصحيح'}
    c.append(ta,gb,h('button',{class:'btn ghost',style:'margin-top:10px',onclick:()=>ans.classList.remove('hide')},'اعرض الإجابة النموذجية'),fb,ans);
    return c}
   let opts,right;
   if(q.type==='tf'){opts=['صح','خطأ'];right=q.answer?0:1}
   else{
-   const src=q.options.map((t,k)=>({t,ok:k===+q.answer}));
-   for(let k=src.length-1;k>0;k--){const m=Math.floor(Math.random()*(k+1));[src[k],src[m]]=[src[m],src[k]]}
-   opts=src.map(x=>x.t);right=src.findIndex(x=>x.ok);
-   if(right<0)right=0;
-   q._opts=opts;q._right=right;
+   if(q._opts&&q._opts.length===q.options.length&&q._right!=null){opts=q._opts.slice();right=q._right}
+   else{
+    const src=q.options.map((t,k)=>({t,ok:k===+q.answer}));
+    for(let k=src.length-1;k>0;k--){const m=Math.floor(Math.random()*(k+1));[src[k],src[m]]=[src[m],src[k]]}
+    opts=src.map(x=>x.t);right=src.findIndex(x=>x.ok);
+    if(right<0)right=0;
+    q._opts=opts;q._right=right;
+   }
   }
   let locked=false;
   const bs=opts.map((o,j)=>h('button',{class:'opt',onclick:()=>{
@@ -819,9 +847,10 @@ function renderExam(qs,sampled,asked){
     bs.forEach(b=>b.classList.add('locked'));
     if(bs[right]){bs[right].classList.add('ok');const mk=bs[right].querySelector('.mk');if(mk)mk.textContent='✓'}
     if(j!==right){bs[j].classList.add('bad');const mk=bs[j].querySelector('.mk');if(mk)mk.textContent='✕'}
-    exp.classList.remove('hide');if(j!==right)exp.append(explainBtn(q,opts[right]));upd(j===right)}},
+    exp.classList.remove('hide');if(j!==right)exp.append(explainBtn(q,opts[right]));upd(j===right);examAnswers[i]={choice:j};saveState()}},
     h('span',{class:'lt'},letters()[j]||String(j+1)),h('span',{},o),h('span',{class:'mk'})));
   c.append(...bs,exp);
+  if(restore&&restore[i]&&restore[i].choice!=null&&bs[restore[i].choice])bs[restore[i].choice].click();
   return c});
  const askedTotal=asked?(asked.tf+asked.mc+asked.es):qs.length;
  const short=askedTotal>qs.length?h('div',{class:'msg'},'رجعت '+qs.length+' سؤال من '+askedTotal+' اللي طلبتهم. جرّب «امتحان جديد» أو قلّل العدد شوية.'):'';
@@ -831,6 +860,7 @@ function renderExam(qs,sampled,asked){
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
   h('button',{class:'btn ghost wide',onclick:()=>downloadKind('exam',false)},'حفظ نسخة للطباعة'),
   h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT));
+ paint();saveState();
 }
 
 /* ===== المرشدون ===== */
@@ -1305,8 +1335,9 @@ function applyLang(){
  try{localStorage.setItem('xs_lang',LANG)}catch(_){}
  // re-render language-dependent views
  try{if(typeof summary!=='undefined'&&summary&&document.querySelector('#sumOut')&&!document.querySelector('#sum').classList.contains('hide'))renderSummary()}catch(_){}
- try{if(typeof lastExam!=='undefined'&&lastExam&&lastExam.length&&document.querySelector('#examOut').children.length)renderExam(lastExam,false,lastExamAsked)}catch(_){}
+ try{if(typeof lastExam!=='undefined'&&lastExam&&lastExam.length&&document.querySelector('#examOut').children.length)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers)}catch(_){}
  try{if(typeof paintSub==='function')paintSub()}catch(_){}
+ try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
 }
 function setLang(next){
  LANG=next==='en'?'en':'ar';
@@ -1340,7 +1371,7 @@ const PI_UA=/PiBrowser|Pi Browser/i.test(navigator.userAgent||'');
 const PRINT_HINT=PI_UA
  ?'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «حفظ نسخة للطباعة» وافتح الملف في متصفح الجهاز واطبع منه.'
  :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».';
-let lastExam=null,lastExamAsked=null;
+let lastExam=null,lastExamAsked=null,lastExamSampled=false,examAnswers={};
 
 const AR_DIGITS='٠١٢٣٤٥٦٧٨٩', FA_DIGITS='۰۱۲۳۴۵۶۷۸۹';
 function latinDigits(t){
@@ -1741,6 +1772,80 @@ function downloadKind(kind,withKey){
  }
  setTimeout(install,0);setTimeout(install,120);
  setTimeout(function(){install();try{window.showGuides&&window.showGuides(false)}catch(_){}},700);
+})();
+</script>
+<script>
+/* ---------- what the student keeps on this device ---------- */
+var STATE_KEY='xs_state_v1',STATE_V=1,saveTimer=null,restoring=false;
+function saveState(){
+ if(restoring)return;
+ try{
+  if(lastExam&&lastExam.length){
+   localStorage.setItem(STATE_KEY,JSON.stringify({v:STATE_V,ts:Date.now(),
+    exam:{qs:lastExam,asked:lastExamAsked||null,sampled:!!lastExamSampled},
+    answers:examAnswers||{}}));
+  }else{
+   localStorage.removeItem(STATE_KEY);
+  }
+ }catch(_){}
+ paintSavedBar();
+}
+function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveState,600)}
+function loadState(){
+ try{
+  var raw=localStorage.getItem(STATE_KEY);if(!raw)return null;
+  var s=JSON.parse(raw);
+  if(!s||typeof s!=='object'||s.v!==STATE_V){localStorage.removeItem(STATE_KEY);return null}
+  if(!s.exam||!Array.isArray(s.exam.qs)||!s.exam.qs.length){localStorage.removeItem(STATE_KEY);return null}
+  s.answers=(s.answers&&typeof s.answers==='object')?s.answers:{};
+  return s;
+ }catch(_){try{localStorage.removeItem(STATE_KEY)}catch(__){}return null}
+}
+function hasWork(){
+ try{return !!(localStorage.getItem('xs_sum')||localStorage.getItem(STATE_KEY))}catch(_){return false}
+}
+function savedStamp(){
+ try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||'null');return s&&s.ts?s.ts:0}catch(_){return 0}
+}
+function paintSavedBar(){
+ var bar=document.getElementById('savedBar');if(!bar)return;
+ if(!hasWork()){bar.classList.add('hide');return}
+ bar.classList.remove('hide');
+ var t=savedStamp(),when='';
+ if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
+ var txt=document.getElementById('savedTxt'),wn=document.getElementById('savedWhen'),wb=document.getElementById('wipeBtn');
+ if(txt)txt.textContent=PT('شغلك محفوظ على هذا الجهاز','Your work is saved on this device');
+ if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
+ if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
+}
+function wipeWork(){
+ try{localStorage.removeItem(STATE_KEY);localStorage.removeItem('xs_sum')}catch(_){}
+ summary=null;lastExam=null;lastExamAsked=null;lastExamSampled=false;examAnswers={};
+ try{document.getElementById('sumOut').replaceChildren()}catch(_){}
+ try{document.getElementById('examOut').replaceChildren()}catch(_){}
+ paintSavedBar();show('up');
+}
+(function(){
+ var wb=document.getElementById('wipeBtn'),armTimer=null;
+ if(wb)wb.addEventListener('click',function(){
+  if(!wb.hasAttribute('data-armed')){
+   wb.setAttribute('data-armed','1');
+   wb.textContent=PT('متأكد؟ امسح','Sure? Clear');
+   clearTimeout(armTimer);
+   armTimer=setTimeout(function(){wb.removeAttribute('data-armed');paintSavedBar()},5000);
+   return;
+  }
+  wb.removeAttribute('data-armed');clearTimeout(armTimer);wipeWork();
+ });
+ /* bring back the last exam with the answers the student had already marked */
+ var st=loadState();
+ if(st&&st.exam){
+  restoring=true;
+  try{renderExam(st.exam.qs,!!st.exam.sampled,st.exam.asked,st.answers||{})}catch(_){}
+  restoring=false;
+ }
+ try{if(summary)show('sum');else if(st&&st.exam)show('exam')}catch(_){}
+ paintSavedBar();
 })();
 </script>
 </body>
