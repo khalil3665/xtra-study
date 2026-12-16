@@ -753,7 +753,7 @@ try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(save
 let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:false,tiers:[]};
 let ENT=null, PI_AUTH=null;
 function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
-function fmtDate(d){try{return arDate(new Date(d))}catch(_){return ''}}
+function fmtDate(d){try{const en=(function(){try{return localStorage.getItem('xs_lang')==='en'}catch(_){return false}})();const dt=new Date(d);return en?dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):arDate(dt)}catch(_){return ''}}
 function renderTiers(){
  const row=$('#tierRow');if(!row)return;
  row.replaceChildren();
@@ -971,6 +971,10 @@ const I18N_PATTERNS=[
  [/^المنهج أطول من إنه يتلخص كله في طلب واحد، فالملخص ده مبني على (\d+) أجزاء موزعة على المنهج كله\.$/,'The material is too long to summarise in one request, so this summary is built from $1 parts spread across the whole syllabus.'],
  [/^الأسئلة دي متوزعة على (\d+) أجزاء من المنهج كله مش من أوله بس\.$/,'These questions are spread across $1 parts of the whole syllabus, not just the start.'],
  [/^(\d+) يوم بمعدل /,'$1 days at '],
+ [/^(يوم|أسبوع|شهر) · /,function(m,a){return ({'يوم':'Day','أسبوع':'Week','شهر':'Month'})[a]+' · '}],
+ [/^اشتراكك شغّال لحد (.+)$/,'Your subscription is active until $1.'],
+ [/^اشتراكك خلص في (.+)$/,'Your subscription ended on $1. Renew from the plans below.'],
+ [/^اختار باقة عشان تفعّل الاشتراك\. الدفع بيتم بـ Pi جوه متصفح Pi\.$/,'Pick a plan to turn the subscription on. Payment happens in Pi inside the Pi Browser.'],
  [/^من (\d+) سؤال$/,'of $1 questions']
 ];
 
