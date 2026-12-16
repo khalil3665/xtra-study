@@ -248,6 +248,23 @@ body{background:var(--bg);line-height:1.7}
  .hbtn{padding:6px 7px;font-size:11px}
 }
 .pnote{font-size:11.5px;line-height:1.65;color:var(--mute);margin:10px 2px 0;text-align:start;font-weight:500}
+/* compact phone header: mark + name + actions on one line, no description */
+.hbtn .hl{display:inline}
+.hbtn .hi{display:none;line-height:0}
+@media(max-width:560px){
+ .hero{padding:11px 13px;margin-bottom:12px;border-radius:16px;display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:space-between;gap:8px}
+ .hero p{display:none}
+ .brandrow{gap:8px;flex:0 0 auto;min-width:0}
+ .mark{width:26px;height:26px}
+ .brandname{font-size:14.5px;letter-spacing:.7px;line-height:1}
+ .brandrow h1 span{display:none}
+ .hrow{gap:6px;margin-top:0;flex:0 0 auto}
+ .hbtn{padding:8px;border-radius:10px}
+ .hbtn .hl{display:none}
+ .hbtn .hi{display:inline-flex}
+}
+
 
 /* steps: plain white rail, solid brand for the active one */
 nav.steps{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;
@@ -1574,6 +1591,92 @@ function downloadKind(kind,withKey){
  function hook(){try{if(window.applyLang&&!window.applyLang.__pn){var a=window.applyLang;var w=function(){var r=a.apply(this,arguments);sync();return r};w.__pn=1;window.applyLang=w}}catch(_){}sync()}
  setTimeout(hook,0);setTimeout(hook,60);setTimeout(hook,400);
  sync();
+})();
+</script>
+
+<script>
+(function(){
+ /* 1. header buttons get an icon; the label stays for desktop and screen readers */
+ var ICONS={
+  help:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.2 1-1.2 1.8v.4"/><path d="M12 17.2h.01"/></svg>',
+  lang:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.4 9.5h17.2M3.4 14.5h17.2"/><path d="M12 3.2c2.4 2.4 3.6 5.5 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.5-3.6-8.8S9.6 5.6 12 3.2z"/></svg>',
+  sub:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5.5" width="18.4" height="13" rx="3"/><path d="M2.8 10.2h18.4"/><path d="M6.6 14.8h3.2"/></svg>',
+  set:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.2a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
+ };
+ function decorate(){
+  var map={'help':'help','langSwitch':'lang'};
+  var row=document.querySelector('.hrow');
+  if(row){
+   var bs=row.querySelectorAll('.hbtn');
+   for(var i=0;i<bs.length;i++){
+    var b=bs[i]; if(b.querySelector('.hi'))continue;
+    var k=map[b.id]||(i===bs.length-2?'sub':(i===bs.length-1?'set':'help'));
+    var svg=ICONS[k]||ICONS.help;
+    var label=b.textContent.trim();
+    b.textContent='';
+    var sp=document.createElement('span');sp.className='hi';sp.innerHTML=svg;
+    var lp=document.createElement('span');lp.className='hl';lp.textContent=label;
+    b.appendChild(sp);b.appendChild(lp);
+    b.dataset.hi='1';
+    b.setAttribute('aria-label',label);b.setAttribute('title',label);
+    b.dataset.kind=k;
+   }
+  }
+ }
+ /* keep aria-label / title in step with the language */
+ function syncAria(){
+  var bs=document.querySelectorAll('.hrow .hbtn');
+  for(var i=0;i<bs.length;i++){
+   var lp=bs[i].querySelector('.hl');if(!lp)continue;
+   var t=lp.textContent.trim();
+   bs[i].setAttribute('aria-label',t);bs[i].setAttribute('title',t);
+  }
+ }
+ function relabel(){decorate();syncAria();}
+ setTimeout(relabel,0);setTimeout(relabel,80);setTimeout(relabel,600);
+ try{new MutationObserver(relabel).observe(document.body,{childList:true,subtree:true})}catch(_){}
+
+ /* 2. one tip, once, remembered; everything stays under "How to use" */
+ var KEY='xs_tip_v1';
+ function killOthers(){
+  var gs=document.querySelectorAll('.guide');
+  for(var i=0;i<gs.length;i++){ if(!gs[i].closest('#up')) gs[i].remove(); }
+ }
+ function wire(upBanner){
+  var x=upBanner.querySelector('.x');
+  if(x)x.addEventListener('click',function(){try{localStorage.setItem(KEY,'1')}catch(_){}});
+ }
+ function withDesc(){
+  var up=document.getElementById('up');
+  var hero=document.querySelector('.hero p');
+  if(!up||!hero||up.querySelector('.guide.desc'))return;
+  var d=document.createElement('div');d.className='guide desc';
+  d.textContent=hero.textContent;
+  up.insertBefore(d,up.firstChild);
+ }
+ function install(){
+  if(!window.showGuides||window.showGuides.__one)return;
+  var orig=window.showGuides;
+  var wrapped=function(force){
+   if(force){
+    orig.call(this,true);
+    withDesc();
+    return;
+   }
+   var seen=false;try{seen=!!localStorage.getItem(KEY)}catch(_){}
+   var gs=document.querySelectorAll('.guide');
+   if(seen){for(var i=0;i<gs.length;i++)gs[i].remove();return}
+   orig.call(this,true);
+   killOthers();
+   var up=document.getElementById('up');
+   var banner=up&&up.querySelector('.guide');
+   if(banner)wire(banner);
+  };
+  wrapped.__one=1;
+  window.showGuides=wrapped;
+ }
+ setTimeout(install,0);setTimeout(install,120);
+ setTimeout(function(){install();try{window.showGuides&&window.showGuides(false)}catch(_){}},700);
 })();
 </script>
 </body>
