@@ -234,10 +234,19 @@ body{background:var(--bg);line-height:1.7}
 .brandrow h1 span{color:var(--mute);font-size:12px;font-weight:600;opacity:1;margin-top:3px}
 .hero p{color:var(--ink2);font-size:14px;margin:12px 0 0;max-width:56ch;text-align:start}
 .pills{display:none}
-.hrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hrow{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;margin-top:14px;max-width:100%}
 .hbtn{margin-top:0;border:1px solid var(--line);background:var(--card);color:var(--ink2);
- border-radius:10px;padding:7px 13px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s}
+ border-radius:10px;padding:7px 13px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .hbtn:hover{background:var(--brand-soft);color:var(--brand);border-color:transparent}
+@media(max-width:470px){
+ .hrow{gap:6px}
+ .hbtn{padding:6px 9px;font-size:11.5px;letter-spacing:0}
+}
+@media(max-width:350px){
+ .hrow{gap:5px}
+ .hbtn{padding:6px 7px;font-size:11px}
+}
 
 /* steps: plain white rail, solid brand for the active one */
 nav.steps{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;
