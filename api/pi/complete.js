@@ -2,7 +2,7 @@
 // We re-read the payment from Pi, confirm it was verified on the blockchain,
 // complete it, and only then extend the user's access period.
 
-const { TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, storeConfig, send, readBody } = require('../../lib/pi-core');
+const { TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, storeMode, send, readBody } = require('../../lib/pi-core');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -38,7 +38,7 @@ module.exports = async function handler(req, res) {
 
   // Only now does the user get time. Extending twice for the same payment is
   // prevented by the payment id guard below.
-  if (!storeConfig().ready) {
+  if (storeMode() === 'none') {
     return send(res, 200, {
       completed: true,
       tier: tier,
