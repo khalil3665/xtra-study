@@ -1511,12 +1511,15 @@ async function rawCall(prompt,maxTokens){
  if(d.stop_reason==='max_tokens')throw new Error('الرد اتقطع قبل ما يخلص. قلّل عدد الأسئلة أو المادة وجرّب تاني');
  return (d.content||[]).map(x=>x.text||'').join('');
 }
+/* a field the model sent in the wrong shape must not become a JS crash:
+   anything that is not a list becomes a list (a lone string becomes one item) */
+function arr(x){return Array.isArray(x)?x:(typeof x==='string'&&x.trim()?[x]:[])}
 function parseJSON(txt){
  const clean=txt.replace(/```json|```/g,'').trim();
  try{return JSON.parse(clean)}catch(e){}
  const a=clean.indexOf('{'),b=clean.lastIndexOf('}');
  if(a<0||b<=a)throw new Error('الرد مش JSON صالح. جرّب تاني');
- return JSON.parse(clean.slice(a,b+1));
+ try{return JSON.parse(clean.slice(a,b+1))}catch(e){throw new Error('الرد مش JSON صالح. جرّب تاني')}
 }
 async function ask(prompt,maxTokens){return polishDeep(parseJSON(await rawCall(prompt,maxTokens)))}
 
@@ -1555,9 +1558,9 @@ async function summarize(t,style,onProgress){
   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
   if(!out.title&&r.title)out.title=r.title;
   if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
-  (r.sections||[]).forEach(s=>{if(s&&(s.heading||(s.points||[]).length))out.sections.push(s)});
-  (r.terms||[]).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
-  (r.tips||[]).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
+  arr(r.sections).forEach(s=>{if(s&&typeof s==='object'&&(s.heading||arr(s.points).length))out.sections.push(Object.assign({},s,{points:arr(s.points)}))});
+  arr(r.terms).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
+  arr(r.tips).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
  }
  if(sampled)out.tips.push('المنهج أطول من إنه يتلخص كله في طلب واحد، فالملخص ده مبني على '+MAXCHUNKS+' أجزاء موزعة على المنهج كله.');
  return out}
@@ -1654,13 +1657,13 @@ function renderSummary(){
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
-   (S.sections||[]).map((s,i)=>h('div',{class:'sec'},
+   arr(S.sections).map((s,i)=>h('div',{class:'sec'},
      h('h4',{},h('span',{class:'idx'},String(i+1)),s.heading||'جزء '+(i+1)),
-     h('ul',{class:'pts'},(s.points||[]).map(p=>h('li',{},p))))),
-   S.terms&&S.terms.length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'مصطلحات مهمة'),
-     h('div',{class:'terms'},S.terms.map(x=>h('div',{class:'term'},h('b',{},x.term||''),x.def||'')))):'',
-   S.tips&&S.tips.length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
-     h('div',{class:'tips'},S.tips.map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
+     h('ul',{class:'pts'},arr(s.points).map(p=>h('li',{},p))))),
+   arr(S.terms).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'مصطلحات مهمة'),
+     h('div',{class:'terms'},arr(S.terms).map(x=>h('div',{class:'term'},h('b',{},x.term||''),x.def||'')))):'',
+   arr(S.tips).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
+     h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await downloadSummary();if(!ok)return;b.textContent=PT('تم التنزيل ✓','Downloaded ✓');setTimeout(()=>{b.textContent=PT('تنزيل الملخص','Download summary')},1800)}},PT('تنزيل الملخص','Download summary'))),
@@ -1715,7 +1718,7 @@ async function buildExam(t,counts,diff,onProgress){
   onProgress('جاري إنشاء الامتحان'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...',i,n);
   const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
   const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
-  (r.questions||[]).forEach(q=>{const nq=normQ(q);if(nq){nq.part=i;all.push(nq)}});
+  arr(r.questions).forEach(q=>{const nq=normQ(q);if(nq){nq.part=i;all.push(nq)}});
  }
  const take=(type,limit)=>{ /* سؤال من كل جزء بالدور */
   const g=[];all.filter(q=>q.type===type).forEach(q=>(g[q.part]=g[q.part]||[]).push(q));
@@ -1927,16 +1930,16 @@ async function openMentorView(id){
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
     'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
-    r=>h('div',{},(r.days||[]).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},(x.tasks||[]).map(t=>h('li',{},t))))),(r.tips||[]).map(t=>h('div',{class:'tip'},'✦ ',t))))},'أنشئ الخطة'))));
+    r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t))))},'أنشئ الخطة'))));
   return true;
  }
  const G={
   cards:['مرشد المراجعة','اعمل 12 بطاقة مراجعة (سؤال قصير على الوجه وإجابة موجزة على الخلف) لأهم نقاط المادة التالية،'+LN+' أعد JSON فقط: {"cards":[{"front":"","back":""}]}',
-   r=>h('div',{},h('div',{class:'msg'},'اضغط على البطاقة عشان تشوف الإجابة.'),(r.cards||[]).map(c=>{const b=h('button',{class:'fcard',onclick:()=>{b.lastChild.hidden=!b.lastChild.hidden}},h('b',{},c.front||''),h('span',{class:'back',hidden:''},c.back||''));return b}))],
+   r=>h('div',{},h('div',{class:'msg'},'اضغط على البطاقة عشان تشوف الإجابة.'),arr(r.cards).map(c=>{const b=h('button',{class:'fcard',onclick:()=>{b.lastChild.hidden=!b.lastChild.hidden}},h('b',{},c.front||''),h('span',{class:'back',hidden:''},c.back||''));return b}))],
   mem:['مرشد الحفظ','اختر أصعب 8 نقاط في المادة التالية على الحفظ، واعمل لكل نقطة حيلة حفظ (اختصار أو تشبيه أو قصة قصيرة) تسهّل تذكرها،'+LN+' أعد JSON فقط: {"items":[{"topic":"","trick":""}]}',
-   r=>h('div',{},(r.items||[]).map(x=>h('div',{class:'sec'},h('h4',{},x.topic||''),h('div',{style:'font-size:14.5px;color:var(--ink2)'},x.trick||''))))],
+   r=>h('div',{},arr(r.items).map(x=>h('div',{class:'sec'},h('h4',{},x.topic||''),h('div',{style:'font-size:14.5px;color:var(--ink2)'},x.trick||''))))],
   focus:['مرشد الامتحان','حدد أهم 8 نقاط في المادة التالية بتتكرر في الامتحانات، وفسّر ليه مهمة، واقترح 6 أسئلة متوقعة،'+LN+' أعد JSON فقط: {"points":[{"point":"","why":""}],"expected":[""]}',
-   r=>h('div',{},(r.points||[]).map(x=>h('div',{class:'sec'},h('h4',{},x.point||''),h('div',{style:'font-size:14px;color:var(--ink2)'},x.why||''))),h('h3',{style:'margin-top:14px'},'أسئلة متوقعة'),h('ul',{},(r.expected||[]).map(q=>h('li',{},q))))]};
+   r=>h('div',{},arr(r.points).map(x=>h('div',{class:'sec'},h('h4',{},x.point||''),h('div',{style:'font-size:14px;color:var(--ink2)'},x.why||''))),h('h3',{style:'margin-top:14px'},'أسئلة متوقعة'),h('ul',{},arr(r.expected).map(q=>h('li',{},q))))]};
  const g=G[id];if(!g)return false;
  $('#mui').replaceChildren(note);
  runGen(g[0],g[1]+'\n\nالمادة:\n'+M.text,g[2]);
@@ -2434,19 +2437,19 @@ function printBlocks(kind,withKey){
   if(!S)return null;
   blocks.push({newpage:true,html:'<div class="dochead"><h1>'+escHtml(S.title||'ملخص المادة')+'</h1><div class="meta">XTRA STUDY · ملخص مذاكرة · '+escHtml(fmtDate(new Date()))+'</div></div>'});
   if(S.overview)blocks.push({html:'<p>'+escHtml(S.overview)+'</p>'});
-  (S.sections||[]).forEach((sec,i)=>{
-   const pts=(sec.points||[]).filter(Boolean);
+  arr(S.sections).forEach((sec,i)=>{
+   const pts=arr(sec.points).filter(Boolean);
    if(!pts.length){blocks.push({html:'<h2>'+(i+1)+'. '+escHtml(sec.heading||'')+'</h2>'});return}
    blocks.push({html:'<h2>'+(i+1)+'. '+escHtml(sec.heading||'')+'</h2><ul><li>'+escHtml(pts[0])+'</li></ul>'});
    if(pts.length>1)blocks.push({html:'<ul>'+pts.slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
   });
-  if((S.terms||[]).length){
+  if(arr(S.terms).length){
    blocks.push({html:'<h2>مصطلحات مهمة</h2><ul><li><b>'+escHtml(S.terms[0].term||'')+'</b> — '+escHtml(S.terms[0].def||'')+'</li></ul>'});
-   if(S.terms.length>1)blocks.push({html:'<ul>'+S.terms.slice(1).map(x=>'<li><b>'+escHtml(x.term||'')+'</b> — '+escHtml(x.def||'')+'</li>').join('')+'</ul>'});
+   if(arr(S.terms).length>1)blocks.push({html:'<ul>'+arr(S.terms).slice(1).map(x=>'<li><b>'+escHtml(x.term||'')+'</b> — '+escHtml(x.def||'')+'</li>').join('')+'</ul>'});
   }
-  if((S.tips||[]).length){
+  if(arr(S.tips).length){
    blocks.push({html:'<h2>نصائح للمذاكرة</h2><ul><li>'+escHtml(S.tips[0])+'</li></ul>'});
-   if(S.tips.length>1)blocks.push({html:'<ul>'+S.tips.slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
+   if(arr(S.tips).length>1)blocks.push({html:'<ul>'+arr(S.tips).slice(1).map(x=>'<li>'+escHtml(x)+'</li>').join('')+'</ul>'});
   }
   return {label:PT('ملخص مذاكرة — XTRA STUDY','Study summary — XTRA STUDY'),blocks:blocks};
  }

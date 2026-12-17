@@ -36,11 +36,18 @@ module.exports = async function handler(req, res) {
     const out = await recordCreate('accounts', id, fresh);
     if (out === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الحساب. جرّب تاني.' } });
     rec = (await recordGet('accounts', id)) || fresh;
-  } else if (user.username && rec.username !== user.username) {
-    rec.username = user.username;
-    rec.kind = 'pi';
-    rec.entUid = user.uid;
-    try { await recordSave('accounts', id, rec); } catch (e) { /* the session does not depend on this */ }
+  } else {
+    /* Keep the record pointing at the Pi uid the entitlement is keyed on, even
+       when it was written before that field existed: a session built from a
+       record without entUid would read a different entitlement record and a
+       Pioneer who paid would look unsubscribed. */
+    const changed = rec.kind !== 'pi' || rec.entUid !== user.uid || (user.username && rec.username !== user.username);
+    if (changed) {
+      rec.kind = 'pi';
+      rec.entUid = user.uid;
+      if (user.username) rec.username = user.username;
+      try { await recordSave('accounts', id, rec); } catch (e) { /* the session does not depend on this */ }
+    }
   }
 
   // Every sign-in is a visit, keyed on the stable uid so the owner page can say
