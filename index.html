@@ -797,7 +797,7 @@ body #authSwap{--tile-acc:56,189,248}
 body #authGuest{--tile-acc:52,211,153}
 body #authPi{--tile-acc:178,102,255}
 /* the Pi button: the same glass construction, in purple with a gold label */
-body #authPi{
+body #authPi,body .pigold{
  --tile-acc:138,52,142;
  color:#f4af47!important;
  text-shadow:0 1px 0 rgba(40,6,44,.45);
@@ -814,7 +814,7 @@ body #authPi{
 }
 /* outside Pi Browser it must look dead, not merely quieter: flat slate, dim gold,
    no rim shine and no light spill underneath */
-body #authPi[disabled]{
+body #authPi[disabled],body .pigold[disabled]{
  color:rgba(244,175,71,.62)!important;
  text-shadow:none;
  background:linear-gradient(180deg,#4c4368 0%,#3d3557 58%,#342d4b 100%)!important;
@@ -823,13 +823,17 @@ body #authPi[disabled]{
  filter:none!important;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 1px 0 rgba(255,255,255,.14)!important;
 }
-body #authPi[disabled]::before{
+body #authPi[disabled]::before,body .pigold[disabled]::before{
  background:linear-gradient(160deg,rgba(150,140,185,.55) 0%,rgba(255,255,255,.30) 24%,rgba(140,130,175,.42) 100%)!important;
 }
-body #authPi[disabled]::after{
+body #authPi[disabled]::after,body .pigold[disabled]::after{
  opacity:.10!important;
  background:linear-gradient(180deg,rgba(120,112,150,.35),transparent)!important;
 }
+/* the temporary header button: same Pi purple and gold, made long and loud */
+body #piHeroWrap{margin:16px 0 4px;position:relative;z-index:2;flex:1 0 100%;width:100%;min-width:0}
+body #piHero{padding:15px 20px;font-size:16px;border-radius:14px;width:100%}
+body #piHeroNote{margin:9px 0 0;font-size:12.5px;font-weight:700;color:var(--ink2);text-align:center}
 body #goSum{--tile-acc:45,212,191}
 body #goExam{--tile-acc:244,114,182}
 body .opt{--tile-acc:56,189,248}
@@ -2972,6 +2976,32 @@ function wipeWork(){
   if(AUTH.email)return String(AUTH.email).split('@')[0];
   return '';
  }
+ /* Temporary: a long Pi sign-in button in the header, shown only while signed
+    out. Flip PI_HERO to false to take it away again; nothing else refers to it. */
+ const PI_HERO=true;
+ function syncHeroPi(){
+  const hero=document.querySelector('.hero'); if(!hero)return;
+  const wrap0=document.getElementById('piHeroWrap');
+  if(!PI_HERO||AUTH){ if(wrap0&&wrap0.parentNode)wrap0.parentNode.removeChild(wrap0); return }
+  let wrap=wrap0;
+  if(!wrap){
+   wrap=document.createElement('div'); wrap.id='piHeroWrap';
+   const b=document.createElement('button'); b.type='button'; b.id='piHero'; b.className='btn wide pigold';
+   lab(b,'الدخول بحساب Pi','Sign in with Pi');
+   const note=document.createElement('div'); note.id='piHeroNote';
+   wrap.appendChild(b); wrap.appendChild(note);
+   const row=document.querySelector('.hrow');
+   if(row&&row.parentNode===hero)hero.insertBefore(wrap,row); else hero.appendChild(wrap);
+   b.onclick=piSignIn;
+  }
+  const b=document.getElementById('piHero'), note=document.getElementById('piHeroNote');
+  if(b){ b.disabled=!PI_UA; b.setAttribute('aria-disabled',PI_UA?'false':'true') }
+  if(note){
+   note.textContent=PI_UA?'':T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
+   note.style.display=PI_UA?'none':'';
+  }
+ }
+
  function syncWho(){
   const hero=document.querySelector('.hero');
   const el0=document.getElementById('whoLine');
@@ -3005,6 +3035,7 @@ function wipeWork(){
   b.title=signed?(AUTH.email||AUTH.username||''):T('تسجيل الدخول','Sign in');
   b.onclick=()=>{ signed?signOut():openAuth() };
   syncWho();
+  syncHeroPi();
  }
 
  async function boot(){
