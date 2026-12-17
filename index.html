@@ -1085,6 +1085,10 @@ body #whoLine .whi,body #whoLine .wdot{color:var(--ink2);font-weight:700;flex:0 
 body #whoLine .wname{color:var(--ink);font-weight:800;min-width:0}
 body #whoLine .wkind{color:var(--brand);font-weight:800;flex:0 0 auto}
 
+/* Latin digits in English mode: a count box turned into a numeric text field keeps
+   the narrow box it had as a number field instead of stretching to full width */
+body input.num[data-num-en="1"]{width:88px;min-width:88px;text-align:center;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -1348,7 +1352,7 @@ function renderFiles(){
  if(!names.length){m.replaceChildren();return}
  m.replaceChildren(h('div',{class:'files'},names.map(n=>h('div',{class:'file'},
    FILEICON(),h('span',{class:'nm'},n),
-   h('span',{class:'sz'},texts[n].length.toLocaleString('ar-EG')+' حرف'),
+   h('span',{class:'sz'},texts[n].length.toLocaleString(LANG==='en'?'en-GB':'ar-EG')+(LANG==='en'?' chars':' حرف')),
    h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},'حذف')))));
 }
 /* ---------- أصوات الأزرار: نغمة قصيرة متولّدة في المتصفح، ومفتاح في الإعداد ---------- */
@@ -2401,7 +2405,7 @@ function printBlocks(kind,withKey){
  if(kind==='summary'){
   const S=summary;
   if(!S)return null;
-  blocks.push({newpage:true,html:'<div class="dochead"><h1>'+escHtml(S.title||'ملخص المادة')+'</h1><div class="meta">XTRA STUDY · ملخص مذاكرة · '+escHtml(todayAr())+'</div></div>'});
+  blocks.push({newpage:true,html:'<div class="dochead"><h1>'+escHtml(S.title||'ملخص المادة')+'</h1><div class="meta">XTRA STUDY · ملخص مذاكرة · '+escHtml(fmtDate(new Date()))+'</div></div>'});
   if(S.overview)blocks.push({html:'<p>'+escHtml(S.overview)+'</p>'});
   (S.sections||[]).forEach((sec,i)=>{
    const pts=(sec.points||[]).filter(Boolean);
@@ -2423,7 +2427,7 @@ function printBlocks(kind,withKey){
  const qs=lastExam;
  if(!qs||!qs.length)return null;
  const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
- blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('امتحان XTRA STUDY','XTRA STUDY exam')+'</h1><div class="meta">'+escHtml(todayAr())+PT(' · عدد الأسئلة: ',' · Questions: ')+qs.length+'</div><div class="note">'+PT('الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.','Name: ..............................   ·   Write your answer in the space provided, and read each question fully before answering.')+'</div></div>'});
+ blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('امتحان XTRA STUDY','XTRA STUDY exam')+'</h1><div class="meta">'+escHtml(fmtDate(new Date()))+PT(' · عدد الأسئلة: ',' · Questions: ')+qs.length+'</div><div class="note">'+PT('الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.','Name: ..............................   ·   Write your answer in the space provided, and read each question fully before answering.')+'</div></div>'});
  qs.forEach((q,i)=>{
   let inner='<div class="q"><div class="qhead"><span class="qn">'+(i+1)+')</span><span>'+escHtml(q.q||'')+'</span><span class="qt">'+escHtml(TL[q.type]||'')+'</span></div>';
   if(q.type==='essay'){
@@ -2444,7 +2448,7 @@ function printBlocks(kind,withKey){
    const why=q.explanation?' — '+escHtml(q.explanation):'';
    return '<div class="keyitem"><b>'+(i+1)+')</b> '+right+why+'</div>';
   });
- blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('مفتاح الإجابة','Answer key')+'</h1><div class="meta">XTRA STUDY · '+escHtml(todayAr())+'</div></div><h2>'+PT('الإجابات والشرح','Answers and explanations')+'</h2>'+keyItems.slice(0,1).join('')});
+ blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('مفتاح الإجابة','Answer key')+'</h1><div class="meta">XTRA STUDY · '+escHtml(fmtDate(new Date()))+'</div></div><h2>'+PT('الإجابات والشرح','Answers and explanations')+'</h2>'+keyItems.slice(0,1).join('')});
   if(keyItems.length>1)blocks.push({html:keyItems.slice(1).join('')});
  }
  return {label:PT('امتحان — XTRA STUDY','Exam — XTRA STUDY'),blocks:blocks};
@@ -3293,7 +3297,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    if(out.parentNode===sec)sec.insertBefore(el,out);else sec.append(el);
   }
   var when='';
-  try{if(r.at)when=new Date(r.at).toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){}
+  try{if(r.at)when=new Date(r.at).toLocaleString(LANG==='en'?'en-GB':'ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){}
   var best=(r.best&&+r.best.score10>+r.score10)?r.best.score10:null;
   var kids=[
    h('div',{class:'xr-b-top'},
@@ -3345,6 +3349,87 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  setTimeout(function(){try{pullResult(paintBanner)}catch(_){}},1800);
  window.__examResult=function(){var r=computeResult();return {score10:r.score10,pct:r.pct,total:r.total,answered:r.answered,unanswered:r.unanswered,ungraded:r.ungraded}};
  window.__examShowResult=function(){renderResult(computeResult(),'view')};
+})();
+</script>
+<script>
+/* ---------- أرقام لاتينية في الوضع الإنجليزي ----------
+   لما اللغة إنجليزي كل رقم يتعرض ويتكتب بالأرقام اللاتينية 0-9. خانات عدد
+   الأسئلة بتتحول لخانة نصية بنمط رقمي، لأن متصفح الموبايل بيعرض خانة
+   type=number بأرقام لغة الجهاز حتى لو الصفحة إنجليزي. أي رقم عربي أو فارسي
+   بيتحول لاتيني أول ما يتكتب، والقيمة بتتقص على min و max. الوضع العربي
+   زي ما هو بالظبط. */
+(function(){
+ var EN_FLAG='data-num-en';
+ function toLatin(v){
+  return String(v==null?'':v)
+   .replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-1632)})
+   .replace(/[\u06F0-\u06F9]/g,function(c){return String(c.charCodeAt(0)-1776)});
+ }
+ function isNum(el){return !!el&&el.nodeType===1&&el.tagName==='INPUT'&&el.classList&&el.classList.contains('num')}
+ function isEn(){return typeof LANG!=='undefined'&&LANG==='en'}
+ function digits(v){return toLatin(v).replace(/[^0-9]/g,'')}
+ function apply(el){
+  if(!isNum(el))return;
+  if(isEn()){
+   if(el.getAttribute(EN_FLAG)==='1')return;
+   el.setAttribute(EN_FLAG,'1');
+   el.value=digits(el.value);
+   el.type='text';
+   el.setAttribute('inputmode','numeric');
+   el.setAttribute('pattern','[0-9]*');
+   el.setAttribute('autocomplete','off');
+   el.setAttribute('dir','ltr');
+  }else if(el.getAttribute(EN_FLAG)==='1'){
+   el.removeAttribute(EN_FLAG);
+   el.removeAttribute('inputmode');
+   el.removeAttribute('pattern');
+   el.removeAttribute('autocomplete');
+   el.removeAttribute('dir');
+   el.value=digits(el.value);
+   el.type='number';
+  }
+ }
+ function all(root){
+  var r=(root&&root.nodeType===1)?root:document;
+  if(isNum(r))apply(r);
+  if(r.querySelectorAll)r.querySelectorAll('input.num').forEach(apply);
+ }
+ function clamp(el){
+  if(!isNum(el))return;
+  var v=digits(el.value),n=v===''?null:parseInt(v,10);
+  var min=parseInt(el.getAttribute('min'),10),max=parseInt(el.getAttribute('max'),10);
+  if(n!==null&&!isNaN(min)&&n<min)n=min;
+  if(n!==null&&!isNaN(max)&&n>max)n=max;
+  el.value=(n===null||isNaN(n))?'':String(n);
+ }
+ document.addEventListener('input',function(e){
+  var el=e.target;
+  if(!isNum(el)||el.getAttribute(EN_FLAG)!=='1')return;
+  var v=digits(el.value),max=parseInt(el.getAttribute('max'),10);
+  if(!isNaN(max)&&v.length>String(max).length)v=v.slice(0,String(max).length);
+  if(el.value!==v)el.value=v;
+ },true);
+ document.addEventListener('focusin',function(e){if(isEn())apply(e.target)},true);
+ document.addEventListener('blur',function(e){if(isNum(e.target))clamp(e.target)},true);
+ /* خانات جديدة بتتولد بعدين (نموذج خطة المذاكرة) تاخد نفس المعاملة */
+ try{
+  new MutationObserver(function(ms){
+   if(!isEn())return;
+   ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1)all(n)})});
+  }).observe(document.body,{childList:true,subtree:true});
+ }catch(_){}
+ /* ولو اللغة اتغيرت والخانات موجودة، تتظبط معاها */
+ try{
+  if(typeof applyLang==='function'){
+   var origApplyLang=applyLang;
+   applyLang=function(){origApplyLang.apply(this,arguments);try{all()}catch(_){}};
+  }
+ }catch(_){}
+ all();
+ setTimeout(function(){try{all()}catch(_){}},800);
+ window.__numLang=function(){
+  return [].map.call(document.querySelectorAll('input.num'),function(i){return i.id+':'+i.type+':'+i.value});
+ };
 })();
 </script>
 
