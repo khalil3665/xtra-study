@@ -1460,18 +1460,25 @@ function wipeWork(){
  const T=(a,b)=>typeof PT==='function'?PT(a,b):a;
  /* every fixed label on the account card is kept in both languages so a language switch repaints it */
  const lab=(el,a,b)=>{LBL.push([el,a,b]);el.textContent=(typeof LANG!=='undefined'&&LANG==='en')?b:a;return el};
- function relabel(){const en=(typeof LANG!=='undefined'&&LANG==='en');LBL.forEach(function(r){r[0].textContent=en?r[2]:r[1]})}
+ function relabel(){
+  const en=(typeof LANG!=='undefined'&&LANG==='en');
+  LBL.forEach(function(r){r[0].textContent=en?r[2]:r[1]});
+  const n=document.getElementById('authNote');
+  if(n&&n.dataset){const sp=n.querySelector('span'); if(sp&&n.dataset.ar)sp.textContent=en?n.dataset.en:n.dataset.ar}
+ }
 
  function msg(text,err){
   const el=document.getElementById('authMsg'); if(!el)return;
   el.className='msg'+(err?' err':'');
   el.textContent=text||'';
  }
- function note(text){
+ function note(ar,en){
   const hero=document.querySelector('.hero'); if(!hero)return;
   const old=document.getElementById('authNote'); if(old)old.remove();
   const n=document.createElement('div'); n.id='authNote'; n.className='authnote';
-  const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=text;
+  const sp=document.createElement('span'); sp.style.flex='1';
+  sp.textContent=(typeof LANG!=='undefined'&&LANG==='en')?en:ar;
+  n.dataset.ar=ar; n.dataset.en=en;
   const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent='✕';
   x.setAttribute('aria-label',T('إغلاق','Close')); x.onclick=()=>n.remove();
   n.appendChild(sp); n.appendChild(x); hero.appendChild(n);
@@ -1569,7 +1576,7 @@ function wipeWork(){
    setScreen(false); syncChip(); show('up');
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
    msg('');
-   note(T('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.'));
+   note('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.');
   }catch(_){ msg(reason(0),true) }
   finally{ busyAuth=false; if(go)go.disabled=false }
  }
@@ -1577,7 +1584,7 @@ function wipeWork(){
  function asGuest(){
   try{localStorage.setItem('xs_guest','1')}catch(_){}
   AUTH=null; setScreen(false); syncChip(); show('up');
-  note(T('انت شغال كضيف. كل حاجة بتتحفظ على الجهاز ده، وتقدر تدخل بحساب من زرار «دخول» فوق.','You are working as a guest. Everything is saved on this device, and you can sign in from the “Sign in” button above.'));
+  note('انت شغال كضيف. كل حاجة بتتحفظ على الجهاز ده، وتقدر تدخل بحساب من زرار «دخول» فوق.','You are working as a guest. Everything is saved on this device, and you can sign in from the “Sign in” button above.');
  }
 
  async function signOut(){
@@ -1586,7 +1593,7 @@ function wipeWork(){
   AUTH=null;
   try{localStorage.setItem('xs_guest','1')}catch(_){}
   syncChip(); setScreen(false); show('up');
-  note(T('اتسجلت خروج. شغلك على الجهاز زي ما هو، ومفيش حاجة اتمسحت.','You are signed out. Your work stays on this device, and nothing was deleted.'));
+  note('اتسجلت خروج. شغلك على الجهاز زي ما هو، ومفيش حاجة اتمسحت.','You are signed out. Your work stays on this device, and nothing was deleted.');
   if(b)b.disabled=false;
  }
 
@@ -1597,6 +1604,7 @@ function wipeWork(){
   let b=document.getElementById('acctChip');
   if(!b){ b=document.createElement('button'); b.type='button'; b.id='acctChip'; b.className='hbtn'; row.appendChild(b); }
   const signed=!!AUTH;
+  b.classList.toggle('on',signed);
   b.innerHTML='<span class="hi">'+(signed?ICO.out:ICO.user)+'</span><span class="hl"></span>';
   b.querySelector('.hl').textContent=signed?T('خروج','Sign out'):T('دخول','Sign in');
   b.setAttribute('aria-label',signed?T('تسجيل الخروج','Sign out'):T('تسجيل الدخول','Sign in'));
