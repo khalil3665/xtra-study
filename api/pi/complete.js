@@ -2,7 +2,7 @@
 // We re-read the payment from Pi, confirm it was verified on the blockchain,
 // complete it, and only then extend the user's access period.
 
-const { TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+const { TIERS, tierFor, serverKey, piFetch, verifyUser, getEntitlement, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -43,12 +43,19 @@ module.exports = async function handler(req, res) {
   }
   let expiresAt = null;
   if (mark === 'new') {
-    const grant = await extendEntitlement(user.uid, TIERS[tier].days);
+    // The payment id goes into the grant itself, so a retry that follows a lost
+    // response returns the recorded expiry instead of adding a second period.
+    const grant = await extendEntitlement(user.uid, TIERS[tier].days, body.paymentId);
     if (!grant.ok) {
       await unmarkPayment(body.paymentId);
       return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
     }
     expiresAt = grant.expiresAt;
+  } else {
+    try {
+      const ent = await getEntitlement(user.uid);
+      expiresAt = ent.expiresAt || null;
+    } catch (e) { expiresAt = null; }
   }
 
   const done = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/complete', {
