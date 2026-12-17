@@ -48,13 +48,13 @@ footer a{color:var(--brand);text-decoration:none}
  <h1>سياسة الخصوصية</h1>
  <p class="meta">تاريخ السريان: 16 ديسمبر 2026 · آخر تحديث: 17 ديسمبر 2026</p>
 
- <p>الصفحة دي بتشرح بالظبط إيه اللي بيحصل لبياناتك لما تستخدم XTRA STUDY: إيه اللي بيتقرأ على جهازك، وإيه اللي بيتبعت للسيرفر، وإيه اللي بيتخزن، وإزاي تطلب حذفه. استخدامك كضيف مش محتاج حساب، ومش بيخزّن عنك حاجة على السيرفر. الحساب اختياري: لو عملته، بنخزّن إيميلك وكلمة سر متشفّرة وجلسة دخول. مفيش بيع بيانات.</p>
+ <p>الصفحة دي بتشرح بالظبط إيه اللي بيحصل لبياناتك لما تستخدم XTRA STUDY: إيه اللي بيتقرأ على جهازك، وإيه اللي بيتبعت للسيرفر، وإيه اللي بيتخزن، وإزاي تطلب حذفه. استخدامك كضيف مش محتاج حساب، ومش بيخزّن عنك حاجة على السيرفر. الحساب اختياري: لو عملته، بنخزّن إيميلك وكلمة سر متشفّرة وجلسة دخول. لو سجّلت صوت في شات المرشدين، التسجيل بيروح لسيرفر التطبيق على Vercel ومنه إلى Google Gemini عشان يتحوّل لنص، والتطبيق مش بيحتفظ بيه. لو انت مسجّل دخول وخلصت امتحان أو خرجت منه، التطبيق بيحفظ الدرجة مع حسابك. درجات الضيف بتفضل على جهازه. مفيش بيع بيانات.</p>
 
  <h2>1. إيه اللي بترفعه</h2>
  <p>تقدر ترفع ملفات محاضرات أو كتب (PDF وWord وPowerPoint ونص عادي وCSV وJSON وHTML) أو تلصق النص في الخانة المخصصة.</p>
  <ul>
   <li><b>الملفات نفسها مش بتترفع على أي سيرفر.</b> قراءة الملف واستخراج النص منه بيحصلوا جوه المتصفح على جهازك.</li>
-  <li>اللي بيتبعت من جهازك هو <b>النص المستخرج</b> أو النص اللي لصقته، وده اللي بيتلخص وبيتبني عليه الامتحان.</li>
+  <li>بالنسبة للملفات اللي بترفعها أو نص المادة اللي بتلصقه، اللي بيتبعت من جهازك هو <b>النص المستخرج</b> أو النص اللي لصقته بس، وده اللي بيتلخص وبيتبني عليه الامتحان.</li>
  </ul>
 
  <h2>2. النص بيروح فين</h2>
@@ -68,12 +68,16 @@ footer a{color:var(--brand);text-decoration:none}
  <p>لو حطيت مفتاح Anthropic الخاص بك، أو لو التطبيق متظبط على Anthropic، النص بيتبعت لـ Anthropic بدل Google Gemini.</p>
  <div class="note">مهم: النص اللي بتبعت للموديل لازم يكون نص مادة دراسية مسموح لك باستخدامه. متلصقش فيه بيانات شخصية أو سرية (أرقام هوية، بيانات بنكية، كلمات مرور، ملفات طبية).</div>
 
+ <p><b>التسجيلات الصوتية في شات المرشدين.</b> في شات المرشدين زرار مايك. أول ما تدوس عليه المتصفح بيطلب إذن المايك وبيبدأ يسجل، والتسجيل بيقف لوحده عند 30 ثانية. أول ما التسجيل يقف، وقبل أي حاجة تروح للمرشد، الصوت بيتبعت من جهازك لسيرفر التطبيق على Vercel، واللي بيعدّيه لموديل Google Gemini عشان يتحول نص. التطبيق مش بيحتفظ بالتسجيل: مش بيتكتب في أي تخزين عندنا، ولا في سجل التشغيل، ولا بيتضاف للنص بعد كده. جوجل بتستقبل الصوت جوه الطلب ده وبتتعامل معاه حسب شروطها، وإحنا مش بنتحكم في مدة احتفاظها بيه. اللي بيرجع هو النص بس، وبيتحط في خانة الكتابة على جهازك تراجعه وتعدّله. مفيش أي حاجة بتوصل للمرشد غير لما تبعتها، ولو ما بعتّهاش النص بيفضل على جهازك. ولو بعتّه، النص بيتعامل زي أي رسالة للمرشد: بيروح للموديل مع المحادثة، ومش بيتخزن عندنا. متسجلش حاجة ما تحبش تتحول نص: مش كلام ناس تانيين، ولا بيانات شخصية أو طبية أو مالية.</p>
+ <p>التطبيق شغال على الحصة المجانية من Gemini API. شروط Gemini API بتاعة جوجل بتقول إن المحتوى اللي بيتبعت على الحصة دي، والتسجيل الصوتي داخل فيه، ممكن جوجل تستخدمه لتحسين منتجاتها وخدماتها، وممكن مراجعين بشريين يقرأوه بعد فصله عن حسابك ومفتاحك.</p>
+
  <h2>3. إيه اللي بيتخزن عندنا</h2>
  <p>التطبيق مش بيحتفظ بالملفات ولا بالنص ولا بالملخصات ولا بالامتحانات على السيرفر. بعد ما الرد يرجع لجهازك، مفيش نسخة منه عندنا.</p>
- <p>الشيء الوحيد اللي بيتخزن هو <b>حالة الاشتراك</b> لو اشتركت بـ Pi:</p>
+ <p>حسب استخدامك للتطبيق، ده اللي بيتخزن:</p>
  <ul>
-  <li>معرّف مستخدم Pi الخاص بك عند التطبيق (uid) وتاريخ انتهاء الاشتراك.</li>
-  <li>علامة لكل عملية دفع (رقم العملية) عشان العملية ما تتسجلش مرتين.</li>
+  <li>لو اشتركت بـ Pi: معرّف مستخدم Pi الخاص بك عند التطبيق (uid) وتاريخ انتهاء الاشتراك.</li>
+  <li>لو اشتركت بـ Pi: علامة لكل عملية دفع (رقم العملية) عشان العملية ما تتسجلش مرتين.</li>
+  <li>سجل درجة الامتحان اللي مشروح تحت (الدرجة، وعدد الأسئلة والإجابات، والوقت، وأفضل درجة، وعدد الامتحانات اللي اتقيّمت).</li>
  </ul>
  <p>التخزين ده في مستودع خاص (private repository) على GitHub، مش متاح للعامة، ومحدش بيقدر يوصله غير سيرفر التطبيق.</p>
  <p>بنحتفظ كمان بسجل داخلي لمدة قصيرة فيه نتيجة الطلبات (نجح/فشل) لأغراض تشغيلية، من غير نص المادة.</p>
@@ -86,18 +90,20 @@ footer a{color:var(--brand);text-decoration:none}
   <li>عدد محاولات الدخول الغلط ووقت آخر محاولة، عشان الحساب يتقفل 10 دقايق بعد 8 محاولات غلط.</li>
   <li>سجل اشتراك الحساب، منفصل عن سجل اشتراك Pi.</li>
  </ul>
- <p>مفيش أي حاجة تانية عن الحساب بتتخزن، ومفيش أي سجل فيه كلمة السر.</p>
+ <p><b>درجات الامتحان المحفوظة مع حسابك.</b> لو انت مسجل دخول وخلصت امتحان أو خرجت منه، التطبيق بيحفظ الدرجة مع حسابك عشان تفضل موجودة لما ترجع، وعلى جهاز تاني لو دخلت بيه: درجتك من 10، ونفس الدرجة بالنسبة المئوية، وعدد أسئلة الامتحان، وعدد اللي جاوبته، وعدد اللي ما جاوبتوش، ووقت الحفظ، وأفضل درجة وصلتلها، وعدد الامتحانات اللي اتقيّمت. مفيش أي حاجة تانية بتتخزن: لا الأسئلة، ولا الإجابات اللي اخترتها، ولا نص السؤال المقالي اللي كتبته، ولا المادة اللي رفعتها. السجل في نفس المستودع الخاص على GitHub بتاع حسابك، مربوط بمعرّف حسابك، ومحدش بيوصله غير سيرفر التطبيق. درجات الضيف مش بتتبعت أصلًا: من غير حساب بتفضل على جهازك بس. زرار «مسح» اللي على الجهاز مش بيمسح السجل ده، وسجل الحساب بيفضل لحد ما تطلب حذفه زي ما هو مكتوب في القسم 8.</p>
+ <p>مفيش أي حاجة تانية عن الحساب بتتخزن غير اللي مكتوب فوق، ومفيش أي سجل فيه كلمة السر.</p>
 
  <h2>4. إيه اللي بيتخزن على جهازك</h2>
-<p>المتصفح بيحفظ حاجات صغيرة في <code>localStorage</code> على جهازك بس، مش بتتبعت لحد:</p>
+<p>المتصفح بيحفظ الحاجات دي في <code>localStorage</code> على جهازك:</p>
 <ul>
  <li><b>آخر ملخص عملته</b> (العنوان والأقسام والنقاط والمصطلحات والنصايح) عشان ترجعله لما تفتح التطبيق تاني.</li>
+ <li><b>آخر نتيجة امتحان</b> (الدرجة من 10، والنسبة، وعدد الأسئلة والإجابات، والوقت، وأفضل درجة) عشان التطبيق يوريهالك لما ترجع.</li>
  <li><b>آخر امتحان وأسئلته</b>، وإجاباتك اللي اخترتها أو كتبتها بإيدك في السؤال المقالي، والدرجة والملاحظات اللي جاتلك من التصحيح، عشان تكمل من نفس المكان.</li>
  <li><b>اللغة اللي اخترتها</b> للتطبيق.</li>
- <li><b>علامات إغلاق الإرشادات</b> عشان ما تظهرش كل مرة.</li>
+ <li><b>علامات إغلاق الإرشادات وتنبيه المايك</b> عشان ما تظهرش كل مرة.</li>
  <li><b>مفتاح Anthropic شخصي (اختياري)</b> لو حبيت تستخدم مفتاحك بدل مفتاح التطبيق من «إعدادات متقدمة». المفتاح ده بيفضل على جهازك، وبيتبعت لسيرفرنا لحظة الطلب فقط لاستخدامه بدل مفتاح التطبيق، ومش بيتخزن عندنا ولا في السجلات. تقدر تمسحه في أي وقت من نفس الخانة.</li>
 </ul>
-<p>الملخص والامتحان وإجاباتك ليهم زرار <b>«مسح»</b> في شريط «شغلك محفوظ على هذا الجهاز» جوه التطبيق: أول ضغطة بتسألك للتأكيد، والتانية بتمسحهم من المتصفح وترجّعك للخطوة الأولى. الزرار ده مش بيمسح اللغة اللي اخترتها ولا علامات إغلاق الإرشادات ولا مفتاحك الشخصي لو حطيته. وأي حاجة متخزنة على جهازك تقدر تمسحها كمان من إعدادات المتصفح (مسح بيانات الموقع) في أي وقت.</p>
+<p>الملخص والامتحان وإجاباتك ليهم زرار <b>«مسح»</b> في شريط «شغلك محفوظ على هذا الجهاز» جوه التطبيق: أول ضغطة بتسألك للتأكيد، والتانية بتمسحهم من المتصفح وترجّعك للخطوة الأولى. الزرار ده مش بيمسح اللغة اللي اخترتها ولا علامات إغلاق الإرشادات ولا مفتاحك الشخصي لو حطيته. زرار «مسح» بيمسح الملخص والامتحان وإجاباتك. الزرار ده مش بيمسح درجة الامتحان المحفوظة: الدرجة وأفضل درجة بيفضلوا على الجهاز، ولو انت مسجل دخول بيفضلوا مع حسابك كمان. وأي حاجة متخزنة على جهازك تقدر تمسحها كمان من إعدادات المتصفح (مسح بيانات الموقع) في أي وقت.</p>
 <p>إجاباتك مش بتتبعت لحد وإنت بتحل. الاستثناء الوحيد إنك لو ضغطت «صحّح إجابتي» في سؤال مقالي، النص اللي كتبته بيتبعت لسيرفر التطبيق ولموديل Google Gemini يتصحح، والملاحظات بترجع تتخزن على جهازك. الملفات اللي بترفعها والنص اللي بتلصقه مش بيتخزنوا على جهازك أصلًا، بيفضلوا في الذاكرة وقت الاستخدام بس.</p>
 
  <h2>5. تسجيل الدخول بـ Pi</h2>
@@ -106,7 +112,7 @@ footer a{color:var(--brand);text-decoration:none}
  <h2>6. أطراف تانية بتوصلها طلبات تقنية</h2>
  <ul>
   <li><b>Vercel</b>: استضافة الموقع والدوال.</li>
-  <li><b>Google Gemini API</b>: توليد الملخص والامتحان من النص.</li>
+  <li><b>Google Gemini API</b>: توليد الملخص والامتحان من النص، وتحويل تسجيلاتك الصوتية لنص.</li>
   <li><b>cdnjs (Cloudflare)</b>: مكتبات قراءة PDF وWord وPowerPoint، بتتحمل من غير أي بيانات منك.</li>
   <li><b>Google Fonts</b>: الخطوط. زي أي طلب لخط من جوجل، بيوصلهم عنوان IP بتاعك.</li>
   <li><b>GitHub</b>: تخزين حالة الاشتراك في مستودع خاص.</li>
@@ -117,6 +123,7 @@ footer a{color:var(--brand);text-decoration:none}
  <h2>7. مدة الاحتفاظ</h2>
  <ul>
   <li>النص والملفات والملخصات: مش متخزنة عندنا من الأصل.</li>
+  <li>التسجيلات الصوتية: مش متخزنة عندنا خالص، بتعدّي لـ Google.</li>
   <li>حالة الاشتراك: محفوظة طول فترة الاشتراك، وبعدها ممكن تفضل لحد ما تطلب الحذف.</li>
   <li>الحساب بالإيميل: محفوظ لحد ما تطلب حذفه.</li>
   <li>جلسة الدخول: 30 يوم كحد أقصى، أو لحد ما تسجل خروج. أول ما تسجل خروج سجل الجلسة بيتحذف من السيرفر فورًا، والكوكي بتتمسح من المتصفح.</li>
@@ -129,6 +136,7 @@ footer a{color:var(--brand);text-decoration:none}
  <ul>
   <li>سجل الحساب: الإيميل وناتج تشفير كلمة السر.</li>
   <li>سجل اشتراك الحساب، لو كان ليه اشتراك.</li>
+  <li>سجل درجة الامتحان المحفوظ مع الحساب، لو موجود.</li>
   <li>أي جلسات دخول مفتوحة للحساب.</li>
   <li>سجل اشتراك Pi والعلامات المرتبطة بيه، لو عندك اشتراك بـ Pi.</li>
  </ul>
@@ -143,7 +151,7 @@ footer a{color:var(--brand);text-decoration:none}
  <div class="en">
   <h2>Privacy Policy (English)</h2>
  <p><a href="/privacy-en">Read the full English page →</a></p>
-  <p>XTRA STUDY is a study app. Files you upload are parsed on your device; only the extracted text is sent to our serverless function on Vercel and forwarded to the Google Gemini API to produce a summary or an exam. We do not store your files, text, summaries or exams on our servers. If you subscribe with Pi we store only your app-specific Pi user id, your subscription expiry date and a payment-id marker in a private GitHub repository. Your browser keeps your last summary, your last exam with the answers you picked or typed, your language choice and any guidance notes you dismissed in localStorage, plus your own Anthropic API key if you enter one; that key is never stored on our servers. The Clear control in the app removes the summary, the exam and your answers. Using the app as a guest needs no account and stores nothing about you on our servers. An account is optional: if you create one we store your email, your password only as a salted scrypt hash, and a session record, in the same private repository. Signing out deletes that session on the server and leaves your work on the device. No analytics, no selling of data. To delete your record, email khalildrwish@gmail.com. Effective 16 December 2026.</p>
+  <p>XTRA STUDY is a study app. Files you upload are parsed on your device; only the extracted text is sent to our serverless function on Vercel and forwarded to the Google Gemini API to produce a summary or an exam. We do not store your files, text, summaries or exams on our servers. If you subscribe with Pi we store only your app-specific Pi user id, your subscription expiry date and a payment-id marker in a private GitHub repository. Your browser keeps your last summary, your last exam with the answers you picked or typed, your language choice and any guidance notes you dismissed in localStorage, plus your own Anthropic API key if you enter one; that key is never stored on our servers. If you record audio in mentor chat, our server on Vercel passes it to Google Gemini for transcription, and the app does not keep the recording. If you are signed in and finish or leave an exam, the app saves the score with your account. Guest scores stay on the device. The Clear control in the app removes the summary, the exam and your answers. Using the app as a guest needs no account and stores nothing about you on our servers. An account is optional: if you create one we store your email, your password only as a salted scrypt hash, and a session record, in the same private repository. Signing out deletes that session on the server and leaves your work on the device. No analytics, no selling of data. To delete your record, email khalildrwish@gmail.com. Effective 16 December 2026.</p>
  </div>
 </main>
 <footer>
