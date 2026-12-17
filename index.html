@@ -729,19 +729,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{ou
  #acctChip.on{flex-direction:column;gap:2px;padding:5px 7px}
  #acctChip.on .hl{font-size:10px}
 }
-/* ================= glass tile buttons: dark translucent tile, gradient rim, warm bottom edge, reflection ================= */
+/* ================= glass tile buttons: deep accent glass, gradient rim, soft bottom glow ================= */
 :root{
  --tile-r:14px;
  --tile-ink:#f8f9fe;
- --tile-ink2:rgba(248,249,254,.74);
+ --tile-ink2:rgba(248,249,254,.76);
  --tile-acc:139,109,255;
- --tile-b1:#42455c; --tile-b2:#2a2b38; --tile-b3:#1d1e29;
+ --tile-m1:#1d1e29; --tile-m2:#161720; --tile-m3:#111218;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
- --tile-b1:#4c4f6b; --tile-b2:#2d2f3f; --tile-b3:#20212c;
+ --tile-m1:#2d2f42; --tile-m2:#252636; --tile-m3:#1c1d29;
 }}
 :root[data-theme="dark"]{
- --tile-b1:#4c4f6b; --tile-b2:#2d2f3f; --tile-b3:#20212c;
+ --tile-m1:#2d2f42; --tile-m2:#252636; --tile-m3:#1c1d29;
 }
 body .btn,body .hbtn,body .opt,body .mbtn,body .fcard,body .lnk,
 body nav.steps button,body .sheetx,body .guide .x,body .authnote .x{
@@ -750,16 +750,18 @@ body nav.steps button,body .sheetx,body .guide .x,body .authnote .x{
  border:0!important;
  border-radius:var(--tile-r)!important;
  background:
-  linear-gradient(146deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.05) 18%,rgba(255,255,255,0) 42%),
-  linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%),
-  linear-gradient(180deg,rgba(var(--tile-acc),.14) 0%,rgba(12,12,20,0) 22%,rgba(12,12,20,0) 84%,rgba(var(--tile-acc),.72) 100%),
-  linear-gradient(180deg,var(--tile-b1) 0%,var(--tile-b2) 55%,var(--tile-b3) 100%)!important;
+  linear-gradient(146deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.045) 18%,rgba(255,255,255,0) 42%),
+  linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 30%),
+  linear-gradient(180deg,
+   color-mix(in srgb,rgb(var(--tile-acc)) 31%,var(--tile-m1)) 0%,
+   color-mix(in srgb,rgb(var(--tile-acc)) 21%,var(--tile-m2)) 55%,
+   color-mix(in srgb,rgb(var(--tile-acc)) 14%,var(--tile-m3)) 100%)!important;
  box-shadow:
-  inset 0 1px 0 rgba(255,255,255,.28),
-  inset 0 -7px 12px -9px rgba(var(--tile-acc),.9),
-  0 1px 0 rgba(255,255,255,.38),
-  0 10px 18px -12px rgba(14,14,30,.55),
-  0 18px 30px -20px rgba(var(--tile-acc),.9)!important;
+  inset 0 1px 0 rgba(255,255,255,.24),
+  inset 0 -6px 10px -8px rgba(var(--tile-acc),.7),
+  0 1px 0 rgba(255,255,255,.32),
+  0 8px 15px -12px rgba(14,14,30,.42),
+  0 11px 18px -17px rgba(var(--tile-acc),.45)!important;
  transition:transform .14s ease,box-shadow .18s ease,filter .18s ease!important;
  -webkit-font-smoothing:antialiased;
 }
@@ -779,13 +781,13 @@ body nav.steps button::before,body .sheetx::before,body .guide .x::before,body .
  mask-composite:exclude;
  pointer-events:none;z-index:3;
 }
-/* the reflection the tiles throw on the surface below them */
+/* a soft light spill under each tile, not a halo */
 body .btn::after,body .hbtn::after,body .lnk::after,
 body nav.steps button::after,body .sheetx::after,body .guide .x::after,body .authnote .x::after{
- content:"";position:absolute;inset-inline:9%;top:calc(100% + 2px);height:18px;
+ content:"";position:absolute;inset-inline:14%;top:calc(100% + 2px);height:11px;
  border-radius:0 0 12px 12px;
- background:linear-gradient(180deg,rgba(var(--tile-acc),.55),rgba(var(--tile-acc),.16) 46%,transparent);
- filter:blur(7px);opacity:.85;pointer-events:none;z-index:-1;
+ background:linear-gradient(180deg,rgba(var(--tile-acc),.26),rgba(var(--tile-acc),.07) 50%,transparent);
+ filter:blur(9px);opacity:.55;pointer-events:none;z-index:-1;
 }
 /* accent per family: every button keeps its own colour */
 body .btn{--tile-acc:139,109,255}
@@ -798,13 +800,13 @@ body #goExam{--tile-acc:244,114,182}
 body .opt{--tile-acc:56,189,248}
 body .opt.ok{--tile-acc:34,197,94}
 body .opt.bad{--tile-acc:248,113,113}
-body .mbtn{--tile-acc:251,191,36}
+body .mbtn{--tile-acc:251,191,36;--tile-m1:#2b2210;--tile-m2:#211a0d;--tile-m3:#17120a}
 body .fcard{--tile-acc:45,212,191}
 body .lnk{--tile-acc:251,113,133}
 body .sheetx,body .guide .x,body .authnote .x{--tile-acc:251,113,133}
 body #help{--tile-acc:56,189,248}
 body #setChip{--tile-acc:139,109,255}
-body #subChip{--tile-acc:251,191,36}
+body #subChip{--tile-acc:251,191,36;--tile-m1:#2b2210;--tile-m2:#211a0d;--tile-m3:#17120a}
 body #acctChip{--tile-acc:52,211,153}
 body #langSwitch{--tile-acc:244,114,182}
 /* the four step tabs: colour per step, quiet tiles when not selected */
@@ -812,47 +814,48 @@ body nav.steps button{--tile-acc:139,109,255;color:var(--tile-ink2)!important}
 body nav.steps button[data-t="up"]{--tile-acc:139,109,255}
 body nav.steps button[data-t="sum"]{--tile-acc:45,212,191}
 body nav.steps button[data-t="exam"]{--tile-acc:244,114,182}
-body nav.steps button[data-t="mentor"]{--tile-acc:251,191,36}
+body nav.steps button[data-t="mentor"]{--tile-acc:251,191,36;--tile-m1:#2b2210;--tile-m2:#211a0d;--tile-m3:#17120a}
 body nav.steps button.on{color:var(--tile-ink)!important}
-body nav.steps button:not(.on)::before{opacity:.5}
-body nav.steps button:not(.on)::after{opacity:.35}
 body nav.steps button:not(.on){
  background:
-  linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 34%),
-  linear-gradient(180deg,var(--tile-b2) 0%,var(--tile-b3) 100%)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 12px -10px rgba(14,14,30,.55)!important;
+  linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 34%),
+  linear-gradient(180deg,
+   color-mix(in srgb,rgb(var(--tile-acc)) 13%,var(--tile-m2)) 0%,
+   color-mix(in srgb,rgb(var(--tile-acc)) 8%,var(--tile-m3)) 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 6px 11px -10px rgba(14,14,30,.42)!important;
 }
+body nav.steps button:not(.on)::before{opacity:.5}
+body nav.steps button:not(.on)::after{opacity:.28}
 body nav.steps button .n{background:rgba(255,255,255,.05)!important;border:1px solid rgba(var(--tile-acc),.65)!important;color:rgb(var(--tile-acc))!important}
 body nav.steps button.on .n{background:rgba(var(--tile-acc),.30)!important;border-color:transparent!important;color:#fff!important}
 /* small close and inline buttons: same tile, tighter corner */
 body .sheetx,body .guide .x,body .authnote .x,body .lnk{border-radius:11px!important}
 body .savedbar .lnk{color:var(--tile-ink)!important;padding:0 12px}
-body .actionbar .btn::after{opacity:.45;height:14px}
+body .actionbar .btn::after{opacity:.32;height:9px}
 /* text that used to sit on a light surface */
 body .mbtn .small{color:var(--tile-ink2)!important}
-body .mbtn .mi{filter:none}
 body .fcard .back{color:#7ff0d8}
 /* states */
 body .btn:hover,body .hbtn:hover,body .opt:hover,body .mbtn:hover,body .fcard:hover,body .lnk:hover,
 body nav.steps button:hover,body .sheetx:hover,body .guide .x:hover,body .authnote .x:hover{
- transform:translateY(-1px);filter:brightness(1.08);
+ transform:translateY(-1px);filter:brightness(1.10);
  box-shadow:
-  inset 0 1px 0 rgba(255,255,255,.34),
-  inset 0 -9px 14px -9px rgba(var(--tile-acc),1),
-  0 1px 0 rgba(255,255,255,.45),
-  0 14px 24px -12px rgba(14,14,30,.6),
-  0 22px 34px -20px rgba(var(--tile-acc),1)!important;
+  inset 0 1px 0 rgba(255,255,255,.30),
+  inset 0 -7px 12px -8px rgba(var(--tile-acc),.85),
+  0 1px 0 rgba(255,255,255,.4),
+  0 12px 20px -12px rgba(14,14,30,.5),
+  0 15px 24px -18px rgba(var(--tile-acc),.65)!important;
 }
 body .btn:active,body .hbtn:active,body .opt:active,body .mbtn:active,body .fcard:active,body .lnk:active,
 body nav.steps button:active,body .sheetx:active,body .guide .x:active,body .authnote .x:active{
  transform:translateY(1px);
  box-shadow:
-  inset 0 3px 10px rgba(0,0,0,.45),
-  inset 0 1px 0 rgba(255,255,255,.14),
-  0 2px 6px -4px rgba(14,14,30,.6)!important;
+  inset 0 3px 10px rgba(0,0,0,.4),
+  inset 0 1px 0 rgba(255,255,255,.13),
+  0 2px 6px -4px rgba(14,14,30,.5)!important;
 }
-body .btn:disabled{opacity:.45;filter:none!important;transform:none!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 12px -10px rgba(14,14,30,.5)!important}
+body .btn:disabled{opacity:.5;filter:none!important;transform:none!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 5px 10px -9px rgba(14,14,30,.4)!important}
 body .btn:disabled::after{display:none}
 body .btn:disabled::before{opacity:.35}
 body .opt.ok,body .opt.bad{border:0!important}
