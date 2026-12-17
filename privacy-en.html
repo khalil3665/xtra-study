@@ -51,7 +51,7 @@ footer a{color:var(--brand);text-decoration:none}
  <p class="meta">Effective date: 16 December 2026 · Last updated: 17 December 2026</p>
  <p class="langbar"><a href="/privacy">اقرأ هذه الصفحة بالعربي</a></p>
 
- <p>This page explains exactly what happens to your data when you use XTRA STUDY: what is read on your device, what is sent to the server, what is stored, and how to ask for it to be deleted. There are no accounts on the site, no emails are collected, and no data is sold.</p>
+ <p>This page explains exactly what happens to your data when you use XTRA STUDY: what is read on your device, what is sent to the server, what is stored, and how to ask for it to be deleted. Using the app as a guest needs no account and stores nothing about you on the server. An account is optional: if you create one we store your email, your password as a salted hash, and a sign-in session. No data is sold.</p>
 
  <h2>1. What you upload</h2>
  <ul>
@@ -80,6 +80,16 @@ footer a{color:var(--brand);text-decoration:none}
  </ul>
  <p>That record lives in a private repository on GitHub. It is not publicly readable, and only the app server can reach it.</p>
  <p>We also keep a short-lived internal log of request outcomes (success or failure) for operations, without the text of your material.</p>
+ <p>If you use the app as a <b>guest</b>, nothing about you is stored on the server at all: your summary, your exam and your answers stay on your device.</p>
+ <p>If you create an <b>account with an email address</b> (optional), this is what is stored, in that same private repository:</p>
+ <ul>
+  <li>the email address you signed up with;</li>
+  <li>your password: never stored as it is. We store the result of hashing it with scrypt and a random salt unique to your account, and there is no way to recover the original password from what is stored;</li>
+  <li>the sign-in session: a random id and an expiry (30 days at most). The cookie in your browser is signed with a key held on the server, cannot be read by JavaScript (HttpOnly), and is not sent with requests to other sites (SameSite);</li>
+  <li>a count of failed sign-in attempts and the time of the last one, so the account locks for 10 minutes after 8 wrong attempts;</li>
+  <li>the account's subscription record, separate from the Pi subscription record.</li>
+ </ul>
+ <p>Nothing else about the account is stored, and no record contains your password.</p>
 
  <h2>4. What is stored on your device</h2>
 <p>The browser keeps a few small things in localStorage on your device only. They are never sent to anyone:</p>
@@ -94,7 +104,7 @@ footer a{color:var(--brand);text-decoration:none}
 <p>Your answers are not sent anywhere while you work. The one exception: when you tap “Grade my answer” on an essay question, the text you typed is sent to our app server and to the Google Gemini API to be graded, and the feedback comes back and is stored on your device. Your uploaded files and pasted text are never saved on your device; they stay in memory only while you use the app.</p>
 
  <h2>5. Signing in with Pi</h2>
- <p>If you use the subscription, the app asks Pi for your username and account identifier so it knows who the subscriber is. We do not take an email address, a phone number, or any payment details. Payment itself happens inside the Pi wallet, and the app never sees your wallet keys or your balance.</p>
+ <p>If you use the subscription, the app asks Pi for your username and account identifier so it knows who the subscriber is. We do not take an email address, a phone number, or any payment details. Payment itself happens inside the Pi wallet, and the app never sees your wallet keys or your balance. An email account is a separate thing from this, and it stores the email address as described in section 3.</p>
 
  <h2>6. Third parties that receive technical requests</h2>
  <ul>
@@ -111,15 +121,24 @@ footer a{color:var(--brand);text-decoration:none}
  <ul>
   <li>Text, files and summaries: never stored on our side in the first place.</li>
   <li>Subscription state: kept while the subscription is active, and afterwards it may stay until you ask for deletion.</li>
+  <li>Email account: kept until you ask for it to be deleted.</li>
+  <li>Sign-in session: 30 days at most, or until you sign out. Signing out deletes the session record on the server immediately and clears the cookie from the browser.</li>
   <li>Operations logs: short-lived, without the content of your material.</li>
   <li>On your device: until you clear it.</li>
  </ul>
 
  <h2>8. Asking for your data to be deleted</h2>
- <p>Email <a href="mailto:khalildrwish@gmail.com">khalildrwish@gmail.com</a> with the subject “XTRA STUDY data deletion”, and include your Pi username if you have a subscription. We delete the subscription record and the markers attached to it, and we reply within 30 days at most. Deletion does not remove anything on your device: clear your study work with the Clear control in the app, and anything else from your browser settings.</p>
+ <p>Email <a href="mailto:khalildrwish@gmail.com">khalildrwish@gmail.com</a> with the subject “XTRA STUDY data deletion”, and include your Pi username if you have a subscription, or the email address you signed up with if you have an account. We delete:</p>
+ <ul>
+  <li>the account record: the email address and the hash of the password;</li>
+  <li>the account's subscription record, if it has one;</li>
+  <li>any open sign-in sessions for the account;</li>
+  <li>the Pi subscription record and the markers attached to it, if you have a Pi subscription.</li>
+ </ul>
+ <p>We reply within 30 days at most. There is no “delete my account” control inside the app yet, so deletion happens through that email request. Deletion does not remove anything on your device: clear your study work with the Clear control in the app, and anything else from your browser settings.</p>
 
  <h2>9. Security</h2>
- <p>All traffic is encrypted (HTTPS). Service keys live on the server only and never reach the browser. Even so, no system is completely secure, so do not use the app for anything sensitive or confidential.</p>
+ <p>All traffic is encrypted (HTTPS). Service keys live on the server only and never reach the browser. Account passwords are stored only as scrypt hashes with a random salt per account, are checked on the server only, and the session cookie is signed with a secret held on the server. Even so, no system is completely secure, so do not use the app for anything sensitive or confidential.</p>
 
  <h2>10. Changes to this policy</h2>
  <p>If we change something material, we update the “last updated” date above. Continuing to use the app after an update means you accept the new version.</p>

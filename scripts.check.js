@@ -1507,7 +1507,8 @@ function wipeWork(){
   const gp=document.createElement('p'); gp.className='small'; gp.id='authGuestNote';
   card.appendChild(eb);card.appendChild(h2);card.appendChild(p);card.appendChild(le);card.appendChild(ie);
   card.appendChild(lp);card.appendChild(ip);card.appendChild(ms);card.appendChild(duo);card.appendChild(or);
-  card.appendChild(guest);card.appendChild(gp);
+  const lg=document.createElement('p'); lg.className='small'; lg.id='authLegal'; lg.style.marginTop='10px';
+  card.appendChild(guest);card.appendChild(gp);card.appendChild(lg);
   sec.appendChild(card);
   const up=document.getElementById('up'); if(up&&up.parentNode)up.parentNode.insertBefore(sec,up);
   else document.querySelector('.wrap').appendChild(sec);
@@ -1528,9 +1529,17 @@ function wipeWork(){
   gp.textContent=T('الضيف بيستخدم كل حاجة عادي، وشغله بيتحفظ على الجهاز ده زي ما هو دلوقتي. يقدر يدخل بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
   const ip=document.getElementById('authPass');
   if(ip)ip.autocomplete=creating?'new-password':'current-password';
+  legalLine();
   msg('');
  }
 
+ function legalLine(){
+  const el=document.getElementById('authLegal'); if(!el)return;
+  const en=(typeof LANG!=='undefined'&&LANG==='en');
+  const a=document.createElement('a'); a.setAttribute('data-doc','privacy'); a.href=en?'/privacy-en':'/privacy'; a.textContent=en?'Privacy Policy':'سياسة الخصوصية';
+  const b=document.createElement('a'); b.setAttribute('data-doc','terms'); b.href=en?'/terms-en':'/terms'; b.textContent=en?'Terms of Service':'شروط الاستخدام';
+  el.replaceChildren(document.createTextNode(en?'By continuing you agree to our ':'بالمتابعة إنت موافق على '),a,document.createTextNode(en?' and ':' و'),b,document.createTextNode('.'));
+ }
  function setMode(m){ mode=m; paint(); const e=document.getElementById('authEmail'); if(e)e.focus(); }
 
  function setScreen(on){

@@ -48,7 +48,7 @@ footer a{color:var(--brand);text-decoration:none}
  <h1>سياسة الخصوصية</h1>
  <p class="meta">تاريخ السريان: 16 ديسمبر 2026 · آخر تحديث: 17 ديسمبر 2026</p>
 
- <p>الصفحة دي بتشرح بالظبط إيه اللي بيحصل لبياناتك لما تستخدم XTRA STUDY: إيه اللي بيتقرأ على جهازك، وإيه اللي بيتبعت للسيرفر، وإيه اللي بيتخزن، وإزاي تطلب حذفه. مفيش حسابات على الموقع، ومفيش إيميلات بتتجمع، ومفيش بيع بيانات.</p>
+ <p>الصفحة دي بتشرح بالظبط إيه اللي بيحصل لبياناتك لما تستخدم XTRA STUDY: إيه اللي بيتقرأ على جهازك، وإيه اللي بيتبعت للسيرفر، وإيه اللي بيتخزن، وإزاي تطلب حذفه. استخدامك كضيف مش محتاج حساب، ومش بيخزّن عنك حاجة على السيرفر. الحساب اختياري: لو عملته، بنخزّن إيميلك وكلمة سر متشفّرة وجلسة دخول. مفيش بيع بيانات.</p>
 
  <h2>1. إيه اللي بترفعه</h2>
  <p>تقدر ترفع ملفات محاضرات أو كتب (PDF وWord وPowerPoint ونص عادي وCSV وJSON وHTML) أو تلصق النص في الخانة المخصصة.</p>
@@ -77,6 +77,16 @@ footer a{color:var(--brand);text-decoration:none}
  </ul>
  <p>التخزين ده في مستودع خاص (private repository) على GitHub، مش متاح للعامة، ومحدش بيقدر يوصله غير سيرفر التطبيق.</p>
  <p>بنحتفظ كمان بسجل داخلي لمدة قصيرة فيه نتيجة الطلبات (نجح/فشل) لأغراض تشغيلية، من غير نص المادة.</p>
+ <p>ولو استخدمت التطبيق <b>كضيف</b>، مفيش أي حاجة عنك بتتخزن على السيرفر خالص: الملخص والامتحان وإجاباتك بيفضلوا على جهازك بس.</p>
+ <p>ولو عملت <b>حساب بإيميل</b> (اختياري)، ده اللي بيتخزن في نفس المستودع الخاص:</p>
+ <ul>
+  <li>الإيميل اللي سجلت بيه.</li>
+  <li>كلمة السر: مش بتتخزن زي ما هي أبدًا. بنخزن ناتج تشفيرها بـ scrypt مع مفتاح عشوائي خاص بحسابك، ومفيش طريقة نرجّع بيها كلمة السر الأصلية من اللي متخزن.</li>
+  <li>جلسة الدخول: رقم عشوائي وتاريخ انتهاء (30 يوم كحد أقصى). الكوكي اللي في متصفحك موقّعة بمفتاح على السيرفر، ومش مقروءة بالجافاسكريبت (HttpOnly)، ومش بتتبعت مع طلبات المواقع التانية (SameSite).</li>
+  <li>عدد محاولات الدخول الغلط ووقت آخر محاولة، عشان الحساب يتقفل 10 دقايق بعد 8 محاولات غلط.</li>
+  <li>سجل اشتراك الحساب، منفصل عن سجل اشتراك Pi.</li>
+ </ul>
+ <p>مفيش أي حاجة تانية عن الحساب بتتخزن، ومفيش أي سجل فيه كلمة السر.</p>
 
  <h2>4. إيه اللي بيتخزن على جهازك</h2>
 <p>المتصفح بيحفظ حاجات صغيرة في <code>localStorage</code> على جهازك بس، مش بتتبعت لحد:</p>
@@ -91,7 +101,7 @@ footer a{color:var(--brand);text-decoration:none}
 <p>إجاباتك مش بتتبعت لحد وإنت بتحل. الاستثناء الوحيد إنك لو ضغطت «صحّح إجابتي» في سؤال مقالي، النص اللي كتبته بيتبعت لسيرفر التطبيق ولموديل Google Gemini يتصحح، والملاحظات بترجع تتخزن على جهازك. الملفات اللي بترفعها والنص اللي بتلصقه مش بيتخزنوا على جهازك أصلًا، بيفضلوا في الذاكرة وقت الاستخدام بس.</p>
 
  <h2>5. تسجيل الدخول بـ Pi</h2>
- <p>لو استخدمت الاشتراك، التطبيق بيطلب من Pi اسم المستخدم ومعرّف الحساب عشان يعرف مين المشترك. إحنا مش بناخد إيميل ولا رقم موبايل ولا أي بيانات دفع. الدفع نفسه بيتم جوه محفظة Pi، والتطبيق ما بيشوفش مفاتيح محفظتك ولا رصيدك.</p>
+ <p>لو استخدمت الاشتراك، التطبيق بيطلب من Pi اسم المستخدم ومعرّف الحساب عشان يعرف مين المشترك. إحنا مش بناخد إيميل ولا رقم موبايل ولا أي بيانات دفع. الدفع نفسه بيتم جوه محفظة Pi، والتطبيق ما بيشوفش مفاتيح محفظتك ولا رصيدك. الحساب بالإيميل حاجة منفصلة عن ده، وبيتخزن فيه الإيميل زي ما شرحنا في القسم 3.</p>
 
  <h2>6. أطراف تانية بتوصلها طلبات تقنية</h2>
  <ul>
@@ -108,15 +118,24 @@ footer a{color:var(--brand);text-decoration:none}
  <ul>
   <li>النص والملفات والملخصات: مش متخزنة عندنا من الأصل.</li>
   <li>حالة الاشتراك: محفوظة طول فترة الاشتراك، وبعدها ممكن تفضل لحد ما تطلب الحذف.</li>
+  <li>الحساب بالإيميل: محفوظ لحد ما تطلب حذفه.</li>
+  <li>جلسة الدخول: 30 يوم كحد أقصى، أو لحد ما تسجل خروج. أول ما تسجل خروج سجل الجلسة بيتحذف من السيرفر فورًا، والكوكي بتتمسح من المتصفح.</li>
   <li>سجلات التشغيل: مدة قصيرة، من غير محتوى المادة.</li>
   <li>على جهازك: لحد ما تمسحها.</li>
  </ul>
 
  <h2>8. طلب حذف بياناتك</h2>
- <p>ابعت رسالة على <b>khalildrwish@gmail.com</b> بعنوان «حذف بيانات XTRA STUDY»، واذكر اسم مستخدم Pi لو عندك اشتراك. بنحذف سجل الاشتراك والعلامات المرتبطة بيه، وبنجاوب في مدة أقصاها 30 يوم. الحذف ما بيطالش حاجات على جهازك: امسح شغل المذاكرة من زرار «مسح» جوه التطبيق، وأي حاجة تانية من إعدادات المتصفح.</p>
+ <p>ابعت رسالة على <b>khalildrwish@gmail.com</b> بعنوان «حذف بيانات XTRA STUDY»، واذكر اسم مستخدم Pi لو عندك اشتراك، أو الإيميل اللي سجلت بيه لو عندك حساب. بنحذف:</p>
+ <ul>
+  <li>سجل الحساب: الإيميل وناتج تشفير كلمة السر.</li>
+  <li>سجل اشتراك الحساب، لو كان ليه اشتراك.</li>
+  <li>أي جلسات دخول مفتوحة للحساب.</li>
+  <li>سجل اشتراك Pi والعلامات المرتبطة بيه، لو عندك اشتراك بـ Pi.</li>
+ </ul>
+ <p>وبنجاوب في مدة أقصاها 30 يوم. مفيش زرار «احذف حسابي» جوه التطبيق دلوقتي، فالحذف بيتم بالطلب على الإيميل ده. الحذف ما بيطالش حاجات على جهازك: امسح شغل المذاكرة من زرار «مسح» جوه التطبيق، وأي حاجة تانية من إعدادات المتصفح.</p>
 
  <h2>9. الأمان</h2>
- <p>كل الاتصالات مشفرة (HTTPS). مفاتيح الخدمة موجودة على السيرفر بس ومش بتنزل للمتصفح. رغم ده، مفيش نظام آمن 100%، فمتستخدمش التطبيق في حاجة حساسة أو سرية.</p>
+ <p>كل الاتصالات مشفرة (HTTPS). مفاتيح الخدمة موجودة على السيرفر بس ومش بتنزل للمتصفح. كلمات سر الحسابات بتتخزن مشفّرة بـ scrypt بمفتاح عشوائي لكل حساب، والتحقق منها بيحصل على السيرفر بس، والكوكي موقّعة بمفتاح سري على السيرفر. رغم ده، مفيش نظام آمن 100%، فمتستخدمش التطبيق في حاجة حساسة أو سرية.</p>
 
  <h2>10. تغييرات على السياسة</h2>
  <p>لو غيرنا حاجة جوهرية، بنحدّث «آخر تحديث» فوق. استمرارك في استخدام التطبيق بعد التحديث معناه إنك موافق على النسخة الجديدة.</p>
@@ -124,7 +143,7 @@ footer a{color:var(--brand);text-decoration:none}
  <div class="en">
   <h2>Privacy Policy (English)</h2>
  <p><a href="/privacy-en">Read the full English page →</a></p>
-  <p>XTRA STUDY is a study app. Files you upload are parsed on your device; only the extracted text is sent to our serverless function on Vercel and forwarded to the Google Gemini API to produce a summary or an exam. We do not store your files, text, summaries or exams on our servers. If you subscribe with Pi we store only your app-specific Pi user id, your subscription expiry date and a payment-id marker in a private GitHub repository. Your browser keeps your last summary, your last exam with the answers you picked or typed, your language choice and any guidance notes you dismissed in localStorage, plus your own Anthropic API key if you enter one; that key is never stored on our servers. The Clear control in the app removes the summary, the exam and your answers. No accounts, no email collection, no analytics, no selling of data. To delete your record, email khalildrwish@gmail.com. Effective 16 December 2026.</p>
+  <p>XTRA STUDY is a study app. Files you upload are parsed on your device; only the extracted text is sent to our serverless function on Vercel and forwarded to the Google Gemini API to produce a summary or an exam. We do not store your files, text, summaries or exams on our servers. If you subscribe with Pi we store only your app-specific Pi user id, your subscription expiry date and a payment-id marker in a private GitHub repository. Your browser keeps your last summary, your last exam with the answers you picked or typed, your language choice and any guidance notes you dismissed in localStorage, plus your own Anthropic API key if you enter one; that key is never stored on our servers. The Clear control in the app removes the summary, the exam and your answers. Using the app as a guest needs no account and stores nothing about you on our servers. An account is optional: if you create one we store your email, your password only as a salted scrypt hash, and a session record, in the same private repository. Signing out deletes that session on the server and leaves your work on the device. No analytics, no selling of data. To delete your record, email khalildrwish@gmail.com. Effective 16 December 2026.</p>
  </div>
 </main>
 <footer>
