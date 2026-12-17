@@ -1103,6 +1103,16 @@ body .bub .spk svg{width:14px;height:14px;display:block}
 body .bub .spk.on{opacity:1;background:rgba(127,127,160,.16)}
 body .bub.bot .spk:hover{opacity:.9}
 
+/* the voice notice under the chat row: said once, then a small i to bring it back */
+body .vnote{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:12px;line-height:1.6;color:var(--mute)}
+body .vnote.voff{display:none}
+body .vnote-tx{flex:1 1 auto;min-width:0}
+body .vnote-tx a{color:var(--brand);font-weight:700;text-decoration:underline}
+body .vnote-x{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:9px;padding:3px 10px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+body .vinfo{display:none;align-items:center;justify-content:center;width:24px;height:24px;margin-top:8px;padding:0;border:0;background:transparent;color:var(--mute);cursor:pointer}
+body .vinfo.von{display:inline-flex}
+body .vinfo svg{width:17px;height:17px}
+
 </style>
 </head>
 <body>
@@ -3461,8 +3471,39 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  var SPK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
  var SPK_STOP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 3V6L7 9H4z"/><rect x="15" y="9.5" width="5" height="5" rx="1" fill="currentColor" stroke="none"/></svg>';
  var rec=null,chunks=[],timer=null,started=0;
+ var NOTE_KEY='xs_mic_note';
  function T(a,b){return (typeof PT==='function')?PT(a,b):a}
  function say(t){return (typeof i18nText==='function')?i18nText(t):t}
+
+ /* ينبّه قبل أول تسجيل إن الصوت بيروح للسيرفر ويتفرّغ عند جوجل، ويبقى في
+    متناول اليد بعد كده من زرار صغير، من غير ما يتكرر كل مرة. */
+ var INFO_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.6v.2"/></svg>';
+ function privacyHref(){return (typeof LANG!=='undefined'&&LANG==='en')?'/privacy-en':'/privacy'}
+ function noteDone(){try{return localStorage.getItem(NOTE_KEY)==='1'}catch(_){return false}}
+ function mountNote(btn){
+  if(!btn||!btn.closest)return;
+  var card=btn.closest('.card');
+  if(!card||card.querySelector('.vnote'))return;
+  var full=h('div',{class:'vnote'});
+  var tx=h('span',{class:'vnote-tx'});
+  tx.append(T('التسجيل بيتبعت للسيرفر ويتفرّغ بـ Google Gemini أول ما توقف التسجيل، قبل ما يوصل للمرشد. التفاصيل في ','The recording goes to our server and is transcribed by Google Gemini as soon as you stop, before anything reaches the mentor. Details in the '));
+  var link=document.createElement('a');
+  link.href=privacyHref();link.target='_blank';link.rel='noopener';
+  link.textContent=T('سياسة الخصوصية','privacy policy');
+  tx.append(link);tx.append(T('.','.'));
+  var x=h('button',{class:'vnote-x',type:'button'},T('تمام','Got it'));
+  full.append(tx,x);
+  var mini=h('button',{class:'vinfo',type:'button',title:T('مين بيشوف التسجيل؟','Who sees the recording?'),'aria-label':T('مين يشوف التسجيل؟','Who sees the recording?')});
+  mini.innerHTML=INFO_SVG;
+  function show(on){
+   full.classList.toggle('voff',!on);
+   mini.classList.toggle('von',!on);
+  }
+  x.addEventListener('click',function(){try{localStorage.setItem(NOTE_KEY,'1')}catch(_){}show(false)});
+  mini.addEventListener('click',function(){show(true)});
+  card.append(full,mini);
+  show(!noteDone());
+ }
  function canRecord(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
  function pickMime(){
   try{
@@ -3549,6 +3590,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   }
 
   btn.addEventListener('click',function(){if(rec)stop();else start()});
+  setTimeout(function(){mountNote(btn)},0);
   return btn;
  }
 
