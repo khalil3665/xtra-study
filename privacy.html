@@ -65,6 +65,7 @@ footer a{color:var(--brand);text-decoration:none}
   <tr><td>Google Gemini API</td><td>النص والطلب، عشان يتولّد الملخص أو الامتحان</td></tr>
  </table>
  <p>سيرفر التطبيق هو دالة واحدة مستضافة على Vercel، ومهمتها إنها تضيف مفتاح الخدمة وتبعت الطلب لموديل Google Gemini (الموديل الحالي: gemini-3.1-flash-lite). Google بتعالج النص حسب شروط خدمتها الخاصة بها، وإحنا مش بنتحكم في مدة الاحتفاظ عندها.</p>
+ <p>لو حطيت مفتاح Anthropic الخاص بك، أو لو التطبيق متظبط على Anthropic، النص بيتبعت لـ Anthropic بدل Google Gemini.</p>
  <div class="note">مهم: النص اللي بتبعت للموديل لازم يكون نص مادة دراسية مسموح لك باستخدامه. متلصقش فيه بيانات شخصية أو سرية (أرقام هوية، بيانات بنكية، كلمات مرور، ملفات طبية).</div>
 
  <h2>3. إيه اللي بيتخزن عندنا</h2>
@@ -134,3 +135,5 @@ footer a{color:var(--brand);text-decoration:none}
 </footer>
 </body>
 </html>
+
+

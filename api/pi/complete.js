@@ -2,7 +2,7 @@
 // We re-read the payment from Pi, confirm it was verified on the blockchain,
 // complete it, and only then extend the user's access period.
 
-const { TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, storeMode, send, readBody } = require('../../lib/pi-core');
+const { TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -28,33 +28,37 @@ module.exports = async function handler(req, res) {
     return send(res, 400, { error: { message: 'رقم العملية مش مطابق.' } });
   }
 
+  const st = p.status || {};
+  if (!st.transaction_verified || st.cancelled || st.user_cancelled || !p.transaction || p.transaction.txid !== body.txid) {
+    return send(res, 400, { error: { message: 'العملية لسه ما اتأكدتش على شبكة Pi.' } });
+  }
+  if (storeMode() === 'none') {
+    return send(res, 503, { error: { message: 'مخزن الاشتراكات مش متظبط. كلّم الدعم.' } });
+  }
+
+  // Grant first, then tell Pi. If anything fails, the payment stays incomplete and is retried.
+  const mark = await markPaymentOnce(body.paymentId);
+  if (mark === 'error') {
+    return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل الاشتراك. حدّث الصفحة.' } });
+  }
+  let expiresAt = null;
+  if (mark === 'new') {
+    const grant = await extendEntitlement(user.uid, TIERS[tier].days);
+    if (!grant.ok) {
+      await unmarkPayment(body.paymentId);
+      return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
+    }
+    expiresAt = grant.expiresAt;
+  }
+
   const done = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/complete', {
     method: 'POST',
     body: { txid: body.txid },
   });
   if (done.status !== 200) {
-    return send(res, 502, { error: { message: 'Pi مقبلتش إتمام الدفعة. جرّب تاني.' } });
+    return send(res, 502, { error: { message: 'Pi مقبلتش إتمام الدفعة. حدّث الصفحة.' } });
   }
-
-  // Only now does the user get time. Extending twice for the same payment is
-  // prevented by the payment id guard below.
-  if (storeMode() === 'none') {
-    return send(res, 200, {
-      completed: true,
-      tier: tier,
-      granted: false,
-      warning: 'الدفعة تمت، بس مخزن الاشتراكات مش متظبط. كلّم الدعم.',
-    });
-  }
-
-  const firstTime = await markPaymentOnce(body.paymentId);
-  if (!firstTime) {
-    return send(res, 200, { completed: true, tier: tier, granted: false, warning: 'الدفعة اتسجلت قبل كده.' });
-  }
-
-  const grant = await extendEntitlement(user.uid, TIERS[tier].days);
-  if (!grant.ok) {
-    return send(res, 200, { completed: true, tier: tier, granted: false, warning: 'الدفعة تمت، بس حصلت مشكلة في تسجيل المدة. كلّم الدعم.' });
-  }
-  return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: grant.expiresAt });
+  return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });
 };
+
+

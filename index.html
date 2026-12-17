@@ -665,6 +665,32 @@ nav.steps button.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0
 /* the score bar and option rows */
 .bar{box-shadow:inset 0 1px 3px rgba(17,15,40,.18)}
 .bar i{box-shadow:0 1px 2px rgba(37,20,90,.35)}
+
+/* ===== multi-color system ===== */
+:root{--teal:#0f766e;--orange:#c2410c;--pink:#be185d;--sky:#0369a1;--violet:#5b3df5}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--teal:#2dd4bf;--orange:#fb923c;--pink:#f472b6;--sky:#38bdf8;--violet:#a78bfa}}
+:root[data-theme="dark"]{--teal:#2dd4bf;--orange:#fb923c;--pink:#f472b6;--sky:#38bdf8;--violet:#a78bfa}
+.hero{background:linear-gradient(90deg,#5b3df5,#be185d,#f97316,#14b8a6) top/100% 5px no-repeat,linear-gradient(180deg,var(--card),var(--surface))}
+nav.steps button[data-t="up"]{--f:#5b3df5}
+nav.steps button[data-t="sum"]{--f:#0f766e}
+nav.steps button[data-t="exam"]{--f:#c2410c}
+nav.steps button[data-t="mentor"]{--f:#be185d}
+nav.steps button[data-t].on{background:var(--f);color:#fff}
+nav.steps button[data-t]:not(.on) .n{color:var(--f);border-color:var(--f)}
+#sum{--c:var(--teal)} #exam{--c:var(--orange)} #mentor{--c:var(--pink)}
+#sum .sumhead{border-inline-start-color:var(--c)}
+#exam .eyebrow,#mentor .eyebrow{color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card))}
+#goExam{background:#c2410c}
+.sec,.mbtn{border-inline-start:4px solid var(--c,var(--violet))}
+.sec:nth-of-type(4n+1),.mbtn:nth-child(5n+1){--c:var(--violet)}
+.sec:nth-of-type(4n+2),.mbtn:nth-child(5n+2){--c:var(--teal)}
+.sec:nth-of-type(4n+3),.mbtn:nth-child(5n+3){--c:var(--pink)}
+.sec:nth-of-type(4n),.mbtn:nth-child(5n+4){--c:var(--orange)}
+.mbtn:nth-child(5n){--c:var(--sky)}
+.sec h4 .idx{color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.term b{color:var(--teal)}
+button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -738,6 +764,7 @@ nav.steps button.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0
    <label class="fld" for="key">مفتاح Anthropic API خاص بك (اختياري، يتحفظ على جهازك فقط)</label>
    <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
    <div class="small" style="margin-top:6px"><a href="#" id="clearKey">مسح المفتاح المحفوظ</a></div>
+   <div class="small">لو استخدمت مفتاحك، النص بيتبعت لـ Anthropic بدل Google.</div>
   </details>
   <div class="row">
    <div style="flex:1;min-width:160px">
@@ -1212,7 +1239,7 @@ function MICON(k){
  d.setAttribute('width','20');d.setAttribute('height','20');d.setAttribute('viewBox','0 0 24 24');
  d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.8');
  d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');
- d.style.color='var(--brand)';d.style.marginBottom='4px';
+ d.style.color='var(--c,var(--brand))';d.style.marginBottom='4px';
  const P={
   chat:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-4.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>',
   plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
@@ -1234,7 +1261,8 @@ if(mg)mg.replaceChildren(...MENTORS.map(m=>h('button',{class:'mbtn',onclick:()=>
 function mentorMaterial(){
  const {parts}=plan(material());
  const used=parts.slice(0,2);
- return{text:used.join('\n\n'),truncated:parts.length>2,total:parts.length};
+ const all=used.join('\n\n');
+ return{text:all.slice(0,170000),truncated:parts.length>2||all.length>170000,total:parts.length};
 }
 const LN=' وبنفس لغة المادة.';
 
@@ -1259,8 +1287,8 @@ async function openMentor(id){
   const d=h('input',{type:'number',class:'num',value:'7',min:'1',max:'60'});
   const hr=h('input',{type:'number',class:'num',value:'2',min:'1',max:'12'});
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,h('div',{class:'row'},
-   h('div',{},h('label',{class:'f'},'عدد الأيام المتاحة'),d),
-   h('div',{},h('label',{class:'f'},'ساعات المذاكرة يوميًا'),hr),
+   h('div',{},h('label',{class:'fld'},'عدد الأيام المتاحة'),d),
+   h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
     'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
     r=>h('div',{},(r.days||[]).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},(x.tasks||[]).map(t=>h('li',{},t))))),(r.tips||[]).map(t=>h('div',{class:'tip'},'✦ ',t))))},'أنشئ الخطة'))));
@@ -1331,9 +1359,12 @@ async function ensureAuth(){
  if(PI_AUTH)return PI_AUTH;
  if(!(await ensurePi()))return null;
  try{
-  PI_AUTH=await Pi.authenticate(['username','payments'],p=>{
-   if(p&&p.identifier&&p.transaction&&p.transaction.txid)completeOnServer(p.identifier,p.transaction.txid).catch(()=>{});
-  });
+  let pending=null;
+  PI_AUTH=await Pi.authenticate(['username','payments'],p=>{pending=p});
+  if(pending&&pending.identifier&&pending.transaction&&pending.transaction.txid){
+   try{await completeOnServer(pending.identifier,pending.transaction.txid);ENT=null}
+   catch(e){subMsg(e.message)}
+  }
   return PI_AUTH;
  }catch(_){return null}
 }
@@ -1517,6 +1548,7 @@ const I18N_EN={
 
 Object.assign(I18N_EN,{
 'صح':'True','خطأ':'False',
+'لو استخدمت مفتاحك، النص بيتبعت لـ Anthropic بدل Google.':'With your own key, your text goes to Anthropic instead of Google.',
 'امتحان XTRA STUDY':'XTRA STUDY exam',
 'مفتاح الإجابة':'Answer key',
 'الإجابات والشرح':'Answers and explanations',
@@ -1718,7 +1750,6 @@ function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/<
 const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function arDate(d){const x=d||new Date();return x.getDate()+' '+AR_MONTHS[x.getMonth()]+' '+x.getFullYear()}
 function todayAr(){return arDate(new Date())}
-const PRINT_LETTERS=LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D'];
 
 const PAGE_CSS=`#printRoot{display:none}
 @page{size:A4;margin:0}
@@ -1786,7 +1817,7 @@ function printBlocks(kind,withKey){
    inner+='<div class="lines">'+'<div class="line"></div>'.repeat(7)+'</div>';
   }else{
    const opts=(q._opts||(q.type==='tf'?['صح','خطأ']:(q.options||[]))).map(trOpt);
-   inner+='<div class="opts">'+opts.map((o,j)=>'<div class="opt">'+PRINT_LETTERS[j]+') '+escHtml(o)+'</div>').join('')+'</div>';
+   inner+='<div class="opts">'+opts.map((o,j)=>'<div class="opt">'+letters()[j]+') '+escHtml(o)+'</div>').join('')+'</div>';
   }
   inner+='</div>';
   blocks.push({html:inner});
@@ -2159,3 +2190,5 @@ function wipeWork(){
 </script>
 </body>
 </html>
+
+

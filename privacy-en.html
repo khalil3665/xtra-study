@@ -68,6 +68,7 @@ footer a{color:var(--brand);text-decoration:none}
   <tr><td>Google Gemini API</td><td>The text and the request, so the summary or the exam can be generated</td></tr>
  </table>
  <p>The app server is a single function hosted on Vercel. Its job is to add the service key and forward the request to the Google Gemini model (current model: gemini-3.1-flash-lite). Google processes the text under its own terms of service, and we do not control how long Google keeps it.</p>
+ <p>If you enter your own Anthropic key, or the app is configured to use Anthropic, your text is sent to Anthropic instead of Google Gemini.</p>
  <div class="note">Important: the text you send to the model has to be study material you are allowed to use. Do not paste personal or confidential data into it (ID numbers, bank details, passwords, medical files).</div>
 
  <h2>3. What we store</h2>
@@ -132,3 +133,5 @@ footer a{color:var(--brand);text-decoration:none}
 </footer>
 </body>
 </html>
+
+
