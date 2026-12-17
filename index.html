@@ -1089,6 +1089,20 @@ body #whoLine .wkind{color:var(--brand);font-weight:800;flex:0 0 auto}
    the narrow box it had as a number field instead of stretching to full width */
 body input.num[data-num-en="1"]{width:88px;min-width:88px;text-align:center;font-weight:700}
 
+/* voice in the mentor chat: a mic in the input row, a small speaker on every reply */
+body .chatrow .mic{flex:0 0 auto;width:46px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:14px}
+body .chatrow .mic svg{width:20px;height:20px;display:block}
+body .chatrow .mic.rec{--tile-acc:229,72,77;animation:micPulse 1.3s ease-in-out infinite}
+@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.45)}50%{box-shadow:0 0 0 7px rgba(229,72,77,0)}}
+body .msg.voice{font-size:12.5px;font-weight:700;line-height:1.5;margin-top:8px}
+body .msg.voice.live{color:var(--brand)}
+body .msg.voice.err{color:#c1272d}
+body .msg.voice.ok{color:#0f8a5f}
+body .bub .spk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-inline-start:6px;vertical-align:-7px;padding:0;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.55;cursor:pointer}
+body .bub .spk svg{width:14px;height:14px;display:block}
+body .bub .spk.on{opacity:1;background:rgba(127,127,160,.16)}
+body .bub.bot .spk:hover{opacity:.9}
+
 </style>
 </head>
 <body>
@@ -1923,20 +1937,23 @@ function chatUI(M,note){
  const hist=[],log=h('div',{class:'chatlog'});
  const inp=h('input',{type:'text',placeholder:'اكتب سؤالك عن المادة...'});
  const send=h('button',{class:'btn'},'إرسال');
+ const mic=(window.XSVoice&&XSVoice.micButton)?XSVoice.micButton(inp):null;
  const add=(w,t)=>{const m=h('div',{class:'bub '+w},t);log.append(m);log.scrollTop=log.scrollHeight;return m};
- add('bot','أنا مرشدك الدراسي. اسألني عن أي حاجة في المادة، أو قولي «اشرحلي ببساطة» لأي نقطة.');
+ const speak=(el,t)=>{try{if(window.XSVoice&&XSVoice.attachSpeaker)XSVoice.attachSpeaker(el,t)}catch(_){}};
+ const hi=add('bot','أنا مرشدك الدراسي. اسألني عن أي حاجة في المادة، أو قولي «اشرحلي ببساطة» لأي نقطة.');
+ speak(hi,hi.textContent);
  const go=async()=>{
   const q=inp.value.trim();if(!q)return;
   inp.value='';add('me',q);const w=add('bot','...');send.disabled=true;
   try{
    const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500);
-   w.textContent=a;hist.push({r:'الطالب',t:q},{r:'المرشد',t:a});if(hist.length>12)hist.splice(0,2);
+   w.textContent=a;speak(w,a);hist.push({r:'الطالب',t:q},{r:'المرشد',t:a});if(hist.length>12)hist.splice(0,2);
   }catch(e){w.textContent='تعذّر الرد: '+(e.message||'')}
   send.disabled=false;
  };
  send.onclick=go;
  inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
- $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد الأسئلة'),note,log,h('div',{class:'chatrow'},inp,send)));
+ $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد الأسئلة'),note,log,h('div',{class:'chatrow'},inp,mic,send)));
 }
 
 try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(saved);renderSummary()}}catch(_){}
@@ -3430,6 +3447,152 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  window.__numLang=function(){
   return [].map.call(document.querySelectorAll('input.num'),function(i){return i.id+':'+i.type+':'+i.value});
  };
+})();
+</script>
+<script>
+/* ---------- الصوت في شات المرشدين ----------
+   زرار مايك جنب خانة الكتابة: بيسجل مقطع قصير، بيروح للسيرفر يتفرغ بـ Gemini،
+   والنص بيرجع في الخانة عشان الطالب يراجعه ويبعته. وزرار سماعة جنب كل رد
+   بيقرا الرد بصوت المتصفح نفسه، من غير أي طلب للسيرفر. */
+(function(){
+ var MAX_MS=30000;            /* أقصى مدة تسجيل: 30 ثانية */
+ var MIC_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
+ var STOP_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+ var SPK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+ var SPK_STOP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l4 3V6L7 9H4z"/><rect x="15" y="9.5" width="5" height="5" rx="1" fill="currentColor" stroke="none"/></svg>';
+ var rec=null,chunks=[],timer=null,started=0;
+ function T(a,b){return (typeof PT==='function')?PT(a,b):a}
+ function say(t){return (typeof i18nText==='function')?i18nText(t):t}
+ function canRecord(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
+ function pickMime(){
+  try{
+   var list=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+   if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return '';
+   for(var i=0;i<list.length;i++)if(MediaRecorder.isTypeSupported(list[i]))return list[i];
+  }catch(_){}
+  return '';
+ }
+
+ function micButton(inp){
+  var btn=h('button',{class:'btn ghost mic',type:'button',title:T('سجّل سؤالك بالصوت','Record your question'),'aria-label':T('سجّل سؤالك بالصوت','Record your question')});
+  btn.innerHTML=MIC_SVG;
+  var st=h('div',{class:'msg voice'});st.hidden=true;
+  function mount(){if(!st.parentNode){var card=btn.closest?btn.closest('.card'):null;if(card)card.append(st)}}
+  function status(text,kind){mount();st.hidden=!text;st.textContent=text||'';st.className='msg voice'+(kind?' '+kind:'')}
+  function setRecUI(on){btn.classList.toggle('rec',!!on);btn.innerHTML=on?STOP_SVG:MIC_SVG;btn.setAttribute('aria-pressed',on?'true':'false')}
+
+  function start(){
+   if(rec)return;
+   if(!canRecord()){status(T('المتصفح ده ما بيسجلش صوت. اكتب سؤالك عادي.','This browser cannot record audio. Type your question instead.'),'err');return}
+   status(T('بفتح المايك…','Opening the mic…'),'live');
+   var mime=pickMime();
+   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    chunks=[];
+    try{rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream)}
+    catch(e){try{stream.getTracks().forEach(function(t){t.stop()})}catch(_){}rec=null;status(T('ما قدرتش أبدأ التسجيل. جرّب تاني.','Could not start recording. Try again.'),'err');return}
+    started=Date.now();
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onerror=function(){try{stream.getTracks().forEach(function(t){t.stop()})}catch(_){}};
+    rec.onstop=function(){
+     if(timer){clearInterval(timer);timer=null}
+     var ms=Date.now()-started;
+     try{stream.getTracks().forEach(function(t){t.stop()})}catch(_){}
+     var type=(rec&&rec.mimeType)||mime||'audio/webm';
+     rec=null;setRecUI(false);
+     var blob=new Blob(chunks,{type:type});chunks=[];
+     if(ms<700||!blob.size){status(T('التسجيل قصير أوي. دوس وسجّل تاني.','That was too short. Record again.'),'err');return}
+     send(blob,type);
+    };
+    rec.start();
+    setRecUI(true);
+    status(T('بسجّل… 0 ث · دوس عشان توقف','Recording… 0s · tap to stop'),'live');
+    timer=setInterval(function(){
+     var s=Math.floor((Date.now()-started)/1000);
+     status(T('بسجّل… '+s+' ث · دوس عشان توقف','Recording… '+s+'s · tap to stop'),'live');
+     if(Date.now()-started>MAX_MS)stop();
+    },500);
+   }).catch(function(e){
+    var n=String((e&&e.name)||'');
+    if(/NotAllowed|Security|Permission/i.test(n))status(T('المتصفح رفض المايك. اسمح بالميكروفون للموقع ده وجرّب تاني.','The browser blocked the mic. Allow the microphone for this site and try again.'),'err');
+    else if(/NotFound|Devices|Overconstrained/i.test(n))status(T('مفيش مايك على الجهاز ده.','There is no microphone on this device.'),'err');
+    else status(T('ما قدرتش أفتح المايك: ','Could not open the mic: ')+((e&&e.message)||n||''),'err');
+   });
+  }
+
+  function stop(){
+   if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}return}
+   if(timer){clearInterval(timer);timer=null}
+  }
+
+  function send(blob,type){
+   status(T('بنفرّغ التسجيل…','Transcribing…'),'live');
+   var fr=new FileReader();
+   fr.onload=function(){
+    var data=String(fr.result||'').replace(/^data:[^,]*,/,'');
+    fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({transcribe:true,audio:{mime:type,data:data}})})
+     .then(function(r){return r.json().catch(function(){return null}).then(function(j){return {ok:r.ok,body:j}})})
+     .then(function(res){
+      if(!res.ok){
+       var m=(res.body&&res.body.error&&res.body.error.message)||T('تعذّر تفريغ التسجيل. جرّب تاني.','Could not transcribe the recording. Try again.');
+       status(say(m),'err');return;
+      }
+      var text=((res.body&&res.body.text)||'').trim();
+      if(!text){status(T('ما سمعتش كلام واضح. جرّب تاني.','I could not hear clear speech. Try again.'),'err');return}
+      inp.value=(inp.value?inp.value.replace(/\s+$/,'')+' ':'')+text;
+      try{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}catch(_){}
+      status(T('التسجيل اتفّرغ. راجعه وبعدين ابعته.','Transcribed. Check it, then send.'),'ok');
+     })
+     .catch(function(){status(T('مفيش اتصال بالسيرفر. جرّب تاني.','Cannot reach the server. Try again.'),'err')});
+   };
+   fr.onerror=function(){status(T('ما قدرتش أقرا التسجيل. جرّب تاني.','Could not read the recording. Try again.'),'err')};
+   fr.readAsDataURL(blob);
+  }
+
+  btn.addEventListener('click',function(){if(rec)stop();else start()});
+  return btn;
+ }
+
+ function langTag(){return (typeof LANG!=='undefined'&&LANG==='en')?'en-US':'ar-SA'}
+ function pickVoice(){
+  try{
+   var vs=window.speechSynthesis.getVoices()||[];
+   var tag=langTag().slice(0,2);
+   for(var i=0;i<vs.length;i++)if(String(vs[i].lang||'').toLowerCase().indexOf(tag)===0)return vs[i];
+  }catch(_){}
+  return null;
+ }
+ function clearAll(){try{document.querySelectorAll('.bub .spk.on').forEach(function(x){x.classList.remove('on');x.innerHTML=SPK_SVG})}catch(_){}}
+ function stopSpeaking(){try{window.speechSynthesis.cancel()}catch(_){}clearAll()}
+
+ function attachSpeaker(bubble,text){
+  if(!bubble||!text||!String(text).trim())return null;
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return null;
+  var b=h('button',{class:'spk',type:'button',title:T('اسمع الرد','Read this aloud'),'aria-label':T('اسمع الرد','Read this aloud')});
+  b.innerHTML=SPK_SVG;
+  b.addEventListener('click',function(){
+   var sy=window.speechSynthesis;
+   if(b.classList.contains('on')){stopSpeaking();return}
+   stopSpeaking();
+   var u=new SpeechSynthesisUtterance(String(text));
+   u.lang=langTag();
+   var v=pickVoice();if(v)u.voice=v;
+   u.onend=function(){b.classList.remove('on');b.innerHTML=SPK_SVG};
+   u.onerror=function(){b.classList.remove('on');b.innerHTML=SPK_SVG};
+   b.classList.add('on');b.innerHTML=SPK_STOP;
+   try{sy.speak(u)}catch(_){b.classList.remove('on');b.innerHTML=SPK_SVG}
+  });
+  bubble.append(b);
+  return b;
+ }
+
+ /* الصوت ما يفضلش شغال وانت رحت لشاشة تانية */
+ document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('#nav button'):null;
+  if(b)stopSpeaking();
+ },true);
+
+ window.XSVoice={micButton:micButton,attachSpeaker:attachSpeaker,stopSpeaking:stopSpeaking,
+  langTag:langTag,isRecording:function(){return !!rec}};
 })();
 </script>
 
