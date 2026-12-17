@@ -1176,8 +1176,8 @@ function downloadKind(kind,withKey){
   if(help)hrow.appendChild(help);
   if(lang)hrow.appendChild(lang);
   var subBtn=null,setBtn=null;
-  if(sub){subBtn=el('button','hbtn',(sub.querySelector('.eyebrow')||{}).textContent||'الاشتراك');hrow.appendChild(subBtn)}
-  if(setCard){setBtn=el('button','hbtn',(setCard.querySelector('.eyebrow')||{}).textContent||'الإعداد');hrow.appendChild(setBtn)}
+  if(setCard){setBtn=el('button','hbtn',(setCard.querySelector('.eyebrow')||{}).textContent||'الإعداد');setBtn.id='setChip';hrow.appendChild(setBtn)}
+  if(sub){subBtn=el('button','hbtn',(sub.querySelector('.eyebrow')||{}).textContent||'الاشتراك');subBtn.id='subChip';hrow.appendChild(subBtn)}
   hero.appendChild(hrow);
 
   /* 2. the one action on the upload screen */
@@ -1289,19 +1289,20 @@ function downloadKind(kind,withKey){
   help:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.2 1-1.2 1.8v.4"/><path d="M12 17.2h.01"/></svg>',
   lang:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.4 9.5h17.2M3.4 14.5h17.2"/><path d="M12 3.2c2.4 2.4 3.6 5.5 3.6 8.8s-1.2 6.4-3.6 8.8c-2.4-2.4-3.6-5.5-3.6-8.8S9.6 5.6 12 3.2z"/></svg>',
   sub:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5.5" width="18.4" height="13" rx="3"/><path d="M2.8 10.2h18.4"/><path d="M6.6 14.8h3.2"/></svg>',
+  account:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
   set:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.2a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
  };
  /* the Arabic source for a label, so a header label seeded while the app is in English can still flip back */
  var REV=(function(){var m={};try{for(var k in I18N_EN){var v=I18N_EN[k];if(!Object.prototype.hasOwnProperty.call(m,v))m[v]=k}}catch(_){}return m})();
  function arLabel(t){return REV[t]||t}
  function decorate(){
-  var map={'help':'help','langSwitch':'lang'};
+  var map={'help':'help','langSwitch':'lang','subChip':'sub','setChip':'set','acctChip':'account'};
   var row=document.querySelector('.hrow');
   if(row){
    var bs=row.querySelectorAll('.hbtn');
    for(var i=0;i<bs.length;i++){
     var b=bs[i]; if(b.querySelector('.hi'))continue;
-    var k=map[b.id]||(i===bs.length-2?'sub':(i===bs.length-1?'set':'help'));
+    var k=map[b.id]||b.dataset.kind||'help';
     var svg=ICONS[k]||ICONS.help;
     var label=b.textContent.trim();
     b.textContent='';
