@@ -2853,6 +2853,13 @@ function wipeWork(){
     ?T('هيطلب منك Pi توافق على اسم المستخدم بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username, then the account is verified on the server.')
     :T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
   }
+  /* one Pi button per screen: while the header button is up, the card's own one
+     stays out of the way, and comes back the moment PI_HERO is turned off */
+  if(pib){
+   const hideCardPi=PI_HERO&&!AUTH;
+   pib.style.display=hideCardPi?'none':'';
+   if(pip)pip.style.display=hideCardPi?'none':'';
+  }
   const ip=document.getElementById('authPass');
   if(ip)ip.autocomplete=creating?'new-password':'current-password';
   legalLine();
