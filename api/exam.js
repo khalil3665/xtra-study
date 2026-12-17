@@ -11,7 +11,7 @@
 // worked out from the essay text.
 
 const crypto = require('crypto');
-const { run, send, readBody, recordGet, recordCreate, recordSave } = require('../lib/pi-core');
+const { run, send, readBody, recordGet, recordCreate, recordSave, recordDelete, recordList } = require('../lib/pi-core');
 const auth = require('../lib/auth-core');
 
 const MAX_QUESTIONS = 60;
@@ -19,6 +19,8 @@ const MAX_Q_CHARS = 2000;
 const MAX_OPT_CHARS = 600;
 const MAX_ANSWER_CHARS = 4000;
 const PAPER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SWEEP_MAX = 60;      // how many sheets one cleanup pass will look at
+const SWEEP_ON_START = 12; // and how many an exam start will look at, to stay quick
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -52,6 +54,30 @@ function cleanQuestion(raw) {
     return { type: type, q: q, options: options, right: right };
   }
   return { type: 'essay', q: q, model: str(raw.answer, MAX_ANSWER_CHARS) };
+}
+
+// ---- cleanup ---------------------------------------------------------------
+// A grading sheet is a working copy of the exam, not a record the student keeps.
+// Seven days after the exam started it is deleted, not just refused: the daily
+// cron does the full pass, and starting an exam sweeps whatever is close by so a
+// quiet week cannot leave old sheets behind.
+async function sweepExpiredPapers(max) {
+  const cap = Math.max(1, Math.min(SWEEP_MAX, max || SWEEP_MAX));
+  let ids = [];
+  try { ids = await recordList('papers', cap); } catch (e) { return { scanned: 0, deleted: 0 }; }
+  let scanned = 0;
+  let deleted = 0;
+  for (const id of ids) {
+    scanned++;
+    let rec = null;
+    try { rec = await recordGet('papers', id); } catch (e) { continue; }
+    if (!rec) continue;
+    const at = Date.parse(rec.at || '');
+    if (!at || Date.now() - at > PAPER_TTL_MS) {
+      try { await recordDelete('papers', id); deleted++; } catch (e) { /* next pass */ }
+    }
+  }
+  return { scanned: scanned, deleted: deleted };
 }
 
 // ---- essay grading, server side -------------------------------------------
@@ -147,6 +173,7 @@ function computeResult(questions, answers, essayGrades) {
 
 // ---- handlers --------------------------------------------------------------
 async function startPaper(req, res, uid, body) {
+  try { await sweepExpiredPapers(SWEEP_ON_START); } catch (e) { /* the cron covers it */ }
   const list = Array.isArray(body.questions) ? body.questions.slice(0, MAX_QUESTIONS) : [];
   const questions = list.map(cleanQuestion).filter(Boolean);
   if (!questions.length) return send(res, 400, { error: { message: 'مفيش أسئلة تتحفظ.' } });
@@ -199,7 +226,24 @@ async function finishPaper(req, res, uid, body) {
   return send(res, 200, { ok: true, result: last, best: best, count: count });
 }
 
+// Called by the daily cron with the secret Vercel sends. Without the secret it
+// answers nothing, so it cannot be used to hammer the store from outside.
+async function cleanup(req, res) {
+  const secret = process.env.CRON_SECRET || '';
+  const given = String((req.headers && req.headers.authorization) || '');
+  if (!secret) return send(res, 503, { error: { message: 'التنظيف مش متظبط على السيرفر.' } });
+  if (given !== 'Bearer ' + secret) return send(res, 401, { error: { message: 'مش مسموح.' } });
+  const out = await sweepExpiredPapers(SWEEP_MAX);
+  return send(res, 200, { ok: true, scanned: out.scanned, deleted: out.deleted });
+}
+
+function wantsCleanup(req) {
+  const url = String((req && req.url) || '');
+  return /[?&]cleanup=1(?:&|$)/.test(url) || /\/cleanup(?:[?/]|$)/.test(url);
+}
+
 async function main(req, res) {
+  if (wantsCleanup(req)) return cleanup(req, res);
   if (!auth.ready()) return send(res, 503, { error: { message: 'الحساب مش متظبط على السيرفر لسه.' } });
 
   const sess = await auth.currentSession(req);

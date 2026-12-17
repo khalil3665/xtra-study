@@ -47,8 +47,18 @@
   },
   "rewrites": [
     {
+      "source": "/api/exam/cleanup",
+      "destination": "/api/exam?cleanup=1"
+    },
+    {
       "source": "/api/owner/([^/]+)",
       "destination": "/api/owner?p=$1"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/exam/cleanup",
+      "schedule": "0 3 * * *"
     }
   ]
 }
