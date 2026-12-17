@@ -986,6 +986,17 @@ body .drop.over{outline-style:solid;outline-color:rgba(var(--tile-acc),.85)}
 .xtoast-x:hover{background:rgba(255,255,255,.24)}
 @media (prefers-reduced-motion:reduce){.xtoast{transition:none;transform:none}.xtoast.out{transform:none}}
 
+/* the sound switch in settings: a plain quiet control, not another tile */
+.sndrow{display:flex;align-items:center;gap:12px;margin:12px 0 14px;padding:12px 13px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.sndtx{flex:1 1 auto;min-width:0}
+.sndtx b{display:block;font-size:14px;color:var(--ink);line-height:1.35}
+.sndtx span{display:block;font-size:12.5px;color:var(--mute);line-height:1.5;margin-top:2px}
+.sw{position:relative;flex:0 0 auto;width:52px;height:30px;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;transition:background .18s ease,border-color .18s ease}
+.sw .knob{position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:var(--mute);opacity:.75;box-shadow:0 1px 2px rgba(10,10,25,.3);transition:inset-inline-start .2s cubic-bezier(.2,.8,.25,1),background .18s ease,opacity .18s ease}
+.sw[aria-checked="true"]{background:color-mix(in srgb,var(--brand) 20%,var(--card));border-color:color-mix(in srgb,var(--brand) 55%,var(--line))}
+.sw[aria-checked="true"] .knob{inset-inline-start:calc(100% - 25px);background:var(--brand);opacity:1}
+.sw:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+
 </style>
 </head>
 <body>
@@ -1054,6 +1065,13 @@ body .drop.over{outline-style:solid;outline-color:rgba(var(--tile-acc),.85)}
   <span class="eyebrow">الإعداد</span>
   <h2>أسلوب التلخيص</h2>
   <div class="small" style="margin-bottom:10px">التطبيق شغّال على طول من غير أي مفتاح. الخانة اللي تحت اختيارية بس لو حابب تستخدم مفتاحك الخاص بدل مفتاح التطبيق.</div>
+  <div class="sndrow">
+   <div class="sndtx">
+    <b>أصوات الأزرار</b>
+    <span>نقرة خفيفة مع كل زرار، وكل نوع زرار له نغمة مختلفة شوية.</span>
+   </div>
+   <button class="sw" id="sndSw" type="button" role="switch" aria-checked="true" aria-label="أصوات الأزرار"><span class="knob"></span></button>
+  </div>
   <details>
    <summary class="small" style="cursor:pointer;margin-bottom:8px">إعدادات متقدمة (اختياري)</summary>
    <label class="fld" for="key">مفتاح Anthropic API خاص بك (اختياري، يتحفظ على جهازك فقط)</label>
@@ -1245,6 +1263,81 @@ function renderFiles(){
    h('span',{class:'sz'},texts[n].length.toLocaleString('ar-EG')+' حرف'),
    h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},'حذف')))));
 }
+/* ---------- أصوات الأزرار: نغمة قصيرة متولّدة في المتصفح، ومفتاح في الإعداد ---------- */
+let SOUND=(function(){try{return localStorage.getItem('xs_sound')!=='0'}catch(_){return true}})();
+let AC=null;
+function audioCtx(){
+ if(AC)return AC;
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+ try{AC=new C()}catch(_){AC=null}
+ return AC;
+}
+function armAudio(){const c=audioCtx();if(c&&c.state==='suspended'){try{c.resume().catch(()=>{})}catch(_){}}return c}
+function sndTone(freq){
+ if(!SOUND)return;
+ const c=armAudio();if(!c)return;
+ try{
+  const t=c.currentTime;
+  const o=c.createOscillator(),g=c.createGain();
+  o.type='sine';o.frequency.setValueAtTime(freq,t);
+  o.frequency.exponentialRampToValueAtTime(freq*0.84,t+0.06);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.075,t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+  o.connect(g);g.connect(c.destination);
+  o.start(t);o.stop(t+0.11);
+  const o2=c.createOscillator(),g2=c.createGain();
+  o2.type='triangle';o2.frequency.setValueAtTime(freq*2,t);
+  g2.gain.setValueAtTime(0.0001,t);
+  g2.gain.exponentialRampToValueAtTime(0.016,t+0.004);
+  g2.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
+  o2.connect(g2);g2.connect(c.destination);
+  o2.start(t);o2.stop(t+0.06);
+ }catch(_){}
+}
+function sndFreq(el){
+ const m=el.closest('[data-snd]');
+ if(m)return +m.getAttribute('data-snd')||560;
+ if(el.closest('#nav'))return 620;
+ if(el.closest('.mbtn'))return 470;
+ if(el.closest('.opt'))return 540;
+ if(el.closest('.fcard'))return 430;
+ if(el.closest('.lnk'))return 360;
+ if(el.closest('.hbtn'))return 700;
+ if(el.closest('.drop'))return 500;
+ if(el.closest('.sheetx'))return 340;
+ if(el.closest('.sw'))return 760;
+ if(el.matches('.btn.ghost'))return 590;
+ if(el.matches('.btn'))return 640;
+ return 560;
+}
+function sndTarget(t){
+ const el=t&&t.closest?t.closest('button,.btn,.hbtn,.mbtn,.fcard,.lnk,.drop,.opt,[role="button"]'):null;
+ if(!el)return null;
+ if(el.disabled||el.getAttribute('aria-disabled')==='true')return null;
+ return el;
+}
+document.addEventListener('pointerdown',e=>{
+ armAudio();
+ const el=sndTarget(e.target);
+ if(el)sndTone(sndFreq(el));
+},true);
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' '&&e.key!=='Spacebar')return;
+ const el=sndTarget(e.target);
+ if(el)sndTone(sndFreq(el));
+},true);
+function paintSound(){const sw=$('#sndSw');if(sw)sw.setAttribute('aria-checked',SOUND?'true':'false')}
+(function(){
+ const sw=$('#sndSw');if(!sw)return;
+ paintSound();
+ sw.addEventListener('click',()=>{
+  SOUND=!SOUND;
+  try{localStorage.setItem('xs_sound',SOUND?'1':'0')}catch(_){}
+  paintSound();
+  if(SOUND)sndTone(780);
+ });
+})();
 /* ---------- تنبيه: الرفع خلص ---------- */
 const TOASTS=[];let toastOn=false;
 function toastGlyph(kind){
@@ -1882,7 +1975,7 @@ const I18N_EN={
 'أو الصق نص المنهج هنا':'Or paste your material here',
 'الصق المحتوى الدراسي...':'Paste your study content...',
 /* settings card */
-'الإعداد':'Settings','أسلوب التلخيص':'Summary style',
+'الإعداد':'Settings','أصوات الأزرار':'Button sounds','نقرة خفيفة مع كل زرار، وكل نوع زرار له نغمة مختلفة شوية.':'A soft click on every button. Each kind of button has its own little tone.','أسلوب التلخيص':'Summary style',
 'التطبيق شغّال على طول من غير أي مفتاح. الخانة اللي تحت اختيارية بس لو حابب تستخدم مفتاحك الخاص بدل مفتاح التطبيق.':'The app works straight away with no key. The field below is optional, only if you want to use your own key instead of the app key.',
 'إعدادات متقدمة (اختياري)':'Advanced settings (optional)',
 'مفتاح Anthropic API خاص بك (اختياري، يتحفظ على جهازك فقط)':'Your own Anthropic API key (optional, stored only on your device)',
