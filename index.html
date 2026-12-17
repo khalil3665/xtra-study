@@ -724,8 +724,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{ou
 #acctChip.on{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-width:44px;min-height:44px;padding-inline:9px}
 #acctChip.on .hi{display:inline-flex;line-height:0}
 #acctChip.on .hl{display:inline;font-size:11.5px;font-weight:700;line-height:1.05;letter-spacing:0}
-/* narrow phones: the word sits under the arrow, like the language chip, so five targets still fit */
-@media(max-width:420px){
+/* narrowest phones: the word sits under the arrow, like the language chip, so five 44px targets still fit */
+@media(max-width:344px){
  #acctChip.on{flex-direction:column;gap:2px;padding:5px 7px}
  #acctChip.on .hl{font-size:10px}
 }
