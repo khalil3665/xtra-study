@@ -830,6 +830,47 @@ body #authPi[disabled]::after,body .pigold[disabled]::after{
  opacity:.10!important;
  background:linear-gradient(180deg,rgba(120,112,150,.35),transparent)!important;
 }
+/* the exam result: the score, then one row per question with what was picked,
+   what was right, and why */
+body .xr{padding:16px}
+body .xr-head{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:6px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+body .xr-eyebrow{font-size:12px;font-weight:800;color:var(--mute)}
+body .xr-score{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+body .xr-score b{font-size:40px;font-weight:800;line-height:1.05;color:var(--ink)}
+body .xr-of{font-size:15px;font-weight:800;color:var(--mute)}
+body .xr-pct{font-size:13px;font-weight:800;color:var(--brand)}
+body .xr-verdict{font-size:13.5px;font-weight:700;color:var(--ink2);margin-top:4px;max-width:34ch}
+body .xr-facts{font-size:12.5px;font-weight:700;color:var(--mute);margin-top:6px}
+body .xr-note{font-size:12px;font-weight:700;color:var(--mute);margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:38ch}
+body .xr-list{display:flex;flex-direction:column;gap:10px}
+body .xr-row{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--card);border-inline-start-width:4px}
+body .xr-row.ok{border-inline-start-color:#34d399}
+body .xr-row.bad{border-inline-start-color:#f87171}
+body .xr-row.skip{border-inline-start-color:var(--line)}
+body .xr-q{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+body .xr-n{flex:0 0 auto;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--bg);border:1px solid var(--line);color:var(--ink2)}
+body .xr-qtx{flex:1 1 60%;min-width:0;font-size:14px;font-weight:800;color:var(--ink);line-height:1.5}
+body .xr-tag{font-size:10.5px;font-weight:800;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 7px;white-space:nowrap}
+body .xr-mk{font-size:14px;font-weight:800;flex:0 0 auto}
+body .xr-row.ok .xr-mk{color:#0f8a5f}
+body .xr-row.bad .xr-mk{color:#c2334d}
+body .xr-row.skip .xr-mk{color:var(--mute)}
+body .xr-line{display:flex;gap:6px;font-size:13px;line-height:1.65;color:var(--ink2);padding:1px 0}
+body .xr-lab{flex:0 0 auto;font-weight:800;color:var(--mute)}
+body .xr-val{min-width:0}
+body .xr-line.why{color:var(--mute);font-size:12.5px}
+body .xr-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+body .xr-acts .btn{flex:1 1 auto;margin-top:0;width:auto}
+body .xr-banner{padding:12px 14px;margin-bottom:12px}
+body .xr-b-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+body .xr-b-lab{font-size:12px;font-weight:800;color:var(--mute)}
+body .xr-b-score{font-size:19px;font-weight:800;color:var(--ink)}
+body .xr-b-pct{font-size:12px;font-weight:800;color:var(--brand)}
+body .xr-b-meta{font-size:12px;font-weight:700;color:var(--mute);margin-top:3px}
+body .xr-b-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+body .xr-b-acts .btn{flex:1 1 auto;margin-top:0;width:auto;font-size:13.5px;padding:9px 12px}
+body #exam.xr-mode > .card:not(.xr){display:none}
+
 /* the temporary header button: same Pi purple and gold, made long and loud */
 body #piHeroWrap{margin:16px 0 4px;position:relative;z-index:2;flex:1 0 100%;width:100%;min-width:0}
 body #piHero{padding:15px 20px;font-size:16px;border-radius:14px;width:100%}
@@ -3068,6 +3109,245 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  boot();
 })();
 </script>
+<script>
+/* ---------- نتيجة الامتحان: تقييم من ١٠ وتفصيل عند الخروج ----------
+   كل سؤال في الامتحان بييجي من الموديل ومعه الإجابة الصح وشرح قصير، فالدرجة
+   محسوبة من حاجة موجودة فعلًا: صح/خطأ واختيار من متعدد بيتقارنوا بالإجابة
+   المخزنة، والمقالي بيتصحح من ١٠ وياخد وزنه. السؤال اللي ما اتجاوبش بيتحسب
+   صفر بس بيتقال بالنص إنه ما اتجاوبش، مش بيتحسب غلط في الخفاء. */
+(function(){
+ var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
+ var RESULT_KEY='xs_exam_result';
+ var NAV_LEFT=0;              /* bumped whenever the student confirms leaving */
+ var lastSeenExam=null;
+
+ function fmt10(v){return (Math.abs(v-Math.round(v))<1e-9)?String(Math.round(v)):v.toFixed(1)}
+ function clamp(v,a,b){v=+v||0;return v<a?a:v>b?b:v}
+ function verdictFor(s){
+  if(s>=8)return T('ممتاز. مستواك قوي في المادة دي.','Excellent. You are strong on this material.');
+  if(s>=5)return T('كويس. محتاج مراجعة في النقط اللي غلطت فيها.','Decent. Review the points you missed.');
+  return T('محتاج مراجعة. اقرأ الملخص تاني وجرّب امتحان جديد.','Needs work. Read the summary again and try a new exam.');
+ }
+ function tagFor(t){
+  return t==='tf'?T('صح / خطأ','True / false'):t==='mcq'?T('اختيار من متعدد','Multiple choice'):T('مقالي','Essay');
+ }
+ function rightIndex(q){
+  if(q._right!=null)return q._right;
+  if(q.type==='tf')return q.answer?0:1;
+  return +q.answer||0;
+ }
+ function optionsOf(q){
+  if(q._opts&&q._opts.length)return q._opts;
+  if(q.type==='tf')return [T('صح','True'),T('خطأ','False')];
+  return q.options||[];
+ }
+
+ /* one pass over the exam and the answers, nothing invented */
+ function computeResult(){
+  var qs=(typeof lastExam!=='undefined'&&lastExam)?lastExam:[];
+  var ans=(typeof examAnswers!=='undefined'&&examAnswers)?examAnswers:{};
+  var rows=[],earned=0,answered=0,unanswered=0,ungraded=0;
+  qs.forEach(function(q,i){
+   var a=ans[i]||null;
+   if(q.type==='essay'){
+    var text=(a&&typeof a.text==='string')?a.text.trim():'';
+    var graded=!!(a&&a.graded);
+    var g=graded?clamp(a.score,0,10):null;
+    if(!text)unanswered++; else if(!graded)ungraded++; else {answered++;earned+=g/10}
+    rows.push({i:i,q:q,kind:'essay',text:text,graded:graded,g:g,ok:graded?(g>=5):null});
+    return;
+   }
+   var right=rightIndex(q),opts=optionsOf(q);
+   var picked=(a&&a.choice!=null)?+a.choice:null;
+   var ok=picked!=null&&picked===right;
+   if(picked==null)unanswered++; else answered++;
+   if(ok)earned+=1;
+   rows.push({i:i,q:q,kind:q.type,right:right,opts:opts,picked:picked,ok:ok,
+    chosen:picked!=null?(opts[picked]||''):'',correct:opts[right]||''});
+  });
+  var n=qs.length||1;
+  return {rows:rows,total:qs.length,answered:answered,unanswered:unanswered,ungraded:ungraded,
+   score10:Math.round(earned/n*100)/10,pct:Math.round(earned/n*100),earned:earned};
+ }
+
+ function localResult(){
+  try{var r=JSON.parse(localStorage.getItem(RESULT_KEY)||'null');return (r&&typeof r==='object'&&r.total)?r:null}catch(_){return null}
+ }
+ function saveLocal(r){
+  try{localStorage.setItem(RESULT_KEY,JSON.stringify(r))}catch(_){}
+ }
+ function pushResult(r){
+  try{
+   var a=(typeof window.__authState==='function')?window.__authState():null;
+   if(!a||!a.signedIn)return;
+   fetch('/api/exam',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({score10:r.score10,pct:r.pct,total:r.total,answered:r.answered,unanswered:r.unanswered})}).catch(function(){});
+  }catch(_){}
+ }
+ function pullResult(done){
+  try{
+   var a=(typeof window.__authState==='function')?window.__authState():null;
+   if(!a||!a.signedIn)return;
+   fetch('/api/exam',{headers:{accept:'application/json'},cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d||!d.result)return;
+    var loc=localResult();
+    if(!loc||String(d.result.at||'')>String(loc.at||'')){
+     saveLocal({score10:d.result.score10,pct:d.result.pct,total:d.result.total,answered:d.result.answered,unanswered:d.result.unanswered,at:d.result.at,fromAccount:true});
+    }
+    if(d.best)saveLocal(Object.assign(localResult()||{},{best:d.best,bestCount:d.count||0,at:(localResult()||{}).at}));
+    if(done)done();
+   }).catch(function(){});
+  }catch(_){}
+ }
+
+ function examHasAnswers(){
+  if(typeof lastExam==='undefined'||!lastExam||!lastExam.length)return false;
+  var ans=(typeof examAnswers!=='undefined'&&examAnswers)?examAnswers:{};
+  return Object.keys(ans).some(function(k){
+   var a=ans[k];if(!a)return false;
+   return (a.choice!=null)||(typeof a.text==='string'&&a.text.trim().length>0);
+  });
+ }
+
+ function line(label,text,cls){
+  return h('div',{class:'xr-line'+(cls?' '+cls:'')},h('span',{class:'xr-lab'},label),h('span',{class:'xr-val'},text));
+ }
+
+ function rowEl(row){
+  var state=row.ok===true?'ok':(row.ok===false?'bad':'skip');
+  var box=h('div',{class:'xr-row '+state});
+  var head=h('div',{class:'xr-q'},
+   h('span',{class:'xr-n'},String(row.i+1)),
+   h('span',{class:'xr-qtx'},row.q.q||''),
+   h('span',{class:'xr-tag'},tagFor(row.kind)),
+   h('span',{class:'xr-mk'},row.ok===true?'✓':(row.ok===false?'✕':'—')));
+  box.append(head);
+  if(row.kind==='essay'){
+   box.append(line(T('إجابتك: ','Your answer: '),row.text||T('ما كتبتش إجابة.','Nothing written.')));
+   box.append(line(T('الإجابة النموذجية: ','Model answer: '),row.q.answer||T('مش موجودة.','Not provided.')));
+   box.append(line(T('الدرجة: ','Score: '),row.graded?(fmt10(row.g)+' / 10'):T('لسه ما اتصححتش.','Not graded yet.')));
+   if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
+   return box;
+  }
+  box.append(line(T('إجابتك: ','Your answer: '),row.picked!=null?row.chosen:T('ما جاوبتش.','Left unanswered.')));
+  box.append(line(T('الصح: ','Correct: '),row.correct));
+  if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
+  return box;
+ }
+
+ function renderResult(res,mode,target){
+  var panel=h('div',{class:'card xr'});
+  var head=h('div',{class:'xr-head'},
+   h('div',{class:'xr-eyebrow'},mode==='exit'?T('نتيجتك قبل ما تخرج','Your result before you leave'):T('نتيجة الامتحان','Exam result')),
+   h('div',{class:'xr-score',dir:'ltr'},h('b',{},fmt10(res.score10)),h('span',{class:'xr-of'},'/ 10')),
+   h('div',{class:'xr-pct',dir:'ltr'},res.pct+'%'),
+   h('div',{class:'xr-verdict'},verdictFor(res.score10)));
+  var facts=[T('جاوبت ','Answered ')+res.answered+' '+T('من ','of ')+res.total];
+  if(res.unanswered)facts.push(res.unanswered+' '+T('ما اتجاوبوش','unanswered'));
+  if(res.ungraded)facts.push(res.ungraded+' '+T('مقالي لسه ما اتصححش','essay not graded yet'));
+  head.append(h('div',{class:'xr-facts'},facts.join(' · ')));
+  if(res.ungraded){
+   head.append(h('div',{class:'xr-note'},T('المقالي اللي ما اتصححش بيتحسب صفر في الدرجة دي. صححه عشان الدرجة تطلع كاملة.','Essays that are not graded count as zero in this score. Grade them for the full score.')));
+  }
+  panel.append(head);
+
+  var list=h('div',{class:'xr-list'});
+  res.rows.forEach(function(r){list.append(rowEl(r))});
+  panel.append(list);
+
+  var acts=h('div',{class:'xr-acts'});
+  if(mode==='exit'){
+   acts.append(h('button',{class:'btn',onclick:function(){NAV_LEFT++;backToExam();show(target)}},T('اطلع','Leave')));
+   acts.append(h('button',{class:'btn ghost',onclick:function(){backToExam()}},T('أكمل الامتحان','Keep going')));
+  }else{
+   acts.append(h('button',{class:'btn ghost',onclick:function(){backToExam()}},T('رجوع للامتحان','Back to the exam')));
+  }
+  acts.append(h('button',{class:'btn ghost',onclick:function(){var b=document.getElementById('goExam');if(b)b.click()}},T('امتحان جديد','New exam')));
+  panel.append(acts);
+  var out=document.getElementById('examOut');
+  if(out)out.replaceChildren(panel);
+  /* while the result is up, the exam's own settings card and the saved-score
+     banner step aside so the score is the first thing on the screen */
+  try{document.getElementById('exam').classList.add('xr-mode')}catch(_){}
+  /* the result lives on the exam screen, so make sure that screen is the one on
+     show; marking its language stops show() from redrawing the exam over it */
+  try{SCREEN_LANG.exam=LANG;show('exam')}catch(_){}
+  window.scrollTo({top:0,behavior:'smooth'});
+ }
+
+ function backToExam(){
+  try{document.getElementById('exam').classList.remove('xr-mode')}catch(_){}
+  try{renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers)}catch(_){}
+  try{paintBanner()}catch(_){}
+ }
+
+ /* the banner that brings the score back when they return to the exam */
+ function paintBanner(){
+  var sec=document.getElementById('exam');if(!sec)return;
+  var out=document.getElementById('examOut');if(!out)return;
+  var el=document.getElementById('exBanner');
+  var r=localResult();
+  if(!r){if(el)el.remove();return}
+  if(!el){
+   el=h('div',{class:'card xr-banner'});el.id='exBanner';
+   if(out.parentNode===sec)sec.insertBefore(el,out);else sec.append(el);
+  }
+  var when='';
+  try{if(r.at)when=new Date(r.at).toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(_){}
+  var best=(r.best&&+r.best.score10>+r.score10)?r.best.score10:null;
+  var kids=[
+   h('div',{class:'xr-b-top'},
+    h('span',{class:'xr-b-lab'},T('آخر نتيجة','Last result')),
+    h('span',{class:'xr-b-score',dir:'ltr'},fmt10(+r.score10||0)+' / 10'),
+    h('span',{class:'xr-b-pct',dir:'ltr'},(+r.pct||0)+'%')),
+   h('div',{class:'xr-b-meta'},(r.total?(T('من ','out of ')+r.total+' '+T('سؤال','questions')+' · '):'')+(when||'')+(best!=null?(' · '+T('أفضل نتيجة ','best ')+fmt10(+best)+' / 10'):''))
+  ];
+  if(typeof lastExam!=='undefined'&&lastExam&&lastExam.length){
+   kids.push(h('div',{class:'xr-b-acts'},
+    h('button',{class:'btn ghost',onclick:function(){renderResult(computeResult(),'view')}},T('شوف التفصيل','See the detail')),
+    h('button',{class:'btn ghost',onclick:function(){var b=document.getElementById('goExam');if(b)b.click()}},T('امتحان جديد','New exam'))));
+  }else{
+   kids.push(h('div',{class:'xr-b-acts'},
+    h('button',{class:'btn ghost',onclick:function(){var b=document.getElementById('goExam');if(b)b.click()}},T('امتحان جديد','New exam'))));
+  }
+  el.replaceChildren.apply(el,kids);
+ }
+
+ /* leaving the exam through the nav shows the result first */
+ document.addEventListener('click',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('#nav button'):null;
+  if(!b||!b.dataset||!b.dataset.t)return;
+  var target=b.dataset.t;
+  if(target==='exam')return;
+  if(lastSeenExam!==lastExam){lastSeenExam=lastExam;NAV_LEFT=0}
+  if(NAV_LEFT)return;
+  if(!examHasAnswers())return;
+  e.preventDefault();e.stopPropagation();
+  if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+  var res=computeResult();
+  saveLocal({score10:res.score10,pct:res.pct,total:res.total,answered:res.answered,unanswered:res.unanswered,at:new Date().toISOString()});
+  pushResult(res);
+  renderResult(res,'exit',target);
+ },true);
+
+ /* after any answer is marked, keep the saved score current */
+ var origSave=window.saveState;
+ if(typeof window.saveState==='function'){
+  window.saveState=function(){
+   var r=origSave.apply(this,arguments);
+   try{if(examHasAnswers()){var res=computeResult();saveLocal({score10:res.score10,pct:res.pct,total:res.total,answered:res.answered,unanswered:res.unanswered,at:new Date().toISOString()});paintBanner()}}catch(_){}
+   return r;
+  };
+ }
+
+ /* first paint, and a pull from the account once the session is known */
+ setTimeout(function(){try{paintBanner()}catch(_){}},1200);
+ setTimeout(function(){try{pullResult(paintBanner)}catch(_){}},1800);
+ window.__examResult=function(){var r=computeResult();return {score10:r.score10,pct:r.pct,total:r.total,answered:r.answered,unanswered:r.unanswered,ungraded:r.ungraded}};
+ window.__examShowResult=function(){renderResult(computeResult(),'view')};
+})();
+</script>
+
 </body>
 </html>
 
