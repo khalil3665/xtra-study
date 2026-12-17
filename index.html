@@ -938,6 +938,54 @@ body .drop:hover,body .drop.over{
 }
 body .drop.over{outline-style:solid;outline-color:rgba(var(--tile-acc),.85)}
 
+/* ================= the upload toast: the same glass tile, small, at the foot of the screen ================= */
+.xtoast{
+ position:fixed;inset-inline:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
+ margin-inline:auto;max-width:430px;z-index:120;
+ display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;border-radius:16px;
+ color:#f6f5ff;
+ background:
+  linear-gradient(146deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 46%),
+  linear-gradient(180deg,
+   color-mix(in srgb,rgb(var(--t-acc,52,211,153)) 34%,#211f33) 0%,
+   color-mix(in srgb,rgb(var(--t-acc,52,211,153)) 17%,#141223) 100%);
+ box-shadow:
+  0 16px 34px -18px rgba(10,10,24,.8),
+  0 8px 16px -14px rgba(var(--t-acc,52,211,153),.9),
+  inset 0 1px 0 rgba(255,255,255,.24),
+  inset 0 -8px 14px -10px rgba(var(--t-acc,52,211,153),.85);
+ transform:translateY(14px);opacity:0;
+ transition:transform .28s cubic-bezier(.2,.8,.25,1),opacity .24s ease;
+}
+.xtoast.in{transform:none;opacity:1}
+.xtoast.out{transform:translateY(10px);opacity:0}
+.xtoast::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;pointer-events:none;
+ background:linear-gradient(160deg,rgba(var(--t-acc,52,211,153),1) 0%,rgba(255,255,255,.72) 38%,rgba(var(--t-acc,52,211,153),.85) 100%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+ -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+}
+.xtoast.ok{--t-acc:52,211,153}
+.xtoast.warn{--t-acc:251,191,36}
+.xtoast.bad{--t-acc:248,113,113}
+.xtoast-ico{
+ flex:0 0 auto;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+ background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.26);color:#fff;
+}
+.xtoast-ico svg{width:17px;height:17px}
+.xtoast.ok .xtoast-ico{color:#7ff0c4}
+.xtoast.warn .xtoast-ico{color:#ffd479}
+.xtoast.bad .xtoast-ico{color:#ffb0b0}
+.xtoast-tx{flex:1 1 auto;min-width:0}
+.xtoast-tx b{display:block;font-size:14.5px;line-height:1.35;font-weight:800}
+.xtoast-tx span{display:block;font-size:12.5px;line-height:1.5;color:rgba(246,245,255,.84);margin-top:3px;overflow-wrap:anywhere}
+.xtoast-x{
+ flex:0 0 auto;border:0;cursor:pointer;width:26px;height:26px;border-radius:9px;
+ background:rgba(255,255,255,.13);color:#fff;font-size:12px;line-height:1;
+}
+.xtoast-x:hover{background:rgba(255,255,255,.24)}
+@media (prefers-reduced-motion:reduce){.xtoast{transition:none;transform:none}.xtoast.out{transform:none}}
+
 </style>
 </head>
 <body>
@@ -1177,14 +1225,15 @@ async function readAll(files){
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول');
    texts[f.name]=t;
-  }catch(e){errs.push(f.name+': '+(e.message||e))}
+  }catch(e){errs.push({name:f.name,msg:(e&&e.message)||String(e)})}
   before+=w;bar.set(before);
  }
  }catch(e){bar.fail();throw e}
  const ok=files.length-errs.length;
  if(ok)bar.done(TX('تمت قراءة الملفات: ','Files read: ')+ok+' / '+files.length);else bar.fail();
  renderFiles();
- if(errs.length)$('#fmsg').append(h('div',{class:'err'},'تعذّر: '+errs.join(' — ')));
+ if(errs.length)$('#fmsg').append(h('div',{class:'err'},'تعذّر: '+errs.map(e=>e.name+': '+e.msg).join(' — ')));
+ uploadToast(files,errs);
 }
 function FILEICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','16');d.setAttribute('height','16');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.8');d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';return d}
 function renderFiles(){
@@ -1195,6 +1244,47 @@ function renderFiles(){
    FILEICON(),h('span',{class:'nm'},n),
    h('span',{class:'sz'},texts[n].length.toLocaleString('ar-EG')+' حرف'),
    h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},'حذف')))));
+}
+/* ---------- تنبيه: الرفع خلص ---------- */
+const TOASTS=[];let toastOn=false;
+function toastGlyph(kind){
+ const d=kind==='ok'?'<path d="M20 6 9 17l-5-5"/>'
+   :kind==='warn'?'<path d="M12 8.5v5"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'
+   :'<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>';
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+}
+function toast(o){TOASTS.push(o);if(!toastOn)showToast()}
+function showToast(){
+ const o=TOASTS.shift();if(!o){toastOn=false;return}
+ toastOn=true;
+ const el=h('div',{class:'xtoast '+o.kind,role:'status','aria-live':'polite'});
+ const ico=h('span',{class:'xtoast-ico'});ico.innerHTML=toastGlyph(o.kind);
+ const close=h('button',{class:'xtoast-x',type:'button','aria-label':TX('إغلاق','Close')},'✕');
+ el.append(ico,h('div',{class:'xtoast-tx'},h('b',{},o.title),h('span',{},o.sub||'')),close);
+ let gone=false;
+ const hide=()=>{if(gone)return;gone=true;clearTimeout(timer);el.classList.remove('in');el.classList.add('out');setTimeout(()=>{el.remove();showToast()},260)};
+ close.onclick=e=>{e.stopPropagation();hide()};
+ el.onclick=hide;
+ document.body.append(el);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
+ const timer=setTimeout(hide,o.kind==='ok'?5200:7000);
+}
+function uploadToast(files,errs){
+ const ok=files.length-errs.length;
+ const num=n=>n.toLocaleString(LANG==='en'?'en-GB':'ar-EG');
+ const chars=files.reduce((a,f)=>a+((texts[f.name]||'').length),0);
+ const iso=n=>'\u2068'+n+'\u2069';
+ const failed=errs.slice(0,2).map(e=>iso(e.name)+': '+i18nText(e.msg)).join(' — ')+(errs.length>2?' …':'');
+ const ready=num(chars)+' '+TX('حرف','characters');
+ const readyPhrase=n=>LANG==='en'?(n+' file'+(n===1?'':'s')+' '+TX('جاهزة للتلخيص','ready to summarise')):
+  n===1?'ملف واحد جاهز للتلخيص':n===2?'ملفين جاهزين للتلخيص':n<=10?num(n)+' ملفات جاهزة للتلخيص':num(n)+' ملف جاهز للتلخيص';
+ if(!errs.length){
+  if(files.length===1)toast({kind:'ok',title:TX('الملف اترفع','File uploaded'),sub:'«'+iso(files[0].name)+'» '+TX('اتقرأ بالكامل وجاهز للتلخيص','read in full and ready to summarise')+' · '+ready});
+  else toast({kind:'ok',title:TX('الملفات اترفعت','Files uploaded'),sub:readyPhrase(files.length)+' · '+ready});
+  return;
+ }
+ if(!ok)return toast({kind:'bad',title:files.length===1?TX('مش قادر أقرأ الملف','Could not read the file'):TX('مش قادر أقرأ الملفات','Could not read the files'),sub:failed});
+ toast({kind:'warn',title:TX('اتقرأ ','Read ')+num(ok)+TX(' من ',' of ')+num(files.length),sub:failed+' · '+ready});
 }
 $('#file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 ['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over')}));
