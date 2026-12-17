@@ -859,6 +859,15 @@ body .btn:disabled{opacity:.5;filter:none!important;transform:none!important;
 body .btn:disabled::after{display:none}
 body .btn:disabled::before{opacity:.35}
 body .opt.ok,body .opt.bad{border:0!important}
+/* icons and marks on a tinted tile: a light tint of their own colour so they read */
+body .mbtn .mi svg{color:color-mix(in srgb,var(--c,#fbbf24) 40%,#fff)!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+body nav.steps button .n{color:color-mix(in srgb,rgb(var(--tile-acc)) 42%,#fff)!important}
+body .opt .lt{background:rgba(0,0,0,.34)!important;border-color:rgba(255,255,255,.42)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+body .opt .mk{filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+body .opt.ok .mk{color:#7ff0c4!important}
+body .opt.bad .mk{color:#ffb0b0!important}
+body .opt.ok .lt{background:#34d399!important;border-color:transparent!important;color:#06231a!important}
+body .opt.bad .lt{background:#f87171!important;border-color:transparent!important;color:#2b0b0b!important}
 /* the upload drop zone wears the same tile, a shade deeper than the buttons */
 body .drop{
  --tile-acc:139,109,255;
