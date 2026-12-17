@@ -796,6 +796,40 @@ body #authGo{--tile-acc:139,109,255}
 body #authSwap{--tile-acc:56,189,248}
 body #authGuest{--tile-acc:52,211,153}
 body #authPi{--tile-acc:178,102,255}
+/* the Pi button: the same glass construction, in purple with a gold label */
+body #authPi{
+ --tile-acc:124,77,255;
+ color:#ffe066!important;
+ text-shadow:0 1px 0 rgba(40,10,90,.38);
+ background:
+  linear-gradient(146deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.06) 20%,rgba(255,255,255,0) 44%),
+  linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 32%),
+  linear-gradient(180deg,#7450ff 0%,#5a3bf3 52%,#3f21cf 100%)!important;
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.30),
+  inset 0 -6px 10px -8px rgba(124,77,255,.85),
+  0 1px 0 rgba(255,255,255,.34),
+  0 8px 15px -12px rgba(14,14,30,.42),
+  0 11px 18px -17px rgba(124,77,255,.6)!important;
+}
+/* outside Pi Browser it must look dead, not merely quieter: flat slate, dim gold,
+   no rim shine and no light spill underneath */
+body #authPi[disabled]{
+ color:rgba(255,224,102,.6)!important;
+ text-shadow:none;
+ background:linear-gradient(180deg,#4c4368 0%,#3d3557 58%,#342d4b 100%)!important;
+ opacity:1!important;
+ cursor:default;
+ filter:none!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 1px 0 rgba(255,255,255,.14)!important;
+}
+body #authPi[disabled]::before{
+ background:linear-gradient(160deg,rgba(150,140,185,.55) 0%,rgba(255,255,255,.30) 24%,rgba(140,130,175,.42) 100%)!important;
+}
+body #authPi[disabled]::after{
+ opacity:.10!important;
+ background:linear-gradient(180deg,rgba(120,112,150,.35),transparent)!important;
+}
 body #goSum{--tile-acc:45,212,191}
 body #goExam{--tile-acc:244,114,182}
 body .opt{--tile-acc:56,189,248}
