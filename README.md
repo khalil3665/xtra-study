@@ -2,7 +2,7 @@
 
 تطبيق مذاكرة عربي: ترفع المحاضرات أو الكتاب (PDF / Word / PowerPoint / نص)، يطلعلك ملخص مرتب بالمصطلحات، وامتحان (صح/خطأ، اختيار من متعدد، مقالي) مع تصحيح وشرح، وخمسة مرشدين للمذاكرة.
 
-صفحة واحدة: `index.html`، ومعاها دالة سيرفر واحدة على Vercel في `api/messages.js` بتتكلم مع Anthropic بدل المتصفح. مفيش build.
+صفحة واحدة: `index.html` فيها كل الواجهة والستايل والسكربت. والسيرفر دوال صغيرة على Vercel في `api/`: `messages.js` بتتكلم مع الموديل بدل المتصفح، `auth/` للحسابات والجلسات، `exam.js` لدرجة الامتحان، `pi/` للدفع والاشتراك، و`owner.js` لصفحة المالك. مفيش build ومفيش npm.
 
 ## التشغيل محليًا
 
@@ -32,7 +32,7 @@ npx serve .
 ## النشر
 
 - **Vercel:** استورد الريبو، Framework Preset = Other، Build Command فاضي، Output Directory = `.`. ملف `vercel.json` بيضبط الهيدرز الأمنية.
-- **Cloudflare Pages:** ارفع الملفات كـ assets. ملف `_headers` بيشتغل هناك.
+- **Cloudflare Pages:** ارفع الملفات كـ assets. الهيدرز الأمنية معرّفة في `vercel.json`، ولو هتستخدم Cloudflare ضيف `_headers` بتاعها بنفس القواعد.
 
 ## ملاحظات
 
@@ -47,5 +47,5 @@ npx serve .
 - الباقات: 0.5 Pi يوم، 2 Pi أسبوع، 5 Pi شهر (`lib/pi-core.js` هو المصدر الوحيد للأرقام).
 - السيرفر: `api/pi/approve.js` و`api/pi/complete.js` بيتحققوا من الدفعة عند Pi قبل الموافقة أو الإتمام، وبيقارنوا المبلغ بالباقة، وبيسجلوا المدة مرة واحدة لكل دفعة.
 - الحالة: `api/pi/me.js` بيرجع للمستخدم تاريخ انتهاء اشتراكه.
-- التخزين: Redis عبر REST (`KV_REST_API_URL` + `KV_REST_API_TOKEN`، أو `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`).
+- التخزين: Redis عبر REST (`KV_REST_API_URL` + `KV_REST_API_TOKEN`، أو `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`)، أو ريبو GitHub خاص (`GH_DATA_TOKEN` + `GH_DATA_REPO`) لو مفيش Redis. الحسابات والجلسات والدرجات والزيارات كلها على نفس المخزن. المشروع الحالي شغّال على GitHub.
 - متغيرات البيئة: `PI_NETWORK_API_KEY` (سري)، `PAYWALL_ENABLED` (`true`/`false`)، `PI_SANDBOX` (`true` لو التطبيق على Testnet).
