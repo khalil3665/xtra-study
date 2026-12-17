@@ -667,33 +667,39 @@ nav.steps button.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0
 .bar i{box-shadow:0 1px 2px rgba(37,20,90,.35)}
 
 /* ===== multi-color system ===== */
-:root{--teal:#0f766e;--orange:#c2410c;--pink:#be185d;--sky:#0369a1;--violet:#5b3df5}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--teal:#2dd4bf;--orange:#fb923c;--pink:#f472b6;--sky:#38bdf8;--violet:#a78bfa}}
-:root[data-theme="dark"]{--teal:#2dd4bf;--orange:#fb923c;--pink:#f472b6;--sky:#38bdf8;--violet:#a78bfa}
-.hero{background:linear-gradient(90deg,#5b3df5,#be185d,#f97316,#14b8a6) top/100% 5px no-repeat,linear-gradient(180deg,var(--card),var(--surface))}
-nav.steps button[data-t="up"]{--f:#5b3df5}
-nav.steps button[data-t="sum"]{--f:#0f766e}
-nav.steps button[data-t="exam"]{--f:#c2410c}
-nav.steps button[data-t="mentor"]{--f:#be185d}
+:root{
+ --violet:#5b3df5;--teal:#0f766e;--pink:#be185d;--gold:#b45309;--sky:#0369a1;
+ --fill-up:#5b3df5;--fill-sum:#0f766e;--fill-exam:#be185d;--fill-mentor:#b45309;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --violet:#a78bfa;--teal:#2dd4bf;--pink:#f9a8d4;--gold:#fbbf24;--sky:#38bdf8;
+}}
+:root[data-theme="dark"]{
+ --violet:#a78bfa;--teal:#2dd4bf;--pink:#f9a8d4;--gold:#fbbf24;--sky:#38bdf8;
+}
+.hero{background:linear-gradient(90deg,#5b3df5,#be185d,#f0a71b,#14b8a6) top/100% 5px no-repeat,linear-gradient(180deg,var(--card),var(--surface))}
+nav.steps button[data-t="up"]{--f:var(--fill-up);--a:var(--violet)}
+nav.steps button[data-t="sum"]{--f:var(--fill-sum);--a:var(--teal)}
+nav.steps button[data-t="exam"]{--f:var(--fill-exam);--a:var(--pink)}
+nav.steps button[data-t="mentor"]{--f:var(--fill-mentor);--a:var(--gold)}
 nav.steps button[data-t].on{background:var(--f);color:#fff}
-nav.steps button[data-t]:not(.on) .n{color:var(--f);border-color:var(--f)}
-#sum{--c:var(--teal)} #exam{--c:var(--orange)} #mentor{--c:var(--pink)}
+nav.steps button[data-t]:not(.on) .n{color:var(--a);border-color:var(--a)}
+#sum{--c:var(--teal)} #exam{--c:var(--pink)} #mentor{--c:var(--gold)}
 #sum .sumhead{border-inline-start-color:var(--c)}
 #exam .eyebrow,#mentor .eyebrow{color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card))}
-#goExam{background:#c2410c}
 .sec,.mbtn{border-inline-start:4px solid var(--c,var(--violet))}
 .sec:nth-of-type(4n+1),.mbtn:nth-child(5n+1){--c:var(--violet)}
 .sec:nth-of-type(4n+2),.mbtn:nth-child(5n+2){--c:var(--teal)}
 .sec:nth-of-type(4n+3),.mbtn:nth-child(5n+3){--c:var(--pink)}
-.sec:nth-of-type(4n),.mbtn:nth-child(5n+4){--c:var(--orange)}
+.sec:nth-of-type(4n),.mbtn:nth-child(5n+4){--c:var(--gold)}
 .mbtn:nth-child(5n){--c:var(--sky)}
 .sec h4 .idx{color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card))}
 .term b{color:var(--teal)}
 button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{outline:3px solid var(--sky);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important;scroll-behavior:auto!important}}
 /* the exam call-to-action keeps its orange, with the same lift as the purple buttons */
-#goExam{background:linear-gradient(180deg,#c94f1c,#8a2d06);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -3px 0 rgba(0,0,0,.22),0 10px 20px -10px rgba(150,55,10,.6),0 3px 5px rgba(150,55,10,.25)}
+#goExam{background:linear-gradient(180deg,#d1337a,#8c1044);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -3px 0 rgba(0,0,0,.22),0 10px 20px -10px rgba(140,20,70,.6),0 3px 5px rgba(140,20,70,.25)}
 #goExam:hover{filter:brightness(1.06);transform:translateY(-1px)}
 #goExam:active{transform:translateY(2px);box-shadow:inset 0 3px 8px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.10)}
 </style>
