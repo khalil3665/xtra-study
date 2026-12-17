@@ -184,6 +184,14 @@ textarea.ans{min-height:96px;margin-top:4px}
 .empty svg{opacity:.9;margin-bottom:10px}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 
+.pg{margin:12px 0;padding:12px;border-radius:12px;background:var(--brand-soft)}
+.pg-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.pg-label{min-width:0;overflow-wrap:anywhere}
+.pg-pct{font-size:1.25rem;color:var(--brand);font-variant-numeric:tabular-nums;direction:ltr}
+.pg-bar{height:10px;margin:8px 0 6px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}
+.pg-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--brand);transition:width .25s}
+.pg-time{font-size:.85rem;opacity:.8;font-variant-numeric:tabular-nums}
+.pg.ok .pg-bar i{background:#1a9d6c}
 .spin{display:inline-block;width:15px;height:15px;border:2.5px solid var(--brand2);border-top-color:transparent;border-radius:50%;animation:s .9s linear infinite;vertical-align:-2px;margin-inline-end:8px}
 @keyframes s{to{transform:rotate(360deg)}}
 .hide{display:none}
@@ -838,7 +846,16 @@ function letters(){return LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D']}
 let texts={},summary=null;
 
 function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e.addEventListener(a.slice(2),p[a]);else e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e}
-function show(t){['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));window.scrollTo({top:0,behavior:'smooth'})}
+function show(t){
+ ['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ /* a screen drawn in the other language is redrawn when it is opened, not left stale */
+ try{
+  if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
+  if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
+ }catch(_){}
+ window.scrollTo({top:0,behavior:'smooth'});
+}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t)show(b.dataset.t)});
 function setNavH(){const n=document.querySelector('#nav');if(n)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')}
 setNavH();window.addEventListener('resize',setNavH);window.addEventListener('load',setNavH);
@@ -850,41 +867,94 @@ if(savedKey)$('#key').value=savedKey;
 $('#key').addEventListener('input',e=>{const v=e.target.value.trim();if(v)localStorage.setItem('xs_key',v);else localStorage.removeItem('xs_key')});
 $('#clearKey').addEventListener('click',e=>{e.preventDefault();localStorage.removeItem('xs_key');$('#key').value=''});
 
+/* ---------- شريط التقدم والوقت ---------- */
+const TX=(ar,en)=>typeof PT==='function'?PT(ar,en):ar;
+function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return (m?m+TX(' د ',' min '):'')+x+TX(' ث',' s')}
+function progressBox(anchorId){
+ const anchor=$('#'+anchorId),id=anchorId+'-prog';
+ const old=document.getElementById(id);if(old){clearInterval(old._timer);old.remove()}
+ const label=h('span',{class:'pg-label'}),pct=h('b',{class:'pg-pct'}),fill=h('i'),time=h('div',{class:'pg-time'});
+ const bar=h('div',{class:'pg-bar',role:'progressbar','aria-valuemin':'0','aria-valuemax':'100'},fill);
+ const box=h('div',{class:'pg',id},h('div',{class:'pg-head'},label,pct),bar,time);
+ anchor.before(box);
+ const t0=Date.now();let value=0,est=null,approx=false;
+ const secs=()=>(Date.now()-t0)/1000;
+ function paint(){
+  if(est){value=Math.max(value,est())}
+  const p=Math.floor(value*100),el=secs();
+  fill.style.width=p+'%';pct.textContent=(approx?'≈ ':'')+p+'%';bar.setAttribute('aria-valuenow',p);
+  let t=TX('الوقت: ','Elapsed: ')+fmtDur(el);
+  if(value>0.08&&value<0.9&&el>2)t+=TX(' · المتبقي تقريبًا: ',' · about ')+fmtDur(Math.ceil(el*(1-value)/value))+TX('',' left');
+  time.textContent=t;
+ }
+ box._timer=setInterval(paint,250);
+ return{
+  set(v,text){value=Math.max(value,Math.min(v,1));if(text)label.textContent=text;paint()},
+  /* الخادم لا يرسل تقدمًا حقيقيًا: نقدّره داخل كل جزء ونقف عند 95% منه */
+  step(i,n,text,expected){approx=true;label.textContent=text;const s0=secs();
+   value=Math.max(value,i/n);est=()=>(i+0.95*(1-Math.exp(-(secs()-s0)/expected)))/n;paint()},
+  done(text){clearInterval(box._timer);est=null;approx=false;value=1;paint();label.textContent=text;time.textContent=TX('استغرق: ','Took: ')+fmtDur(secs());box.classList.add('ok')},
+  fail(){clearInterval(box._timer);box.remove()}
+ };
+}
+function readBytes(f,onFrac){
+ return new Promise((res,rej)=>{const r=new FileReader();
+  r.onprogress=e=>{if(e.lengthComputable)onFrac(e.loaded/e.total)};
+  r.onload=()=>{onFrac(1);res(r.result)};r.onerror=()=>rej(r.error);
+  r.readAsArrayBuffer(f)});
+}
+
 /* ---------- قراءة الملفات ---------- */
 const SUPPORTED=['pdf','docx','pptx','txt','md','csv','json','html','htm'];
-async function readFile(f){
+async function readFile(f,onProg){
  const ext=(f.name.split('.').pop()||'').toLowerCase();
  if(!SUPPORTED.includes(ext))throw new Error('صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول');
  if(ext==='pdf'){
   if(!window.pdfjsLib)throw new Error('مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
-  const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  const d=await pdfjsLib.getDocument({data:await readBytes(f,x=>onProg(x*.2))}).promise;
   let o='';
-  for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n'}
+  for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n';onProg(.2+.8*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
   return o}
  if(ext==='docx'){
   if(!window.mammoth)throw new Error('مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
-  return(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+  return(await mammoth.extractRawText({arrayBuffer:await readBytes(f,x=>onProg(x*.5))})).value}
  if(ext==='pptx'){
   if(!window.JSZip)throw new Error('مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
-  const z=await JSZip.loadAsync(await f.arrayBuffer());
+  const z=await JSZip.loadAsync(await readBytes(f,x=>onProg(x*.3)));
   const ns=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/g)[0])-parseInt(b.match(/\d+/g)[0]));
   let o='';
-  for(const n of ns){const x=await z.files[n].async('string');o+=[...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>m[1]).join(' ')+'\n'}
+  let k=0;
+  for(const n of ns){const x=await z.files[n].async('string');o+=[...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>m[1].replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&')).join(' ')+'\n';k++;onProg(.3+.7*k/ns.length,TX('شريحة ','slide ')+k+' / '+ns.length)}
   return o}
- let t=await f.text();
+ let t=new TextDecoder().decode(await readBytes(f,x=>onProg(x*.95)));
  if(ext==='html'||ext==='htm')t=new DOMParser().parseFromString(t,'text/html').body.textContent;
  return t}
 
-async function addFiles(list){
- const errs=[];
- for(const f of list){
-  $('#fmsg').replaceChildren(h('span',{class:'spin'}),'جاري قراءة '+f.name+'...');
+let reading=0,readQueue=Promise.resolve();
+function addFiles(list){
+ const files=Array.from(list); /* نسخة فورية: تفريغ الخانة يفرّغ القائمة الأصلية */
+ if(!files.length)return;
+ reading++;
+ readQueue=readQueue.then(()=>readAll(files)).catch(()=>{}).then(()=>{reading--});
+}
+async function readAll(files){
+ const errs=[],total=files.reduce((a,f)=>a+(f.size||1),0);
+ const bar=progressBox('fmsg');let before=0;
+ try{
+ for(let i=0;i<files.length;i++){
+  const f=files[i],w=(f.size||1)/total;
+  const name=TX('جاري قراءة ','Reading ')+f.name+(files.length>1?' ('+(i+1)+' / '+files.length+')':'');
+  bar.set(before,name);
   try{
-   const t=(await readFile(f)).trim();
+   const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول');
    texts[f.name]=t;
   }catch(e){errs.push(f.name+': '+(e.message||e))}
+  before+=w;bar.set(before);
  }
+ }catch(e){bar.fail();throw e}
+ const ok=files.length-errs.length;
+ if(ok)bar.done(TX('تمت قراءة الملفات: ','Files read: ')+ok+' / '+files.length);else bar.fail();
  renderFiles();
  if(errs.length)$('#fmsg').append(h('div',{class:'err'},'تعذّر: '+errs.join(' — ')));
 }
@@ -913,7 +983,7 @@ async function rawCall(prompt,maxTokens){
  const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
  for(let attempt=0;attempt<3;attempt++){
-  r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload)});
+  r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload)}).catch(()=>{throw new Error(TX('مفيش اتصال بالسيرفر. اتأكد من الإنترنت وجرّب تاني','Cannot reach the server. Check your connection and try again'))});
   if(r.status===429||r.status>=500){await new Promise(s=>setTimeout(s,700*(attempt+1)));continue}
   break;
  }
@@ -943,14 +1013,17 @@ function plan(t){
 
 /* ---------- الملخص ---------- */
 $('#goSum').addEventListener('click',async()=>{
+ if(reading){$('#smsg').textContent=TX('استنى لحد ما قراءة الملفات تخلص.','Wait until the files finish reading.');return}
  const t=material();
  if(t.length<30){$('#smsg').textContent='ارفع ملفًا أو الصق نصًا أولًا.';return}
- busy($('#smsg'),$('#goSum'),'جاري التلخيص...');
+ $('#goSum').disabled=true;$('#smsg').textContent='';
+ const bar=progressBox('smsg');
  try{
   const style=$('#lvl').value==='simple'?'بأسلوب مبسط جدًا وجمل قصيرة وكأنك تشرح لطالب مبتدئ':'بشكل مفصل مع أمثلة توضيحية';
-  summary=await summarize(t,style,msg=>busy($('#smsg'),$('#goSum'),msg));
+  summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
+  bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} $('#smsg').textContent='';show('sum');
- }catch(e){$('#smsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
+ }catch(e){bar.fail();$('#smsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
  $('#goSum').disabled=false});
 
 async function summarize(t,style,onProgress){
@@ -958,7 +1031,7 @@ async function summarize(t,style,onProgress){
  const out={title:'',overview:'',sections:[],terms:[],tips:[]};
  const seenTerm=new Set(),seenTip=new Set();
  for(let i=0;i<parts.length;i++){
-  onProgress('جاري التلخيص'+(parts.length>1?' — جزء '+(i+1)+' من '+parts.length:'')+'...');
+  onProgress('جاري التلخيص'+(parts.length>1?' — جزء '+(i+1)+' من '+parts.length:'')+'...',i,parts.length);
   const partNote=parts.length>1?' دي جزء '+(i+1)+' من '+parts.length+' من المنهج، فلخّص اللي فيها بس.':'';
   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
   if(!out.title&&r.title)out.title=r.title;
@@ -1055,6 +1128,8 @@ async function downloadSummary(){
  }catch(_){}
  return false;
 }
+/* which language each screen was last drawn in, so opening it can redraw it */
+const SCREEN_LANG={sum:null,exam:null};
 function renderSummary(){
  const S=summary,o=$('#sumOut');
  o.replaceChildren(h('div',{},
@@ -1074,21 +1149,25 @@ function renderSummary(){
    h('button',{class:'btn ghost wide',onclick:()=>downloadKind('summary',false)},'حفظ نسخة للطباعة'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'))));
+ SCREEN_LANG.sum=LANG;
 }
 
 /* ---------- الامتحان ---------- */
 let score=0,done=0,total=0,essayTotal=0,essayScore=0,essayDone=0;
 $('#goExam').addEventListener('click',async()=>{
  if(!(await ensureAccess()))return;
+ if(reading){$('#emsg').textContent=TX('استنى لحد ما قراءة الملفات تخلص.','Wait until the files finish reading.');return}
  const t=material();
  if(t.length<30){$('#emsg').textContent='ارفع المادة أولًا.';return}
  const counts={tf:Math.max(0,+$('#ntf').value||0),mc:Math.max(0,+$('#nmc').value||0),es:Math.max(0,+$('#nes').value||0)};
  if(counts.tf+counts.mc+counts.es<1){$('#emsg').textContent='اختر عدد الأسئلة.';return}
- busy($('#emsg'),$('#goExam'),'جاري إنشاء الامتحان...');
+ $('#goExam').disabled=true;$('#emsg').textContent='';
+ const bar=progressBox('emsg');
  try{
-  const {questions,sampled}=await buildExam(t,counts,$('#diff').value,msg=>busy($('#emsg'),$('#goExam'),msg));
+  const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
+  bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts);$('#emsg').textContent='';
- }catch(e){$('#emsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
+ }catch(e){bar.fail();$('#emsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
  $('#goExam').disabled=false});
 
 function normQ(q){
@@ -1114,12 +1193,16 @@ async function buildExam(t,counts,diff,onProgress){
  for(let i=0;i<n;i++){
   const tf=Math.ceil(counts.tf/n),mc=Math.ceil(counts.mc/n),es=Math.ceil(counts.es/n);
   if(tf+mc+es<1)continue;
-  onProgress('جاري إنشاء الامتحان'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...');
+  onProgress('جاري إنشاء الامتحان'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...',i,n);
   const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
   const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
-  (r.questions||[]).forEach(q=>{const nq=normQ(q);if(nq)all.push(nq)});
+  (r.questions||[]).forEach(q=>{const nq=normQ(q);if(nq){nq.part=i;all.push(nq)}});
  }
- const take=(type,limit)=>all.filter(q=>q.type===type).slice(0,limit);
+ const take=(type,limit)=>{ /* سؤال من كل جزء بالدور */
+  const g=[];all.filter(q=>q.type===type).forEach(q=>(g[q.part]=g[q.part]||[]).push(q));
+  const lists=g.filter(Boolean),out=[];
+  for(let k=0;out.length<limit&&lists.some(l=>k<l.length);k++)lists.forEach(l=>{if(k<l.length&&out.length<limit)out.push(l[k])});
+  return out};
  const questions=[...take('tf',counts.tf),...take('mcq',counts.mc),...take('essay',counts.es)];
  if(!questions.length)throw new Error('مفيش أسئلة رجعت من المادة. جرّب تاني');
  return{questions,sampled}}
@@ -1213,6 +1296,7 @@ function renderExam(qs,sampled,asked,restore){
   h('button',{class:'btn ghost wide',onclick:()=>downloadKind('exam',false)},'حفظ نسخة للطباعة'),
   h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT));
  paint();saveState();
+ SCREEN_LANG.exam=LANG;
 }
 
 /* ===== المرشدون ===== */
