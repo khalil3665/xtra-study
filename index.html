@@ -3500,7 +3500,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
      var type=(rec&&rec.mimeType)||mime||'audio/webm';
      rec=null;setRecUI(false);
      var blob=new Blob(chunks,{type:type});chunks=[];
-     if(ms<700||!blob.size){status(T('التسجيل قصير أوي. دوس وسجّل تاني.','That was too short. Record again.'),'err');return}
+     if(ms<700||blob.size<1000){status(T('ما سمعتش صوت في التسجيل. جرّب تاني واتكلم قريب من المايك.','There was no sound in the recording. Try again, closer to the mic.'),'err');return}
      send(blob,type);
     };
     rec.start();

@@ -223,7 +223,12 @@ async function transcribeAudio(apiKey, mime, data) {
   if (out.status === 401 || out.status === 403) {
     return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } } };
   }
-  if (out.status >= 400) {
+  if (out.status >= 400 && out.status < 500) {
+    /* Gemini could not use the clip at all (silence, or a recording with no
+       audio frames): that is "nothing heard", not a server failure. */
+    return { status: 200, body: { text: '' } };
+  }
+  if (out.status >= 500) {
     return {
       status: 502,
       body: { error: { message: 'تعذّر تفريغ التسجيل. جرّب تسجيل أقصر أو اكتب سؤالك.' } },
