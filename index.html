@@ -1311,21 +1311,13 @@ function sndFreq(el){
  if(el.matches('.btn'))return 640;
  return 560;
 }
-function sndTarget(t){
- const el=t&&t.closest?t.closest('button,.btn,.hbtn,.mbtn,.fcard,.lnk,.drop,.opt,[role="button"]'):null;
- if(!el)return null;
- if(el.disabled||el.getAttribute('aria-disabled')==='true')return null;
- return el;
-}
-document.addEventListener('pointerdown',e=>{
- armAudio();
- const el=sndTarget(e.target);
- if(el)sndTone(sndFreq(el));
-},true);
-document.addEventListener('keydown',e=>{
- if(e.key!=='Enter'&&e.key!==' '&&e.key!=='Spacebar')return;
- const el=sndTarget(e.target);
- if(el)sndTone(sndFreq(el));
+/* الصوت بيطلع بس مع دوسة حقيقية على زرار: نقرة متولّدة من لمس أو موس (detail>0)، مش نقرة من الكود، ومش تفعيل بالكيبورد */
+document.addEventListener('pointerdown',()=>{armAudio()},true);
+document.addEventListener('click',e=>{
+ if(!e.isTrusted||!(e.detail>0))return;
+ const el=e.target&&e.target.closest?e.target.closest('button'):null;
+ if(!el||el.disabled||el.getAttribute('aria-disabled')==='true')return;
+ sndTone(sndFreq(el));
 },true);
 function paintSound(){const sw=$('#sndSw');if(sw)sw.setAttribute('aria-checked',SOUND?'true':'false')}
 (function(){
