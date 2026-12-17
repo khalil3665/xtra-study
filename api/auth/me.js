@@ -8,11 +8,13 @@ module.exports = async function handler(req, res) {
   if (!auth.ready()) return send(res, 200, { signedIn: false, configured: false });
   const sess = await auth.currentSession(req);
   if (!sess) return send(res, 200, { signedIn: false, configured: true });
-  const ent = await auth.accountEntitlement(sess.uid);
+  const ent = await auth.sessionEntitlement(sess);
   return send(res, 200, {
     signedIn: true,
     configured: true,
-    email: sess.email,
+    kind: sess.kind || 'email',
+    email: sess.email || '',
+    username: sess.username || null,
     entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null },
   });
 };

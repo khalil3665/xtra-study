@@ -1,0 +1,59 @@
+// Signing in with a Pi account.
+// The browser only brings an access token. This handler asks Pi's Platform API
+// (/v2/me) who the token belongs to, so the identity is verified server-side and
+// the browser's own user object is never trusted for anything but display.
+// A Pi account is its own kind of account, keyed on the app-local Pi uid; it is
+// not merged into an email account. The entitlement it reads is the same record
+// the payment endpoints grant to, so a Pioneer who paid before signing in keeps
+// the time they paid for.
+
+const { verifyUser, getEntitlement, recordGet, recordCreate, recordSave, send, readBody } = require('../../lib/pi-core');
+const auth = require('../../lib/auth-core');
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
+  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+
+  const body = readBody(req);
+  const token = body && body.accessToken;
+  if (!token || typeof token !== 'string') return send(res, 400, { error: { message: 'مفيش توكن من Pi.' } });
+
+  const user = await verifyUser(token);
+  if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
+
+  const id = 'pi_' + user.uid;
+  let rec = await recordGet('accounts', id);
+  if (!rec) {
+    const fresh = {
+      id: id,
+      kind: 'pi',
+      piUid: user.uid,
+      entUid: user.uid,
+      username: user.username || null,
+      created: new Date().toISOString(),
+    };
+    const out = await recordCreate('accounts', id, fresh);
+    if (out === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الحساب. جرّب تاني.' } });
+    rec = (await recordGet('accounts', id)) || fresh;
+  } else if (user.username && rec.username !== user.username) {
+    rec.username = user.username;
+    rec.kind = 'pi';
+    rec.entUid = user.uid;
+    try { await recordSave('accounts', id, rec); } catch (e) { /* the session does not depend on this */ }
+  }
+
+  const sess = await auth.startSession(rec);
+  if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. جرّب تاني.' } });
+  res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
+
+  let ent = { active: false, expiresAt: null, configured: false };
+  try { ent = await getEntitlement(user.uid); } catch (e) { /* a missing store must not block sign-in */ }
+
+  return send(res, 200, {
+    signedIn: true,
+    kind: 'pi',
+    uid: user.uid,
+    username: user.username || null,
+    entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null, storeConfigured: !!ent.configured },
+  });
+};

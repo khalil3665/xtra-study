@@ -795,6 +795,7 @@ body .btn.ghost{--tile-acc:56,189,248}
 body #authGo{--tile-acc:139,109,255}
 body #authSwap{--tile-acc:56,189,248}
 body #authGuest{--tile-acc:52,211,153}
+body #authPi{--tile-acc:178,102,255}
 body #goSum{--tile-acc:45,212,191}
 body #goExam{--tile-acc:244,114,182}
 body .opt{--tile-acc:56,189,248}
@@ -2773,11 +2774,16 @@ function wipeWork(){
   card.appendChild(eb);card.appendChild(h2);card.appendChild(p);card.appendChild(le);card.appendChild(ie);
   card.appendChild(lp);card.appendChild(ip);card.appendChild(ms);card.appendChild(duo);card.appendChild(or);
   const lg=document.createElement('p'); lg.className='small'; lg.id='authLegal'; lg.style.marginTop='10px';
-  card.appendChild(guest);card.appendChild(gp);card.appendChild(lg);
+  const pib=document.createElement('button'); pib.className='btn wide'; pib.id='authPi'; pib.type='button';
+  lab(pib,'الدخول بحساب Pi','Sign in with Pi');
+  const pip=document.createElement('p'); pip.className='small'; pip.id='authPiNote';
+  card.appendChild(guest);card.appendChild(gp);card.appendChild(pib);card.appendChild(pip);card.appendChild(lg);
+  /* inside Pi Browser the Pi account is the way in, so it goes above the email fields */
+  if(PI_UA){card.insertBefore(pip,le);card.insertBefore(pib,le)}
   sec.appendChild(card);
   const up=document.getElementById('up'); if(up&&up.parentNode)up.parentNode.insertBefore(sec,up);
   else document.querySelector('.wrap').appendChild(sec);
-  go.onclick=submit; sw.onclick=()=>setMode(mode==='in'?'up':'in'); guest.onclick=asGuest;
+  go.onclick=submit; sw.onclick=()=>setMode(mode==='in'?'up':'in'); guest.onclick=asGuest; pib.onclick=piSignIn;
   ip.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
   paint();
  }
@@ -2792,6 +2798,15 @@ function wipeWork(){
   go.textContent=creating?T('إنشاء الحساب','Create account'):T('تسجيل الدخول','Sign in');
   sw.textContent=creating?T('عندي حساب بالفعل','I already have an account'):T('حساب جديد','New account');
   gp.textContent=T('الضيف بيستخدم كل حاجة عادي، وشغله بيتحفظ على الجهاز ده زي ما هو دلوقتي. يقدر يدخل بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
+  const pib=document.getElementById('authPi'), pip=document.getElementById('authPiNote');
+  if(pib){
+   /* the SDK's sign-in only exists inside Pi Browser, so outside it the button says so instead of pretending */
+   pib.disabled=!PI_UA;
+   pib.setAttribute('aria-disabled',PI_UA?'false':'true');
+   if(pip)pip.textContent=PI_UA
+    ?T('هيطلب منك Pi توافق على اسم المستخدم بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username, then the account is verified on the server.')
+    :T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
+  }
   const ip=document.getElementById('authPass');
   if(ip)ip.autocomplete=creating?'new-password':'current-password';
   legalLine();
@@ -2821,6 +2836,7 @@ function wipeWork(){
 
  function reason(status){
   if(status===400)return T('اكتب إيميل صحيح وكلمة سر 8 حروف على الأقل.','Enter a valid email and a password of at least 8 characters.');
+  if(status===401&&busyPi)return T('Pi مش قادرة تتأكد من الحساب. جرّب تاني.','Pi could not confirm the account. Try again.');
   if(status===401)return T('الإيميل أو كلمة السر مش صح.','Wrong email or password.');
   if(status===409)return T('الإيميل ده معمول له حساب بالفعل. سجّل الدخول.','That email already has an account. Sign in instead.');
   if(status===429)return T('محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.','Too many wrong attempts. Wait ten minutes.');
@@ -2845,14 +2861,46 @@ function wipeWork(){
   try{
    const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
    if(!r.ok){ msg(reason(r.status),true); return }
-   AUTH={email:(r.data&&r.data.email)||e.trim().toLowerCase()};
-   try{localStorage.removeItem('xs_guest')}catch(_){}
+   AUTH={kind:'email',email:(r.data&&r.data.email)||e.trim().toLowerCase()};
+   try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
    msg('');
    note('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.');
   }catch(_){ msg(reason(0),true) }
   finally{ busyAuth=false; if(go)go.disabled=false }
+ }
+
+ let busyPi=false;
+ async function piSignIn(){
+  if(busyPi)return;
+  busyPi=true;
+  const b=document.getElementById('authPi'); if(b)b.disabled=true;
+  msg(T('بفتح حساب Pi...','Opening your Pi account...'));
+  try{
+   if(!(await ensurePi())){ msg(T('مش قادر أوصل لـ Pi SDK. افتح التطبيق جوه متصفح Pi وجرّب تاني.','Could not reach the Pi SDK. Open the app inside Pi Browser and try again.'),true); return }
+   let pending=null;
+   const a=await Pi.authenticate(['username'],function(p){pending=p});
+   PI_AUTH=a;
+   if(pending&&pending.identifier&&pending.transaction&&pending.transaction.txid){
+    try{ await completeOnServer(pending.identifier,pending.transaction.txid); ENT=null }catch(e){}
+   }
+   const token=a&&a.accessToken;
+   if(!token){ msg(T('Pi مرجّعتش توكن. جرّب تاني.','Pi did not return an access token. Try again.'),true); return }
+   const r=await post('/api/auth/pi',{accessToken:token});
+   if(!r.ok){ msg(reason(r.status),true); return }
+   const d=r.data||{};
+   AUTH={kind:'pi',uid:d.uid||null,username:d.username||null,email:''};
+   try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
+   setScreen(false); syncChip(); show('up');
+   msg('');
+   note('أهلًا بيك. دخلت بحساب Pi بتاعك'+(d.username?' (@'+d.username+')':'')+'.','Welcome. You are signed in with your Pi account'+(d.username?' (@'+d.username+')':'')+'.');
+  }catch(e){
+   msg(T('ما قدرتش أدخل بحساب Pi. جرّب تاني.','Could not sign in with Pi. Try again.'),true);
+  }finally{
+   busyPi=false;
+   const b2=document.getElementById('authPi'); if(b2)b2.disabled=!PI_UA;
+  }
  }
 
  function asGuest(){
@@ -2865,7 +2913,7 @@ function wipeWork(){
   const b=document.getElementById('acctChip'); if(b)b.disabled=true;
   try{ await post('/api/auth/logout') }catch(_){}
   AUTH=null;
-  try{localStorage.setItem('xs_guest','1')}catch(_){}
+  try{localStorage.setItem('xs_guest','1');localStorage.removeItem('xs_had_session')}catch(_){}
   syncChip(); setScreen(false); show('up');
   note('اتسجلت خروج. شغلك على الجهاز زي ما هو، ومفيش حاجة اتمسحت.','You are signed out. Your work stays on this device, and nothing was deleted.');
   if(b)b.disabled=false;
@@ -2882,7 +2930,7 @@ function wipeWork(){
   b.innerHTML='<span class="hi">'+(signed?ICO.out:ICO.user)+'</span><span class="hl"></span>';
   b.querySelector('.hl').textContent=signed?T('خروج','Sign out'):T('دخول','Sign in');
   b.setAttribute('aria-label',signed?T('تسجيل الخروج','Sign out'):T('تسجيل الدخول','Sign in'));
-  b.title=signed?(AUTH.email||''):T('تسجيل الدخول','Sign in');
+  b.title=signed?(AUTH.email||AUTH.username||''):T('تسجيل الدخول','Sign in');
   b.onclick=()=>{ signed?signOut():openAuth() };
  }
 
@@ -2890,15 +2938,20 @@ function wipeWork(){
   build();
   let me=null;
   try{ const r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}}); me=await r.json() }catch(_){ me=null }
-  if(me&&me.signedIn){ AUTH={email:me.email}; setScreen(false) }
-  else if(localStorage.getItem('xs_guest')==='1'){ AUTH=null; setScreen(false) }
-  else { AUTH=null; setScreen(true) }
+  if(me&&me.signedIn){
+   /* the cookie from the last visit still checks out: back in, no Pi prompt */
+   AUTH={kind:me.kind||'email',email:me.email||'',username:me.username||null};
+   setScreen(false);
+  } else if(localStorage.getItem('xs_guest')==='1'||localStorage.getItem('xs_had_session')==='1'){
+   /* no session any more (expired or cleared): signed out, quietly, inside the app */
+   AUTH=null; setScreen(false);
+  } else { AUTH=null; setScreen(true) }
   syncChip();
  }
 
  window.__syncAcctChip=syncChip;
  window.__syncAcct=function(){try{relabel();paint();syncChip()}catch(_){}};
- window.__authState=()=>({signedIn:!!AUTH,email:AUTH&&AUTH.email,guest:localStorage.getItem('xs_guest')==='1'});
+ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,email:AUTH&&AUTH.email,username:AUTH&&AUTH.username,guest:localStorage.getItem('xs_guest')==='1',piBrowser:PI_UA});
  window.__isGuest=function(){return !AUTH};
  boot();
 })();
