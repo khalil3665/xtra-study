@@ -106,7 +106,7 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 
 /* ---------- inputs ---------- */
 label.fld{font-size:13px;font-weight:700;color:var(--mute);display:block;margin:14px 0 6px}
-input[type=number],input[type=password],input[type=text],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;width:100%;transition:.18s}
+input[type=number],input[type=password],input[type=text],input[type=email],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;width:100%;transition:.18s}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 14%,transparent);background:var(--card)}
 textarea{resize:vertical;min-height:92px}
 .num{width:88px;text-align:center;font-weight:700}
@@ -478,7 +478,7 @@ button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop{touch-action:manipulation}
 .sheet{max-height:88vh;max-height:88dvh;padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
 .chatlog{max-height:52vh;max-height:52dvh}
 /* keep a focused field clear of the sticky action bar and the keyboard */
-textarea#paste,textarea.ans,.chatrow input,input[type=text],input[type=password]{scroll-margin-bottom:150px}
+textarea#paste,textarea.ans,.chatrow input,input[type=text],input[type=password],input[type=email]{scroll-margin-bottom:150px}
 /* the sticky rails respect the notch and the home indicator in an installed app */
 nav.steps{top:calc(env(safe-area-inset-top,0px) + 4px)}
 @media(max-width:560px){
@@ -710,6 +710,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{ou
  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -3px 0 rgba(0,0,0,.22),0 10px 20px -10px rgba(140,20,70,.6),0 3px 5px rgba(140,20,70,.25)}
 #goExam:hover{filter:brightness(1.06);transform:translateY(-1px)}
 #goExam:active{transform:translateY(2px);box-shadow:inset 0 3px 8px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.10)}
+/* ---------- account screen ---------- */
+#auth .card{border-inline-start:4px solid var(--fill-up)}
+#auth .fld{margin-top:12px}
+#auth .duo{margin-top:14px}
+.orline{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:var(--mute);font-size:12.5px;font-weight:700}
+.orline:before,.orline:after{content:"";flex:1;height:1px;background:var(--line)}
+#authGuest{min-height:48px}
+.authnote{margin:10px 2px 0;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);
+ box-shadow:inset 0 1px 0 var(--rim),var(--e1);font-size:12.5px;color:var(--ink2);display:flex;gap:10px;align-items:flex-start}
+.authnote .x{border:0;background:none;color:var(--mute);font-size:15px;cursor:pointer;line-height:1;flex:0 0 auto;width:40px;height:40px;margin:-8px -8px -8px 0}
 </style>
 </head>
 <body>
@@ -1510,6 +1520,8 @@ async function entitlement(){
 /* البوابة: مكان واحد بس. لو PAYWALL_ENABLED مش متظبط، كل حاجة زي ما هي. */
 async function ensureAccess(){
  if(!PAY.paywall)return true;
+ /* ضيف من غير حساب: كل حاجة متاحة له، ومفيش بوابة اشتراك عليه */
+ if(typeof window.__isGuest==='function'&&window.__isGuest())return true;
  const e=await entitlement();
  if(e&&e.active)return true;
  const card=$('#subCard');if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
@@ -1763,6 +1775,8 @@ function applyLang(){
  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
  document.title=LANG==='ar'?'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself';
  i18nTree(document.body);syncLegalLinks();if(window.__syncHdr)window.__syncHdr();
+ try{if(window.__syncAcct)window.__syncAcct()}catch(_){}
+
  const sw=document.getElementById('langSwitch');
  if(sw){
   const cur=LANG==='ar'?'ar':'en';
@@ -2281,6 +2295,178 @@ function wipeWork(){
  }
  try{if(summary)show('sum');else if(st&&st.exam)show('exam')}catch(_){}
  paintSavedBar();
+})();
+</script>
+<script>
+/* ---------- accounts: email sign-in, guest mode, sign out ---------- */
+(function(){
+ const ICO={
+  user:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>',
+  out:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>'
+ };
+ let AUTH=null, mode='in', busyAuth=false, LBL=[];
+ const T=(a,b)=>typeof PT==='function'?PT(a,b):a;
+ /* every fixed label on the account card is kept in both languages so a language switch repaints it */
+ const lab=(el,a,b)=>{LBL.push([el,a,b]);el.textContent=(typeof LANG!=='undefined'&&LANG==='en')?b:a;return el};
+ function relabel(){const en=(typeof LANG!=='undefined'&&LANG==='en');LBL.forEach(function(r){r[0].textContent=en?r[2]:r[1]})}
+
+ function msg(text,err){
+  const el=document.getElementById('authMsg'); if(!el)return;
+  el.className='msg'+(err?' err':'');
+  el.textContent=text||'';
+ }
+ function note(text){
+  const hero=document.querySelector('.hero'); if(!hero)return;
+  const old=document.getElementById('authNote'); if(old)old.remove();
+  const n=document.createElement('div'); n.id='authNote'; n.className='authnote';
+  const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=text;
+  const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent='✕';
+  x.setAttribute('aria-label',T('إغلاق','Close')); x.onclick=()=>n.remove();
+  n.appendChild(sp); n.appendChild(x); hero.appendChild(n);
+  setTimeout(()=>{if(n.isConnected)n.remove()},12000);
+ }
+
+ function build(){
+  if(document.getElementById('auth'))return;
+  const sec=document.createElement('section'); sec.id='auth'; sec.className='hide';
+  const card=document.createElement('div'); card.className='card';
+  const eb=document.createElement('span'); eb.className='eyebrow'; lab(eb,'الحساب','Account');
+  const h2=document.createElement('h2'); h2.id='authTitle';
+  const p=document.createElement('p'); p.className='small'; p.id='authSub';
+  const le=document.createElement('label'); le.className='fld'; le.setAttribute('for','authEmail'); lab(le,'الإيميل','Email');
+  const ie=document.createElement('input'); ie.id='authEmail'; ie.type='email'; ie.autocomplete='email'; ie.inputMode='email'; ie.placeholder='name@example.com';
+  const lp=document.createElement('label'); lp.className='fld'; lp.setAttribute('for','authPass'); lab(lp,'كلمة السر','Password');
+  const ip=document.createElement('input'); ip.id='authPass'; ip.type='password'; ip.autocomplete='current-password';
+  const ms=document.createElement('div'); ms.id='authMsg'; ms.className='msg';
+  const duo=document.createElement('div'); duo.className='duo';
+  const go=document.createElement('button'); go.className='btn'; go.id='authGo'; go.type='button';
+  const sw=document.createElement('button'); sw.className='btn ghost'; sw.id='authSwap'; sw.type='button';
+  duo.appendChild(go); duo.appendChild(sw);
+  const or=document.createElement('div'); or.className='orline'; const ors=document.createElement('span'); lab(ors,'أو','or'); or.appendChild(ors);
+  const guest=document.createElement('button'); guest.className='btn ghost wide'; guest.id='authGuest'; guest.type='button';
+  lab(guest,'المتابعة كضيف من غير حساب','Continue as a guest, no account');
+  const gp=document.createElement('p'); gp.className='small'; gp.id='authGuestNote';
+  card.appendChild(eb);card.appendChild(h2);card.appendChild(p);card.appendChild(le);card.appendChild(ie);
+  card.appendChild(lp);card.appendChild(ip);card.appendChild(ms);card.appendChild(duo);card.appendChild(or);
+  card.appendChild(guest);card.appendChild(gp);
+  sec.appendChild(card);
+  const up=document.getElementById('up'); if(up&&up.parentNode)up.parentNode.insertBefore(sec,up);
+  else document.querySelector('.wrap').appendChild(sec);
+  go.onclick=submit; sw.onclick=()=>setMode(mode==='in'?'up':'in'); guest.onclick=asGuest;
+  ip.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+  paint();
+ }
+
+ function paint(){
+  const go=document.getElementById('authGo'), sw=document.getElementById('authSwap');
+  const h2=document.getElementById('authTitle'), p=document.getElementById('authSub'), gp=document.getElementById('authGuestNote');
+  if(!go)return;
+  const creating=mode==='up';
+  h2.textContent=creating?T('اعمل حساب بإيميلك','Create an account with your email'):T('ادخل بحسابك','Sign in with your account');
+  p.textContent=T('الحساب بيربط اشتراكك وشغلك بيك. مفيش رسالة تأكيد على الإيميل: كلمة السر بس.','An account ties your subscription and your work to you. No emailed code: just a password.');
+  go.textContent=creating?T('إنشاء الحساب','Create account'):T('تسجيل الدخول','Sign in');
+  sw.textContent=creating?T('عندي حساب بالفعل','I already have an account'):T('حساب جديد','New account');
+  gp.textContent=T('الضيف بيستخدم كل حاجة عادي، وشغله بيتحفظ على الجهاز ده زي ما هو دلوقتي. يقدر يدخل بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
+  const ip=document.getElementById('authPass');
+  if(ip)ip.autocomplete=creating?'new-password':'current-password';
+  msg('');
+ }
+
+ function setMode(m){ mode=m; paint(); const e=document.getElementById('authEmail'); if(e)e.focus(); }
+
+ function setScreen(on){
+  const auth=document.getElementById('auth');
+  if(auth)auth.classList.toggle('hide',!on);
+  const nav=document.querySelector('nav.steps'); if(nav)nav.classList.toggle('hide',!!on);
+  if(on){
+   ['up','sum','exam','mentor'].forEach(i=>{const el=document.getElementById(i); if(el)el.classList.add('hide')});
+   const sb=document.getElementById('savedBar'); if(sb)sb.classList.add('hide');
+   window.scrollTo({top:0,behavior:'smooth'});
+   const e=document.getElementById('authEmail'); if(e)setTimeout(()=>{try{e.focus()}catch(_){}},150);
+  }
+ }
+
+ function reason(status){
+  if(status===400)return T('اكتب إيميل صحيح وكلمة سر 8 حروف على الأقل.','Enter a valid email and a password of at least 8 characters.');
+  if(status===401)return T('الإيميل أو كلمة السر مش صح.','Wrong email or password.');
+  if(status===409)return T('الإيميل ده معمول له حساب بالفعل. سجّل الدخول.','That email already has an account. Sign in instead.');
+  if(status===429)return T('محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.','Too many wrong attempts. Wait ten minutes.');
+  if(status===503)return T('تسجيل الدخول مش متظبط على السيرفر لسه.','Sign-in is not set up on the server yet.');
+  return T('حصلت مشكلة. جرّب تاني.','Something went wrong. Try again.');
+ }
+
+ async function post(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
+  let d={}; try{d=await r.json()}catch(_){}
+  return {ok:r.ok,status:r.status,data:d};
+ }
+
+ async function submit(){
+  if(busyAuth)return;
+  const e=(document.getElementById('authEmail')||{}).value||'';
+  const pw=(document.getElementById('authPass')||{}).value||'';
+  if(!e.trim()||!pw){ msg(reason(400),true); return }
+  busyAuth=true;
+  const go=document.getElementById('authGo'); if(go)go.disabled=true;
+  msg(T('لحظة...','One moment...'));
+  try{
+   const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
+   if(!r.ok){ msg(reason(r.status),true); return }
+   AUTH={email:(r.data&&r.data.email)||e.trim().toLowerCase()};
+   try{localStorage.removeItem('xs_guest')}catch(_){}
+   setScreen(false); syncChip(); show('up');
+   const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
+   msg('');
+   note(T('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.'));
+  }catch(_){ msg(reason(0),true) }
+  finally{ busyAuth=false; if(go)go.disabled=false }
+ }
+
+ function asGuest(){
+  try{localStorage.setItem('xs_guest','1')}catch(_){}
+  AUTH=null; setScreen(false); syncChip(); show('up');
+  note(T('انت شغال كضيف. كل حاجة بتتحفظ على الجهاز ده، وتقدر تدخل بحساب من زرار «دخول» فوق.','You are working as a guest. Everything is saved on this device, and you can sign in from the “Sign in” button above.'));
+ }
+
+ async function signOut(){
+  const b=document.getElementById('acctChip'); if(b)b.disabled=true;
+  try{ await post('/api/auth/logout') }catch(_){}
+  AUTH=null;
+  try{localStorage.setItem('xs_guest','1')}catch(_){}
+  syncChip(); setScreen(false); show('up');
+  note(T('اتسجلت خروج. شغلك على الجهاز زي ما هو، ومفيش حاجة اتمسحت.','You are signed out. Your work stays on this device, and nothing was deleted.'));
+  if(b)b.disabled=false;
+ }
+
+ function openAuth(){ mode='in'; paint(); setScreen(true); }
+
+ function syncChip(){
+  const row=document.querySelector('.hrow'); if(!row)return;
+  let b=document.getElementById('acctChip');
+  if(!b){ b=document.createElement('button'); b.type='button'; b.id='acctChip'; b.className='hbtn'; row.appendChild(b); }
+  const signed=!!AUTH;
+  b.innerHTML='<span class="hi">'+(signed?ICO.out:ICO.user)+'</span><span class="hl"></span>';
+  b.querySelector('.hl').textContent=signed?T('خروج','Sign out'):T('دخول','Sign in');
+  b.setAttribute('aria-label',signed?T('تسجيل الخروج','Sign out'):T('تسجيل الدخول','Sign in'));
+  b.title=signed?(AUTH.email||''):T('تسجيل الدخول','Sign in');
+  b.onclick=()=>{ signed?signOut():openAuth() };
+ }
+
+ async function boot(){
+  build();
+  let me=null;
+  try{ const r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}}); me=await r.json() }catch(_){ me=null }
+  if(me&&me.signedIn){ AUTH={email:me.email}; setScreen(false) }
+  else if(localStorage.getItem('xs_guest')==='1'){ AUTH=null; setScreen(false) }
+  else { AUTH=null; setScreen(true) }
+  syncChip();
+ }
+
+ window.__syncAcctChip=syncChip;
+ window.__syncAcct=function(){try{relabel();paint();syncChip()}catch(_){}};
+ window.__authState=()=>({signedIn:!!AUTH,email:AUTH&&AUTH.email,guest:localStorage.getItem('xs_guest')==='1'});
+ window.__isGuest=function(){return !AUTH};
+ boot();
 })();
 </script>
 </body>
