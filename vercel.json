@@ -37,5 +37,11 @@
     "api/messages.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/owner/([^/]+)",
+      "destination": "/api/owner?p=$1"
+    }
+  ]
 }

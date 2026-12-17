@@ -9,6 +9,7 @@
 
 const { verifyUser, getEntitlement, recordGet, recordCreate, recordSave, send, readBody } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
+const visits = require('../../lib/visits');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -41,6 +42,11 @@ module.exports = async function handler(req, res) {
     rec.entUid = user.uid;
     try { await recordSave('accounts', id, rec); } catch (e) { /* the session does not depend on this */ }
   }
+
+  // Every sign-in is a visit, keyed on the stable uid so the owner page can say
+  // who came, when they first came, and how often. A store hiccup here must not
+  // cost the Pioneer their session, so the result is not checked.
+  try { await visits.recordSignIn(user.uid, user.username || rec.username || null); } catch (e) { /* the dashboard is not the sign-in */ }
 
   const sess = await auth.startSession(rec);
   if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. جرّب تاني.' } });

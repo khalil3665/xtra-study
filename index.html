@@ -998,6 +998,14 @@ body .drop.over{outline-style:solid;outline-color:rgba(var(--tile-acc),.85)}
 .sw[aria-checked="true"] .knob{inset-inline-start:calc(100% - 25px);background:var(--brand);opacity:1}
 .sw:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 
+/* who is signed in: one quiet line under the header, carrying the account's own name */
+body #whoLine{display:flex;align-items:center;gap:5px;margin:9px 0 0;max-width:100%;
+ font-size:12.5px;line-height:1.4;white-space:nowrap;overflow:hidden}
+body #whoLine span{overflow:hidden;text-overflow:ellipsis}
+body #whoLine .whi,body #whoLine .wdot{color:var(--ink2);font-weight:700;flex:0 0 auto}
+body #whoLine .wname{color:var(--ink);font-weight:800;min-width:0}
+body #whoLine .wkind{color:var(--brand);font-weight:800;flex:0 0 auto}
+
 </style>
 </head>
 <body>
@@ -2921,6 +2929,36 @@ function wipeWork(){
 
  function openAuth(){ mode='in'; paint(); setScreen(true); }
 
+ /* The name the account was signed in with: the Pi username, or the email's own
+    first half. Nothing is stored on the device; it comes from /api/auth/me, so a
+    sign-out or a dead session takes it away with the session. */
+ function whoName(){
+  if(!AUTH)return '';
+  if(AUTH.username)return '@'+String(AUTH.username).replace(/^@/,'');
+  if(AUTH.email)return String(AUTH.email).split('@')[0];
+  return '';
+ }
+ function syncWho(){
+  const hero=document.querySelector('.hero');
+  const el0=document.getElementById('whoLine');
+  if(!AUTH){ if(el0&&el0.parentNode)el0.parentNode.removeChild(el0); return }
+  if(!hero)return;
+  let el=el0;
+  if(!el){
+   el=document.createElement('p'); el.id='whoLine';
+   const row=document.querySelector('.hrow');
+   if(row&&row.parentNode===hero&&row.nextSibling)hero.insertBefore(el,row.nextSibling);
+   else hero.appendChild(el);
+  }
+  const name=whoName();
+  const kind=AUTH.kind==='pi'?T('حساب Pi','Pi account'):T('حساب إيميل','Email account');
+  const s1=document.createElement('span'); s1.className='whi'; s1.textContent=name?T('أهلًا ','Hi '):'';
+  const s2=document.createElement('span'); s2.className='wname'; s2.textContent=name;
+  const s3=document.createElement('span'); s3.className='wdot'; s3.textContent=name?'· ':'';
+  const s4=document.createElement('span'); s4.className='wkind'; s4.textContent=kind;
+  el.replaceChildren(s1,s2,s3,s4);
+ }
+
  function syncChip(){
   const row=document.querySelector('.hrow'); if(!row)return;
   let b=document.getElementById('acctChip');
@@ -2932,6 +2970,7 @@ function wipeWork(){
   b.setAttribute('aria-label',signed?T('تسجيل الخروج','Sign out'):T('تسجيل الدخول','Sign in'));
   b.title=signed?(AUTH.email||AUTH.username||''):T('تسجيل الدخول','Sign in');
   b.onclick=()=>{ signed?signOut():openAuth() };
+  syncWho();
  }
 
  async function boot(){
@@ -2951,7 +2990,8 @@ function wipeWork(){
 
  window.__syncAcctChip=syncChip;
  window.__syncAcct=function(){try{relabel();paint();syncChip()}catch(_){}};
- window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,email:AUTH&&AUTH.email,username:AUTH&&AUTH.username,guest:localStorage.getItem('xs_guest')==='1',piBrowser:PI_UA});
+ window.__whoName=whoName;
+window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,email:AUTH&&AUTH.email,username:AUTH&&AUTH.username,guest:localStorage.getItem('xs_guest')==='1',piBrowser:PI_UA});
  window.__isGuest=function(){return !AUTH};
  boot();
 })();

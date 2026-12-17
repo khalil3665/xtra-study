@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#f4f2fb">
+<title>زيارات Pi · XTRA STUDY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f2fb;--card:#fff;--ink:#1c1936;--ink2:#5b5773;--line:#e6e2f5;--brand:#5b3df5;--brand-soft:#efecff;--ok:#0f8a5f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:
+  radial-gradient(120% 60% at 100% 0,#e9e3ff 0,transparent 60%),
+  radial-gradient(120% 60% at 0 100%,#e5f1ff 0,transparent 60%),var(--bg);
+  color:var(--ink);font-family:Cairo,system-ui,-apple-system,Segoe UI,sans-serif;
+  min-height:100vh;padding:18px 14px calc(28px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:760px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{font-weight:800;letter-spacing:.4px;font-size:15px;color:var(--ink)}
+.brand b{color:var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+  box-shadow:0 10px 30px -22px rgba(28,25,54,.5);margin-bottom:14px}
+h1{font-size:19px;margin:0 0 6px;font-weight:800}
+p.sub{margin:0 0 14px;color:var(--ink2);font-size:13.5px;line-height:1.75}
+label.fld{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin:0 0 6px}
+input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+  background:#faf9ff;color:var(--ink);letter-spacing:.06em}
+input:focus{outline:2px solid var(--brand);outline-offset:1px;background:#fff}
+button{font:inherit;font-weight:700;cursor:pointer}
+.btn{width:100%;margin-top:12px;border:0;border-radius:12px;padding:13px 16px;font-size:15px;color:#fff;
+  background:linear-gradient(180deg,#6b4bff,#4a2ee0);box-shadow:0 10px 22px -14px rgba(74,46,224,.9)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.55}
+.btn.ghost{background:var(--brand-soft);color:var(--brand);box-shadow:none}
+.msg{min-height:18px;margin-top:10px;font-size:13px;font-weight:700;color:#c2334d}
+.msg.ok{color:var(--ok)}
+.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(min-width:560px){.totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.tot .n{font-size:22px;font-weight:800;line-height:1.2}
+.tot .k{font-size:12px;color:var(--ink2);font-weight:700;margin-top:2px}
+.who{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.who:last-child{border-bottom:0;padding-bottom:0}
+.who:first-child{padding-top:0}
+.av{flex:0 0 auto;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  font-weight:800;font-size:15px;color:#4a2ee0;background:var(--brand-soft)}
+.who .body{min-width:0;flex:1 1 auto}
+.who .name{font-weight:800;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  direction:ltr;unicode-bidi:isolate;text-align:right}
+.who .uid{font-size:11px;color:var(--ink2);font-weight:600;margin-top:1px;word-break:break-all}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--ink2);font-weight:600}
+.meta b{color:var(--ink);font-weight:800;direction:ltr;unicode-bidi:isolate;display:inline-block}
+.empty{color:var(--ink2);font-size:13.5px;line-height:1.8;padding:6px 0}
+.foot{display:flex;gap:10px;margin-top:14px}
+.foot .btn{margin-top:0}
+.stamp{font-size:11.5px;color:var(--ink2);font-weight:600;margin-top:10px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand" dir="ltr">XTRA <b>STUDY</b></div><div class="stamp" id="stamp"></div></div>
+
+  <section class="card" id="gate">
+    <h1>صفحة المالك</h1>
+    <p class="sub">دي صفحتك انت بس. اكتب المفتاح اللي عندك، والصفحة هتفتكرك على الجهاز ده ٣٠ يوم.</p>
+    <label class="fld" for="key">المفتاح</label>
+    <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••-••••-••••">
+    <button class="btn" id="go" type="button">دخول</button>
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+
+  <section id="panel" class="hide">
+    <div class="totals">
+      <div class="tot"><div class="n" id="tUsers">0</div><div class="k">مستخدمين Pi</div></div>
+      <div class="tot"><div class="n" id="tVisits">0</div><div class="k">مرات الدخول</div></div>
+      <div class="tot"><div class="n" id="t24">0</div><div class="k">آخر ٢٤ ساعة</div></div>
+      <div class="tot"><div class="n" id="t7">0</div><div class="k">آخر ٧ أيام</div></div>
+    </div>
+    <section class="card">
+      <h1>اللي دخلوا بحساب Pi</h1>
+      <p class="sub">الأحدث الأول. الاسم هو اسم مستخدم Pi اللي وافق عليه، والـ uid هو المعرّف الثابت اللي Pi بتديه للتطبيق.</p>
+      <div id="list"></div>
+      <div class="foot">
+        <button class="btn ghost" id="refresh" type="button">تحديث</button>
+        <button class="btn ghost" id="out" type="button">خروج</button>
+      </div>
+    </section>
+  </section>
+</div>
+
+<script>
+(function(){
+ var $=function(id){return document.getElementById(id)};
+ function pad(n){return String(n).length<2?'0'+n:String(n)}
+ function fmt(iso){
+  if(!iso)return '—';
+  var d=new Date(iso); if(isNaN(d.getTime()))return '—';
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+ }
+ function say(t,ok){var m=$('msg');m.textContent=t||'';m.className='msg'+(ok?' ok':'')}
+ function showGate(){ $('gate').classList.remove('hide'); $('panel').classList.add('hide') }
+ function showPanel(){ $('gate').classList.add('hide'); $('panel').classList.remove('hide') }
+
+ function row(u){
+  var wrap=document.createElement('div'); wrap.className='who';
+  var av=document.createElement('div'); av.className='av';
+  var nm=(u.username||'?').replace(/^@/,'');
+  av.textContent=(nm.charAt(0)||'?').toUpperCase();
+  var body=document.createElement('div'); body.className='body';
+  var name=document.createElement('div'); name.className='name';
+  name.textContent=u.username?'@'+String(u.username).replace(/^@/,'')+'':'بدون اسم';
+  var uid=document.createElement('div'); uid.className='uid'; uid.textContent=u.uid||'';
+  var meta=document.createElement('div'); meta.className='meta';
+  function bit(k,v){var s=document.createElement('span');var b=document.createElement('b');b.textContent=v;s.appendChild(document.createTextNode(k));s.appendChild(b);meta.appendChild(s)}
+  bit('أول زيارة: ',fmt(u.first));
+  bit('آخر زيارة: ',fmt(u.last));
+  bit('عدد المرات: ',String(u.count||0));
+  body.appendChild(name); body.appendChild(uid); body.appendChild(meta);
+  wrap.appendChild(av); wrap.appendChild(body);
+  return wrap;
+ }
+
+ function render(data){
+  var users=(data&&data.users)||[], t=(data&&data.totals)||{};
+  $('tUsers').textContent=String(t.users||users.length||0);
+  $('tVisits').textContent=String(t.visits||0);
+  $('t24').textContent=String(t.last24h||0);
+  $('t7').textContent=String(t.last7d||0);
+  var list=$('list'); list.replaceChildren();
+  if(!users.length){
+   var e=document.createElement('div'); e.className='empty';
+   e.textContent='لسه محدش دخل بحساب Pi. أول ما حد يدخل من جوه Pi Browser هيتسجل هنا لوحده.';
+   list.appendChild(e);
+  } else {
+   users.forEach(function(u){list.appendChild(row(u))});
+  }
+  var st=$('stamp'); st.replaceChildren();
+  if(t.updated){
+   var lab=document.createElement('span'); lab.textContent='آخر تحديث '; lab.style.direction='rtl';
+   var val=document.createElement('span'); val.textContent=fmt(t.updated); val.style.direction='ltr'; val.style.unicodeBidi='isolate';
+   st.appendChild(lab); st.appendChild(val);
+  }
+ }
+
+ async function load(){
+  var r;
+  try{ r=await fetch('/api/owner/visits',{headers:{accept:'application/json'},cache:'no-store'}) }
+  catch(_){ showGate(); say('مش قادر أوصل للسيرفر.'); return }
+  if(r.status===401){ showGate(); return }
+  if(!r.ok){ showGate(); say('حصلت مشكلة في القراءة. جرّب تاني.'); return }
+  var d={}; try{ d=await r.json() }catch(_){}
+  showPanel(); render(d);
+ }
+
+ async function login(){
+  var v=($('key').value||'').trim();
+  if(!v){ say('اكتب المفتاح الأول.'); return }
+  var b=$('go'); b.disabled=true; say('بيفتح...');
+  try{
+   var r=await fetch('/api/owner/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:v})});
+   if(r.status===401){ say('المفتاح مش صح.'); return }
+   if(r.status===429){ say('محاولات كتير غلط. استنى عشر دقايق.'); return }
+   if(!r.ok){ say('مش قادر أفتح الصفحة دلوقتي.'); return }
+   $('key').value=''; say(''); await load();
+  }catch(_){ say('مش قادر أوصل للسيرفر.') }
+  finally{ b.disabled=false }
+ }
+
+ async function logout(){
+  try{ await fetch('/api/owner/logout',{method:'POST'}) }catch(_){}
+  showGate(); say('اتقفلت. المفتاح تاني عشان تفتح.',true);
+ }
+
+ $('go').addEventListener('click',login);
+ $('key').addEventListener('keydown',function(e){if(e.key==='Enter')login()});
+ $('refresh').addEventListener('click',load);
+ $('out').addEventListener('click',logout);
+ load();
+})();
+</script>
+</body>
+</html>
