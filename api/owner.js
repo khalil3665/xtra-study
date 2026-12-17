@@ -5,7 +5,7 @@
 // Nothing here answers without the owner cookie except the key check itself, and
 // the key never leaves the server.
 
-const { send, readBody } = require('../lib/pi-core');
+const { run, send, readBody } = require('../lib/pi-core');
 const owner = require('../lib/owner');
 const visits = require('../lib/visits');
 
@@ -53,10 +53,14 @@ async function list(req, res) {
   return send(res, 200, out);
 }
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
   if (what === 'logout') return logout(req, res);
   if (what === 'visits') return list(req, res);
   return send(res, 404, { error: { message: 'Not found' } });
 };
+
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

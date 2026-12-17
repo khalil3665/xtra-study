@@ -1501,9 +1501,10 @@ async function rawCall(prompt,maxTokens){
  const payload={prompt:prompt+langDirective(),max_tokens:maxTokens||8000};
  const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
- for(let attempt=0;attempt<3;attempt++){
+ /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
+ for(let attempt=0;attempt<2;attempt++){
   r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload)}).catch(()=>{throw new Error(TX('مفيش اتصال بالسيرفر. اتأكد من الإنترنت وجرّب تاني','Cannot reach the server. Check your connection and try again'))});
-  if(r.status===429||r.status>=500){await new Promise(s=>setTimeout(s,700*(attempt+1)));continue}
+  if(r.status>=500){await new Promise(s=>setTimeout(s,900));continue}
   break;
  }
  const d=await r.json().catch(()=>({}));
@@ -1972,7 +1973,9 @@ function chatUI(M,note){
 try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(saved);renderSummary()}}catch(_){}
 
 /* ---------- اشتراك Pi ---------- */
-let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:false,tiers:[]};
+/* sandbox defaults to true on purpose: if the config never arrives, the SDK must
+   never be started against the main network by accident. */
+let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:true,network:'testnet',tiers:[],loaded:false};
 let ENT=null, PI_AUTH=null;
 function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
 function fmtDate(d){try{const en=(function(){try{return localStorage.getItem('xs_lang')==='en'}catch(_){return false}})();const dt=new Date(d);return en?dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):arDate(dt)}catch(_){return ''}}
@@ -1996,7 +1999,7 @@ async function ensurePi(){
  if(inPi())return true;
  await new Promise(res=>{const sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=()=>res();sc.onerror=()=>res();document.head.appendChild(sc)});
  if(!inPi())return false;
- try{await Pi.init({version:'2.0',sandbox:!!PAY.sandbox});return true}catch(_){return false}
+ try{await Pi.init({version:'2.0',sandbox:PAY.loaded?!!PAY.sandbox:true});return true}catch(_){return false}
 }
 async function ensureAuth(){
  if(PI_AUTH)return PI_AUTH;
@@ -2058,8 +2061,7 @@ async function entitlement(){
 /* البوابة: مكان واحد بس. لو PAYWALL_ENABLED مش متظبط، كل حاجة زي ما هي. */
 async function ensureAccess(){
  if(!PAY.paywall)return true;
- /* ضيف من غير حساب: كل حاجة متاحة له، ومفيش بوابة اشتراك عليه */
- if(typeof window.__isGuest==='function'&&window.__isGuest())return true;
+ /* البوابة واحدة للكل: الضيف مش مستثنى، لأنه بياخد نفس الأسطح المدفوعة */
  const e=await entitlement();
  if(e&&e.active)return true;
  const card=$('#subCard');if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
@@ -2067,7 +2069,7 @@ async function ensureAccess(){
  return false;
 }
 async function loadConfig(){
- try{const r=await fetch('/api/pi/config');if(r.ok)PAY=await r.json()}catch(_){}
+ try{const r=await fetch('/api/pi/config');if(r.ok){PAY=await r.json();PAY.loaded=true}}catch(_){}
  renderTiers();paintSub();
 }
 loadConfig();
@@ -2808,6 +2810,9 @@ function paintSavedBar(){
 }
 function wipeWork(){
  try{localStorage.removeItem(STATE_KEY);localStorage.removeItem('xs_sum')}catch(_){}
+ /* آخر نتيجة محفوظة على الجهاز تتشال كمان، واللي في الحساب بيفضل زي ما سياسة الخصوصية بتقول */
+ try{localStorage.removeItem('xs_exam_result')}catch(_){}
+ try{if(typeof paintBanner==='function')paintBanner()}catch(_){}
  summary=null;lastExam=null;lastExamAsked=null;lastExamSampled=false;examAnswers={};
  try{document.getElementById('sumOut').replaceChildren()}catch(_){}
  try{document.getElementById('examOut').replaceChildren()}catch(_){}
@@ -2988,7 +2993,7 @@ function wipeWork(){
   msg(T('لحظة...','One moment...'));
   try{
    const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
-   if(!r.ok){ msg(reason(r.status),true); return }
+   if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    AUTH={kind:'email',email:(r.data&&r.data.email)||e.trim().toLowerCase()};
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
@@ -3016,7 +3021,7 @@ function wipeWork(){
    const token=a&&a.accessToken;
    if(!token){ msg(T('Pi مرجّعتش توكن. جرّب تاني.','Pi did not return an access token. Try again.'),true); return }
    const r=await post('/api/auth/pi',{accessToken:token});
-   if(!r.ok){ msg(reason(r.status),true); return }
+   if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    const d=r.data||{};
    AUTH={kind:'pi',uid:d.uid||null,username:d.username||null,email:''};
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
@@ -3122,12 +3127,16 @@ function wipeWork(){
 
  async function boot(){
   build();
-  let me=null;
-  try{ const r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}}); me=await r.json() }catch(_){ me=null }
-  if(me&&me.signedIn){
+  let me=null,answered=false;
+  try{ const r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}}); answered=r.ok; me=await r.json() }catch(_){ me=null }
+  if(answered&&me&&me.signedIn){
    /* the cookie from the last visit still checks out: back in, no Pi prompt */
    AUTH={kind:me.kind||'email',email:me.email||'',username:me.username||null};
    setScreen(false);
+  } else if(!answered){
+   /* the server could not tell us who you are: keep working on this device
+      instead of pretending you were signed out */
+   AUTH=null; setScreen(false);
   } else if(localStorage.getItem('xs_guest')==='1'||localStorage.getItem('xs_had_session')==='1'){
    /* no session any more (expired or cleared): signed out, quietly, inside the app */
    AUTH=null; setScreen(false);
@@ -3210,13 +3219,51 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  function saveLocal(r){
   try{localStorage.setItem(RESULT_KEY,JSON.stringify(r))}catch(_){}
  }
+ /* الورقة بتتفتح على السيرفر أول ما الامتحان يظهر، والنتيجة بتتحسب هناك من
+    الإجابات. الصفحة بتبعت إجابات بس، مش درجة. */
+ var PAPER={id:null,for:null};
+ function startPaper(qs){
+  try{
+   var a=(typeof window.__authState==='function')?window.__authState():null;
+   if(!a||!a.signedIn)return;
+   var questions=qs.map(function(q){
+    return {type:q.type,q:q.q,
+     options:q.type==='mcq'?optionsOf(q):null,
+     right:rightIndex(q),
+     answer:q.type==='essay'?(q.answer||''):null};
+   });
+   var want=qs;
+   fetch('/api/exam',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({action:'start',questions:questions})})
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(d){if(d&&d.examId&&PAPER.for===want)PAPER.id=d.examId})
+    .catch(function(){});
+  }catch(_){}
+ }
  function pushResult(r){
   try{
    var a=(typeof window.__authState==='function')?window.__authState():null;
    if(!a||!a.signedIn)return;
+   if(!PAPER.id)return; /* مفيش ورقة مفتوحة على السيرفر: مفيش حاجة تتحفظ */
    fetch('/api/exam',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({score10:r.score10,pct:r.pct,total:r.total,answered:r.answered,unanswered:r.unanswered})}).catch(function(){});
+    body:JSON.stringify({examId:PAPER.id,answers:examAnswers||{}})})
+    .then(function(res){return res.ok?res.json():null})
+    .then(function(d){
+     if(!d||!d.result)return;
+     saveLocal({score10:d.result.score10,pct:d.result.pct,total:d.result.total,answered:d.result.answered,unanswered:d.result.unanswered,at:d.result.at,fromAccount:true,serverScored:true});
+     if(d.best)saveLocal(Object.assign(localResult()||{},{best:d.best,bestCount:d.count||0}));
+     try{paintBanner()}catch(_){}
+    }).catch(function(){});
   }catch(_){}
+ }
+ /* كل امتحان جديد بيفتح ورقة على السيرفر؛ إعادة الرسم بنفس الأسئلة مش بتفتح ورقة تانية */
+ var origRenderExam=window.renderExam;
+ if(typeof origRenderExam==='function'){
+  window.renderExam=function(qs,sampled,asked,restore){
+   var out=origRenderExam.apply(this,arguments);
+   try{if(qs&&qs.length&&PAPER.for!==qs){PAPER={id:null,for:qs};startPaper(qs)}}catch(_){}
+   return out;
+  };
  }
  function pullResult(done){
   try{

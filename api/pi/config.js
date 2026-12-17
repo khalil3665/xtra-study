@@ -1,9 +1,9 @@
 // Public config for the page: which tiers exist, whether the paywall is on,
 // and whether payments are wired up at all. No secrets here.
 
-const { TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
+const { run, TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
   const tiers = Object.keys(TIERS).map((k) => ({
     key: k,
@@ -11,12 +11,20 @@ module.exports = async function handler(req, res) {
     days: TIERS[k].days,
     memo: TIERS[k].memo,
   }));
+  // The network is reported as it is, so nothing in the app or the page can
+  // suggest real Pi is being taken while the app is on the test network.
+  const sandbox = process.env.PI_SANDBOX === 'true';
   return send(res, 200, {
     tiers: tiers,
     paywall: process.env.PAYWALL_ENABLED === 'true',
     paymentsReady: !!serverKey(),
     storeReady: storeMode() !== 'none',
     storeMode: storeMode(),
-    sandbox: process.env.PI_SANDBOX === 'true',
+    sandbox: sandbox,
+    network: sandbox ? 'testnet' : 'mainnet',
   });
 };
+
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

@@ -2,9 +2,9 @@
 // We re-read the payment from Pi, confirm it was verified on the blockchain,
 // complete it, and only then extend the user's access period.
 
-const { TIERS, tierFor, serverKey, piFetch, verifyUser, getEntitlement, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, getEntitlement, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!serverKey()) return send(res, 503, { error: { message: 'الدفع مش متظبط على السيرفر لسه.' } });
 
@@ -68,4 +68,6 @@ module.exports = async function handler(req, res) {
   return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });
 };
 
-
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

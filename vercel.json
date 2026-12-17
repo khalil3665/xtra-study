@@ -29,12 +29,19 @@
         {
           "key": "Permissions-Policy",
           "value": "geolocation=(), microphone=(self), camera=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
         }
       ]
     }
   ],
   "functions": {
     "api/messages.js": {
+      "maxDuration": 60
+    },
+    "api/exam.js": {
       "maxDuration": 60
     }
   },

@@ -1,10 +1,10 @@
 // Signs in with email and password. Wrong passwords get one generic answer and
 // count towards a short lock, so the endpoint cannot be used to grind a password.
 
-const { send, readBody } = require('../../lib/pi-core');
+const { run, send, readBody } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
 
@@ -28,3 +28,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   return send(res, 200, { signedIn: true, email: rec.email });
 };
+
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

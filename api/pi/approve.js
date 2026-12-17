@@ -2,9 +2,9 @@
 // We read the payment from Pi, check it is really the tier the client claims,
 // then approve it. A tampered client cannot buy a month for 0.5 Pi.
 
-const { TIERS, tierFor, serverKey, piFetch, verifyUser, send, readBody } = require('../../lib/pi-core');
+const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, send, readBody } = require('../../lib/pi-core');
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!serverKey()) return send(res, 503, { error: { message: 'الدفع مش متظبط على السيرفر لسه.' } });
 
@@ -39,3 +39,7 @@ module.exports = async function handler(req, res) {
   }
   return send(res, 200, { approved: true, tier: tier, amount: TIERS[tier].amount });
 };
+
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

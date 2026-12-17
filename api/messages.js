@@ -17,8 +17,11 @@ const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || '';
 const MAX_OUTPUT_TOKENS = 8000; // hard cap per request, whatever the client asks for
 const MAX_PROMPT_CHARS = 200000;
 const UPSTREAM_TIMEOUT_MS = 45000; // Vercel kills the function at 60s
-const PER_MINUTE = 10;
-const PER_DAY = 60;
+/* A real session is a long material in six chunks, its exam in six more, a few
+   mentor answers and the essay grades: size the ceiling for that, not for one
+   request. Still per instance and per IP, so it is a speed bump, not a wall. */
+const PER_MINUTE = 20;
+const PER_DAY = 300;
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -130,6 +133,8 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
     if (/thinking/i.test(m)) out = await postJson(url, headers, body(false));
   }
+  // one bounded retry on a transport failure or a 5xx; nothing else will improve
+  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(false));
 
   if (out.status === 0) {
     return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: true };
@@ -210,6 +215,8 @@ async function transcribeAudio(apiKey, mime, data) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
     if (/thinking/i.test(m)) out = await postJson(url, headers, body(false));
   }
+  // one bounded retry on a transport failure or a 5xx
+  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(false));
   if (out.status === 0) {
     return { status: 504, body: { error: { message: 'التفريغ خد وقت أطول من المسموح. جرّب تسجيل أقصر.' } } };
   }

@@ -1,10 +1,10 @@
 // Who is signed in, if anyone. The email is returned; nothing secret is.
 
-const { send } = require('../../lib/pi-core');
+const { run, send } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 const visits = require('../../lib/visits');
 
-module.exports = async function handler(req, res) {
+async function main(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!auth.ready()) return send(res, 200, { signedIn: false, configured: false });
   const sess = await auth.currentSession(req);
@@ -24,3 +24,7 @@ module.exports = async function handler(req, res) {
     entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null },
   });
 };
+
+/* Anything that throws, including a store that answers with an error, becomes
+   one honest answer instead of a wrong one. */
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };
