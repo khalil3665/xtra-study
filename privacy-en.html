@@ -48,7 +48,7 @@ footer a{color:var(--brand);text-decoration:none}
 </header>
 <main>
  <h1>Privacy Policy</h1>
- <p class="meta">Effective date: 16 December 2026 · Last updated: 17 December 2026</p>
+ <p class="meta">Effective date: 16 December 2026 · Last updated: 18 December 2026</p>
  <p class="langbar"><a href="/privacy">اقرأ هذه الصفحة بالعربي</a></p>
 
  <p>This page explains exactly what happens to your data when you use XTRA STUDY: what is read on your device, what is sent to the server, what is stored, and how to ask for it to be deleted. Using the app as a guest needs no account and stores nothing about you on the server. An account is optional: if you create one we store your email, your password as a salted hash, and a sign-in session. If you record audio in mentor chat, the app server on Vercel passes the recording to Google Gemini for transcription, and the app does not keep the recording. If you are signed in and finish or leave an exam, the app saves the score with your account. Guest scores stay on the device. No data is sold.</p>
@@ -75,12 +75,13 @@ footer a{color:var(--brand);text-decoration:none}
  <p>The app runs on the free (unpaid) quota of the Gemini API. Google's Gemini API terms say that content submitted on that quota, the audio included, may be used to improve Google's products and services, and that human reviewers may read it after it is disconnected from your account and API key.</p>
 
  <h2>3. What we store</h2>
- <p>The app does not keep your files, your text, your summaries or your exams on the server. Once the reply reaches your device, we hold no copy of it.</p>
+ <p>The app does not keep your files, the text you paste, or your summaries on the server. Once the reply reaches your device, we hold no copy of it. One exception: if you are signed in, the questions of an exam are kept on the server for a single purpose, working your score out there (described below).</p>
  <p>Depending on how you use the app, we store:</p>
  <ul>
   <li>if you subscribe with Pi, your app-specific Pi user id (uid) and the subscription expiry date;</li>
   <li>if you subscribe with Pi, a marker for each payment (the payment id), so the same payment is never recorded twice;</li>
-  <li>the exam score record described below (score, question and answer counts, the time, best score, number of exams scored).</li>
+  <li>the exam score record described below (score, question and answer counts, the time, best score, number of exams scored);</li>
+  <li>a temporary grading sheet for the exam: the questions and their correct answers, tied to your account id, so the server can work the score out from your answers instead of taking it from the browser. Your answers are not stored in it. It is deleted automatically 7 days after the exam started.</li>
  </ul>
  <p>That record lives in a private repository on GitHub. It is not publicly readable, and only the app server can reach it.</p>
  <p>We also keep a short-lived internal log of request outcomes (success or failure) for operations, without the text of your material.</p>
@@ -93,7 +94,7 @@ footer a{color:var(--brand);text-decoration:none}
   <li>a count of failed sign-in attempts and the time of the last one, so the account locks for 10 minutes after 8 wrong attempts;</li>
   <li>the account's subscription record, separate from the Pi subscription record.</li>
  </ul>
- <p><b>Exam scores saved with your account.</b> If you are signed in and you finish or leave an exam, the app saves the score with your account so it is still there when you come back, and on another device you sign in on: your score out of 10, the same score as a percentage, how many questions the exam had, how many you answered, how many you left unanswered, the time it was saved, your best score so far, and how many exams have been scored. Nothing else is saved: not the questions, not the answers you picked, not the essay text you wrote, and not the material you uploaded. The record sits in the same private GitHub repository as your account, under your account id, and only the app server can reach it. Guest scores are never sent: without an account they stay on your device only. The Clear control on the device does not delete this record, and the account record stays until you ask for deletion as described in section 8.</p>
+ <p><b>Exam scores saved with your account.</b> If you are signed in and you finish or leave an exam, the app saves the score with your account so it is still there when you come back, and on another device you sign in on: your score out of 10, the same score as a percentage, how many questions the exam had, how many you answered, how many you left unanswered, the time it was saved, your best score so far, and how many exams have been scored. Nothing else is saved in the score record: not the answers you picked, not the essay text you wrote, and not the material you uploaded. (The questions themselves are kept in the temporary grading sheet above, not in the score record.) The record sits in the same private GitHub repository as your account, under your account id, and only the app server can reach it. Guest scores are never sent: without an account they stay on your device only. The Clear control on the device does not delete this record, and the account record stays until you ask for deletion as described in section 8.</p>
  <p>Nothing else about the account is stored beyond what is listed above, and no record contains your password.</p>
 
  <h2>4. What is stored on your device</h2>
@@ -106,8 +107,8 @@ footer a{color:var(--brand);text-decoration:none}
  <li>dismissals of the guidance notes and the voice notice, so they do not show every time;</li>
  <li>an optional personal Anthropic key, if you choose to use your own key instead of the app key from “advanced settings”. That key stays on your device and is sent to our server only at the moment of a request, to be used in place of the app key. It is never stored on our side and never written to the logs. You can clear it at any time from the same field.</li>
 </ul>
-<p>The <b>Clear</b> control in the “Saved on this device” strip removes the summary, the exam and your answers from the browser and takes you back to step one: the first tap asks you to confirm, the second clears them. It does not remove the language you chose, the guidance-note dismissals, or your own key if you entered one. The Clear control removes the summary, the exam and your answers. It does not remove the saved exam score: the score and your best score stay on the device, and if you are signed in they stay with your account as well. Anything stored on your device can also be cleared from your browser settings (clear site data) at any time.</p>
-<p>Your answers are not sent anywhere while you work. The one exception: when you tap “Grade my answer” on an essay question, the text you typed is sent to our app server and to the Google Gemini API to be graded, and the feedback comes back and is stored on your device. Your uploaded files and pasted text are never saved on your device; they stay in memory only while you use the app.</p>
+<p>The <b>Clear</b> control in the “Saved on this device” strip removes the summary, the exam and your answers from the browser and takes you back to step one: the first tap asks you to confirm, the second clears them. It does not remove the language you chose, the guidance-note dismissals, or your own key if you entered one. The Clear control removes the summary, the exam and your answers. It also removes the last exam result saved on the device and hides it from the screen. What stays is the score record held with your account, if you are signed in, because that one belongs to the account and not to the device. Anything stored on your device can also be cleared from your browser settings (clear site data) at any time.</p>
+<p>Your answers are not sent anywhere while you work. They reach the server in two cases only: when you tap “Grade my answer” on an essay question, the text you typed is sent to our app server and to the Google Gemini API to be graded, and the feedback comes back and is stored on your device; and when you are signed in and you finish or leave the exam, your answers are sent to the app server so it can work the score out itself, and the essay text is graded there again. After scoring, the answers are not stored. Your uploaded files and pasted text are never saved on your device; they stay in memory only while you use the app.</p>
 
  <h2>5. Signing in with Pi</h2>
  <p>If you use the subscription, the app asks Pi for your username and account identifier so it knows who the subscriber is. We do not take an email address, a phone number, or any payment details. Payment itself happens inside the Pi wallet, and the app never sees your wallet keys or your balance. An email account is a separate thing from this, and it stores the email address as described in section 3.</p>
@@ -126,6 +127,7 @@ footer a{color:var(--brand);text-decoration:none}
  <h2>7. Retention</h2>
  <ul>
   <li>Text, files and summaries: never stored on our side in the first place.</li>
+  <li>Exam grading sheet: deleted automatically 7 days after the exam started, and in any case within 8 days.</li>
   <li>Voice recordings: never stored on our side; they pass through to Google.</li>
   <li>Subscription state: kept while the subscription is active, and afterwards it may stay until you ask for deletion.</li>
   <li>Email account: kept until you ask for it to be deleted.</li>
@@ -140,6 +142,7 @@ footer a{color:var(--brand);text-decoration:none}
   <li>the account record: the email address and the hash of the password;</li>
   <li>the account's subscription record, if it has one;</li>
   <li>the exam score record saved with the account, if there is one;</li>
+  <li>the temporary exam grading sheet, if there is one;</li>
   <li>any open sign-in sessions for the account;</li>
   <li>the Pi subscription record and the markers attached to it, if you have a Pi subscription.</li>
  </ul>
