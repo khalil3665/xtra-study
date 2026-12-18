@@ -1,12 +1,24 @@
 // Creates an email account. The password is hashed here and the plain value is
 // never stored, logged or returned.
 
-const { run, send, readBody } = require('../../lib/pi-core');
+const { run, send, readBody, clientIp, limiterHit } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
+
+// Creating an account writes two records to the store, so the door is rate
+// limited per IP: six new accounts an hour is far more than a person needs and
+// far less than it takes to fill the store.
+const SIGNUPS_PER_HOUR = 6;
+const HOUR_MS = 60 * 60 * 1000;
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+
+  const ip = clientIp(req);
+  const used = limiterHit('signup', ip, HOUR_MS);
+  if (used > SIGNUPS_PER_HOUR) {
+    return send(res, 429, { error: { message: 'محاولات كتير من نفس الجهاز. استنى شوية وجرّب تاني.' } }, { 'retry-after': '900' });
+  }
 
   const body = readBody(req);
   const email = auth.normalizeEmail(body && body.email);

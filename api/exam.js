@@ -20,6 +20,7 @@ const MAX_Q_CHARS = 2000;
 const MAX_OPT_CHARS = 600;
 const MAX_ANSWER_CHARS = 4000;
 const PAPER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_GRADED_ESSAYS = 10; // one model call each: a request cannot ask for more than the page offers
 const SWEEP_MAX = 60;      // how many sheets one cleanup pass will look at
 const SWEEP_ON_START = 12; // and how many an exam start will look at, to stay quick
 
@@ -203,7 +204,11 @@ async function finishPaper(req, res, uid, body) {
   const key = process.env.GEMINI_API_KEY || '';
   const essays = paper.questions
     .map(function (q, i) { return q.type === 'essay' ? { i: i, q: q, text: str((answers[i] || answers[String(i)] || {}).text, MAX_ANSWER_CHARS) } : null; })
-    .filter(function (x) { return x && x.text; });
+    .filter(function (x) { return x && x.text; })
+    /* Each essay is a model call, and the page asks for ten at most. A request
+       that carries more than that is not a student sitting an exam, so the rest
+       are simply left ungraded rather than spending the quota. */
+    .slice(0, MAX_GRADED_ESSAYS);
   const essayGrades = {};
   if (essays.length) {
     // Grading an essay costs a model call, so it is paid work too: with the

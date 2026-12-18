@@ -130,13 +130,16 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
 
   // 2.5/3.x models think by default and that can eat the output budget; turn it
   // off when the model allows it, and retry plainly when it does not.
-  let out = await postJson(url, headers, body(true));
+  let thinkingOff = true;
+  let out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 400) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
-    if (/thinking/i.test(m)) out = await postJson(url, headers, body(false));
+    if (/thinking/i.test(m)) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
   }
-  // one bounded retry on a transport failure or a 5xx; nothing else will improve
-  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(false));
+  // one bounded retry on a transport failure or a 5xx, with the same body that
+  // was accepted a moment ago: a retry that turns thinking back on can spend the
+  // whole output budget on reasoning and come back with nothing
+  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(thinkingOff));
 
   if (out.status === 0) {
     return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: true };
@@ -212,13 +215,14 @@ async function transcribeAudio(apiKey, mime, data) {
       generationConfig: generationConfig,
     };
   };
-  let out = await postJson(url, headers, body(true));
+  let thinkingOff = true;
+  let out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 400) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
-    if (/thinking/i.test(m)) out = await postJson(url, headers, body(false));
+    if (/thinking/i.test(m)) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
   }
-  // one bounded retry on a transport failure or a 5xx
-  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(false));
+  // one bounded retry on a transport failure or a 5xx, same body as the first try
+  if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 0) {
     return { status: 504, body: { error: { message: 'التفريغ خد وقت أطول من المسموح. جرّب تسجيل أقصر.' } } };
   }

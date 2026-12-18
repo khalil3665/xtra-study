@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>XTRA STUDY — لخّص منهجك وامتحن نفسك</title>
-<meta name="description" content="XTRA STUDY is a study app. You upload lecture notes or textbooks (PDF, Word, PowerPoint, text), get a simplified summary, and generate an exam with true/false, multiple-choice and essay questions.">
+<meta name="description" content="ارفع المحاضرات أو الكتاب (PDF أو Word أو PowerPoint أو نص)، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج بدرجة من 10 وشرح لكل سؤال.">
 <meta name="theme-color" content="#f4f3fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f0e18" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1149,6 +1149,7 @@ body.ob-open .guide{display:none}
 </style>
 </head>
 <body>
+<noscript><div style="padding:18px;font:15px/1.6 system-ui,sans-serif;text-align:center;background:#f4f3fb;color:#171528">XTRA STUDY محتاج JavaScript. فعّله في المتصفح وحدّث الصفحة.<br>XTRA STUDY needs JavaScript. Turn it on in your browser and reload.</div></noscript>
 <div class="wrap">
 
 <header class="hero">
@@ -1198,7 +1199,7 @@ body.ob-open .guide{display:none}
     <span class="chip">PDF</span><span class="chip">Word</span><span class="chip">PowerPoint</span>
     <span class="chip">TXT</span><span class="chip">MD</span><span class="chip">CSV</span><span class="chip">JSON</span><span class="chip">HTML</span>
    </span>
-   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden" tabindex="-1">
+   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden">
   </label>
   <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg"></div>
@@ -1414,7 +1415,7 @@ function renderFiles(){
  m.replaceChildren(h('div',{class:'files'},names.map(n=>h('div',{class:'file'},
    FILEICON(),h('span',{class:'nm'},n),
    h('span',{class:'sz'},texts[n].length.toLocaleString(LANG==='en'?'en-GB':'ar-EG')+(LANG==='en'?' chars':' حرف')),
-   h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},'حذف')))));
+   h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},PT('حذف','Remove'))))));
 }
 /* ---------- أصوات الأزرار: نغمة قصيرة متولّدة في المتصفح، ومفتاح في الإعداد ---------- */
 let SOUND=(function(){try{return localStorage.getItem('xs_sound')!=='0'}catch(_){return true}})();
@@ -2289,7 +2290,8 @@ const I18N_PATTERNS=[
  [/ · عدد الأسئلة: (\d+)$/,' · Questions: $1'],
  [/^الإجابة: (.+)$/,'Answer: $1'],
  [/^إجابة نموذجية: (.+)$/,'Model answer: $1'],
- [/^الاسم: (.+)$/,'Name: $1']
+ [/^الاسم: (.+)$/,'Name: $1'],
+ [/^اليوم (\d+): (.+)$/,'Day $1: $2']
 ];
 
 let LANG=(function(){
@@ -2587,7 +2589,7 @@ function pagesHtml(doc){
 }
 function printKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
- if(!doc){alert('مفيش حاجة جاهزة للطباعة لسه.');return}
+ if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للطباعة لسه.','Nothing is ready to print yet.')});return}
  // Inside Pi Browser, and in any browser without a print dialog, hand over the
  // printable file instead of a button that does nothing.
  if(PI_UA||typeof window.print!=='function'){downloadKind(kind,withKey);return}
@@ -2605,7 +2607,7 @@ function standaloneHtml(doc){
 }
 function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
- if(!doc){alert('مفيش حاجة جاهزة للطباعة لسه.');return}
+ if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للطباعة لسه.','Nothing is ready to print yet.')});return}
  const html=standaloneHtml(doc);
  const name='xtra-study-'+(kind==='summary'?'summary':'exam')+(withKey?'-answers':'')+'.html';
  saveBlob(new Blob([html],{type:'text/html;charset=utf-8'}),name).then(ok=>{

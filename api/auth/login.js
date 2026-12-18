@@ -1,12 +1,24 @@
 // Signs in with email and password. Wrong passwords get one generic answer and
 // count towards a short lock, so the endpoint cannot be used to grind a password.
 
-const { run, send, readBody } = require('../../lib/pi-core');
+const { run, send, readBody, clientIp, limiterCount, limiterHit } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
+
+// A wrong password is counted per IP as well as per account: the account lock
+// stops one address being ground down, and this stops one machine grinding
+// through many addresses. Only failures count, so a shared connection with
+// several students signing in normally never meets it.
+const FAILS_PER_IP = 40;
+const IP_WINDOW_MS = 10 * 60 * 1000;
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+
+  const ip = clientIp(req);
+  if (limiterCount('login', ip, IP_WINDOW_MS) >= FAILS_PER_IP) {
+    return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } }, { 'retry-after': '600' });
+  }
 
   const body = readBody(req);
   const email = auth.normalizeEmail(body && body.email);
@@ -18,6 +30,7 @@ async function main(req, res) {
   if (!rec) return send(res, 401, wrong);
   if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
   if (!auth.checkPassword(password, rec)) {
+    limiterHit('login', ip, IP_WINDOW_MS);
     await auth.noteFailure(rec);
     return send(res, 401, wrong);
   }
