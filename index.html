@@ -1114,6 +1114,38 @@ body .vinfo.von{display:inline-flex}
 body .vinfo svg{width:17px;height:17px}
 
 .netnote{margin:8px 0 0;padding:8px 11px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--surface-2-line);color:var(--ink2);font-size:12.5px;font-weight:700;line-height:1.6}
+
+/* ---------- first run: three steps, above the upload box, never on top of it ---------- */
+.onboard{padding:16px 18px 14px}
+.ob-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px}
+.ob-skip{border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:2px 2px;text-decoration:underline;text-underline-offset:3px}
+.ob-skip:hover{color:var(--brand)}
+.onboard h2{font-size:17px;margin:8px 0 0;font-weight:800}
+.ob-head{display:flex;gap:10px;align-items:center;margin-top:14px}
+.ob-n{flex:0 0 auto;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-weight:800;font-size:14px;box-shadow:0 8px 16px -10px var(--brand)}
+.ob-head b{font-size:15px;font-weight:800;line-height:1.5;min-width:0}
+.ob-d{margin:6px 0 0;font-size:13px;color:var(--mute);line-height:1.8}
+.ob-dots{display:flex;gap:6px;margin-top:14px;align-items:center}
+.ob-dots i{width:7px;height:7px;border-radius:999px;background:var(--line);transition:.2s}
+.ob-dots i.on{background:var(--brand);width:20px}
+.ob-acts{display:flex;gap:8px;margin-top:14px}
+.ob-acts .btn{padding:10px 18px;font-size:14px;flex:1 1 auto}
+.ob-acts .btn.ghost{flex:0 0 auto}
+/* first run and the upload tip say the same thing: the tip waits until the three steps are done */
+body.ob-open .guide{display:none}
+
+/* ---------- coming back: the last exam, and a new one in one tap ---------- */
+.nudge{padding:15px 17px 14px;border-color:color-mix(in srgb,var(--brand) 30%,var(--line));background:linear-gradient(180deg,var(--brand-soft),var(--card) 78%)}
+.nd-top{display:flex;align-items:flex-start;gap:9px}
+.nd-ico{flex:0 0 auto;width:30px;height:30px;margin-top:1px;border-radius:10px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--brand);box-shadow:var(--shadow-sm)}
+.nd-ico svg{width:16px;height:16px;display:block}
+.nudge h2{font-size:15.5px;margin:0;font-weight:800;flex:1 1 auto;min-width:0}
+.nd-x{flex:0 0 auto;border:0;background:none;color:var(--mute);font:inherit;font-size:19px;line-height:1;cursor:pointer;padding:0 2px;border-radius:8px}
+.nd-x:hover{color:var(--ink)}
+.nudge p{margin:9px 0 0;font-size:13.5px;color:var(--ink2);line-height:1.75}
+.nudge p b{color:var(--ink);font-weight:800}
+.nd-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.nd-acts .btn{padding:9px 16px;font-size:13.5px}
 </style>
 </head>
 <body>
@@ -1147,6 +1179,9 @@ body .vinfo svg{width:17px;height:17px}
  <span class="when" id="savedWhen"></span>
  <button class="lnk" id="wipeBtn" type="button">مسح</button>
 </div>
+
+<section class="card onboard" id="onboard" aria-live="polite" hidden></section>
+<section class="card nudge" id="nudge" aria-live="polite" hidden></section>
 
 <section id="up">
  <div class="card">
@@ -1245,7 +1280,7 @@ body .vinfo svg{width:17px;height:17px}
  <div id="mres"></div>
 </section>
 
-<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a></div>
+<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a> · <a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -2190,6 +2225,7 @@ const I18N_EN={
 'طباعة':'Print',
 /* footer */
 'XTRA STUDY · مذاكرة أذكى، مش أطول':'XTRA STUDY · smarter studying, not longer',
+'إيه XTRA STUDY؟':'What is XTRA STUDY?',
 'سياسة الخصوصية':'Privacy policy','شروط الاستخدام':'Terms of use',
 /* messages */
 'أهلًا! ارفع ملف المنهج أو الصق النص، واضغط «لخّص المحتوى». المنهج الطويل بيتقسم على أجزاء تلقائيًا.':'Welcome. Upload your material or paste the text, then tap "Summarise". Long material is split into parts automatically.',
@@ -3714,6 +3750,157 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
 
  window.XSVoice={micButton:micButton,attachSpeaker:attachSpeaker,stopSpeaking:stopSpeaking,
   langTag:langTag,isRecording:function(){return !!rec}};
+})();
+</script>
+
+<script>
+/* ---------- أول زيارة: تلات خطوات فوق خانة الرفع، مرة واحدة على الجهاز ----------
+   الزائر الجديد بيشوف الشاشة دي مرة واحدة بس: إيه اللي هيحصل لما يرفع مادته.
+   الكارت بيقف في أول الصفحة، مش فوق خانة الرفع ولا قافلها، وله «تخطّي» في أي
+   وقت. الاختيار بيتحفظ في localStorage، فما ترجعش تاني على نفس الجهاز. */
+(function(){
+ 'use strict';
+ var OB_KEY='xs_onboard_done', ND_KEY='xs_nudge_off', RKEY='xs_exam_result';
+ var OB_STEPS=[
+  {n:'1',
+   t:['ارفع مادتك','Upload your material'],
+   d:['الصق نص المحاضرة في الخانة اللي تحت، أو اسحب ملف PDF أو Word أو PowerPoint‏، والتطبيق بيقراه لوحده.','Paste your lecture text in the box below, or drop a PDF, Word or PowerPoint file and let the app read it.']},
+  {n:'2',
+   t:['خد ملخص','Get a summary'],
+   d:['ملخص مرتب بالمصطلحات وأهم النقاط، تقدر تنسخه أو تطبعه أو تحفظه للطباعة.','A tidy summary with key terms and the main points, ready to copy or print.']},
+  {n:'3',
+   t:['امتحن نفسك','Sit an exam'],
+   d:['امتحان صح/خطأ واختيار ومقالي، ودرجتك من ١٠ مع شرح لكل سؤال.','True/false, multiple-choice and essay questions, scored out of 10, with an explanation for each.']}
+ ];
+ function isEN(){return document.documentElement.lang==='en'}
+ function T(a,b){return isEN()?b:a}
+ function num(n){try{return Number(n).toLocaleString(isEN()?'en-GB':'ar-EG')}catch(_){return String(n)}}
+ function store(k,v){try{localStorage.setItem(k,v)}catch(_){}}
+ function read(k){try{return localStorage.getItem(k)}catch(_){return null}}
+
+ /* ----- الشاشة التمهيدية ----- */
+ var obAt=0, obOpen=false;
+ function obEl(){return document.getElementById('onboard')}
+
+ function renderOb(){
+  var s=obEl(); if(!s||!obOpen)return;
+  var st=OB_STEPS[obAt]||OB_STEPS[0];
+  var dots=h('div',{class:'ob-dots','aria-hidden':'true'});
+  OB_STEPS.forEach(function(_,i){dots.append(h('i',{class:i===obAt?'on':''}))});
+  var acts=h('div',{class:'ob-acts'});
+  if(obAt>0)acts.append(h('button',{class:'btn ghost',type:'button',onclick:function(){obAt--;renderOb()}},T('السابق','Back')));
+  var last=obAt>=OB_STEPS.length-1;
+  acts.append(h('button',{class:'btn',type:'button',onclick:function(){ if(last){obClose();return} obAt++;renderOb() }},last?T('يلا نبدأ','Start'):T('التالي','Next')));
+  s.replaceChildren.apply(s,[
+   h('div',{class:'ob-top'},
+    h('span',{class:'eyebrow'},T('جديد هنا؟','New here?')),
+    h('button',{class:'ob-skip',type:'button',onclick:obClose},T('تخطّي','Skip'))),
+   h('h2',null,T('إزاي XTRA STUDY بيشتغل','How XTRA STUDY works')),
+   h('div',{class:'ob-head'},h('span',{class:'ob-n'},st.n),h('b',null,T(st.t[0],st.t[1]))),
+   h('p',{class:'ob-d'},T(st.d[0],st.d[1])),
+   dots,acts
+  ]);
+  s.hidden=false;
+  document.body.classList.add('ob-open');
+ }
+
+ function obClose(){
+  obOpen=false; store(OB_KEY,'1');
+  document.body.classList.remove('ob-open');
+  var s=obEl(); if(s){s.hidden=true;s.replaceChildren()}
+  try{paintNudge()}catch(_){}
+ }
+
+ function obBoot(){
+  if(read(OB_KEY)==='1')return;
+  obOpen=true; obAt=0; renderOb();
+ }
+
+ /* ----- الرجوع للمذاكرة: آخر امتحان + امتحان جديد بضغطة ----- */
+ function lastExam(){
+  try{
+   var r=JSON.parse(read(RKEY)||'null');
+   if(!r||!r.at)return null;
+   var t=Date.parse(r.at); if(!isFinite(t))return null;
+   return {at:t,score:(r.score10==null?null:+r.score10),total:(r.total==null?null:+r.total)};
+  }catch(_){return null}
+ }
+ function dayKey(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+ function fmtDay(t){
+  var d=new Date(t);
+  try{return d.toLocaleDateString(isEN()?'en-GB':'ar-EG',{day:'numeric',month:'long',year:'numeric'})}catch(_){return d.toISOString().slice(0,10)}
+ }
+ function agoDays(t){
+  var d=Math.max(0,Math.floor((Date.now()-t)/86400000));
+  if(isEN())return d===0?'today':d===1?'yesterday':d+' days ago';
+  if(d===0)return 'النهاردة';
+  if(d===1)return 'امبارح';
+  if(d===2)return 'من يومين';
+  if(d<=10)return 'من '+num(d)+' أيام';
+  return 'من '+num(d)+' يوم';
+ }
+ function hasMaterial(){try{return (typeof material==='function')&&material().length>=30}catch(_){return false}}
+ function nudgeSignature(){
+  var l=lastExam(), m=hasMaterial();
+  return [obOpen?'1':'0', read(ND_KEY)||'', l?l.at:'', l?(l.score==null?'-':l.score):'', m?'1':'0', isEN()?'en':'ar'].join('|');
+ }
+ var ndSig=null;
+
+ function paintNudge(){
+  var s=document.getElementById('nudge'); if(!s)return;
+  var l=lastExam(), mat=hasMaterial();
+  var shouldShow=!!l && !obOpen && read(ND_KEY)!==dayKey() && (Date.now()-l.at)>=18*60*60*1000;
+  if(!shouldShow){ if(!s.hidden){s.hidden=true;s.replaceChildren()} ndSig=nudgeSignature(); return }
+  var sig=nudgeSignature();
+  if(!s.hidden&&sig===ndSig)return;
+  ndSig=sig;
+
+  var ico=h('span',{class:'nd-ico','aria-hidden':'true'});
+  ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.4V12l3.1 1.9"/></svg>';
+  var head=h('div',{class:'nd-top'},
+   ico,
+   h('h2',null,T('آخر امتحان كان ','Last exam was ')+fmtDay(l.at)),
+   h('button',{class:'nd-x',type:'button','aria-label':T('إخفاء التنبيه','Hide this'),onclick:function(){store(ND_KEY,dayKey());paintNudge()}},'×'));
+
+  var scoreLine=(l.score==null)?''
+   :(isEN()? 'You scored '+num(l.score)+(l.total?' / '+num(l.total):'')+'. '
+           : 'درجتك كانت '+num(l.score)+(l.total?' من '+num(l.total):'')+'. ');
+  var sentence=T('امتحان جديد على نفس المادة بيوريك إيه اللي ثبت وإيه اللي محتاج مراجعة.',
+                 'A new exam on the same material shows what stuck and what still needs a pass.');
+  var body=h('p',null,agoDays(l.at)+T('، ',' — '),scoreLine,sentence);
+
+  var acts=h('div',{class:'nd-acts'});
+  acts.append(h('button',{class:'btn',type:'button',onclick:function(){
+   if(hasMaterial()){
+    try{if(typeof show==='function')show('exam')}catch(_){}
+    var b=document.getElementById('goExam');
+    if(b&&!b.disabled){try{b.click()}catch(_){}}
+   }else{
+    try{if(typeof show==='function')show('up')}catch(_){}
+    var ta=document.getElementById('paste'); if(ta){try{ta.focus()}catch(_){}}
+   }
+  }},mat?T('امتحان جديد','New exam'):T('ارفع مادتك الأول','Upload your material first')));
+  acts.append(h('button',{class:'btn ghost',type:'button',onclick:function(){try{if(typeof show==='function')show('exam')}catch(_){}}},T('شوف آخر نتيجة','See the last result')));
+
+  s.replaceChildren.apply(s,[head,body,acts]);
+  s.hidden=false;
+ }
+
+ /* ----- الإقلاع: بيشتغل بعد ما الصفحة تكون جاهزة ----- */
+ function boot(){
+  obBoot();
+  paintNudge();
+  /* النتيجة بتيجي من الحساب بعد ثانية أو اتنين، فالتنبيه بيتحسب تاني بعدها */
+  setTimeout(function(){try{paintNudge()}catch(_){}},1400);
+  setTimeout(function(){try{paintNudge()}catch(_){}},2600);
+  setInterval(function(){try{if(!document.hidden)paintNudge()}catch(_){}},30000);
+  document.addEventListener('visibilitychange',function(){try{paintNudge()}catch(_){}});
+  /* تغيير اللغة بيعيد رسم الاتنين باللغة الجديدة */
+  new MutationObserver(function(){try{renderOb()}catch(_){};try{paintNudge()}catch(_){}})
+   .observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ else boot();
 })();
 </script>
 
