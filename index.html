@@ -3863,7 +3863,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   ico.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.4V12l3.1 1.9"/></svg>';
   var head=h('div',{class:'nd-top'},
    ico,
-   h('h2',null,T('آخر امتحان كان ','Last exam was ')+fmtDay(l.at)),
+   h('h2',null,T('آخر امتحان: ','Last exam: ')+fmtDay(l.at)),
    h('button',{class:'nd-x',type:'button','aria-label':T('إخفاء التنبيه','Hide this'),onclick:function(){store(ND_KEY,dayKey());paintNudge()}},'×'));
 
   var scoreLine=(l.score==null)?''
