@@ -3770,11 +3770,10 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    d:['ملخص مرتب بالمصطلحات وأهم النقاط، تقدر تنسخه أو تطبعه أو تحفظه للطباعة.','A tidy summary with key terms and the main points, ready to copy or print.']},
   {n:'3',
    t:['امتحن نفسك','Sit an exam'],
-   d:['امتحان صح/خطأ واختيار ومقالي، ودرجتك من ١٠ مع شرح لكل سؤال.','True/false, multiple-choice and essay questions, scored out of 10, with an explanation for each.']}
+   d:['امتحان صح/خطأ واختيار ومقالي، ودرجتك من 10 مع شرح لكل سؤال.','True/false, multiple-choice and essay questions, scored out of 10, with an explanation for each.']}
  ];
  function isEN(){return document.documentElement.lang==='en'}
  function T(a,b){return isEN()?b:a}
- function num(n){try{return Number(n).toLocaleString(isEN()?'en-GB':'ar-EG')}catch(_){return String(n)}}
  function store(k,v){try{localStorage.setItem(k,v)}catch(_){}}
  function read(k){try{return localStorage.getItem(k)}catch(_){return null}}
 
@@ -3828,7 +3827,12 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  function dayKey(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
  function fmtDay(t){
   var d=new Date(t);
-  try{return d.toLocaleDateString(isEN()?'en-GB':'ar-EG',{day:'numeric',month:'long',year:'numeric'})}catch(_){return d.toISOString().slice(0,10)}
+  if(isEN()){
+   try{return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}catch(_){return d.toISOString().slice(0,10)}
+  }
+  /* نفس تنسيق التاريخ العربي اللي التطبيق بيستعمله في باقي الشاشات (arDate) */
+  try{if(typeof arDate==='function')return arDate(d)}catch(_){}
+  return d.getDate()+' '+d.getFullYear();
  }
  function agoDays(t){
   var d=Math.max(0,Math.floor((Date.now()-t)/86400000));
@@ -3836,8 +3840,8 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   if(d===0)return 'النهاردة';
   if(d===1)return 'امبارح';
   if(d===2)return 'من يومين';
-  if(d<=10)return 'من '+num(d)+' أيام';
-  return 'من '+num(d)+' يوم';
+  if(d<=10)return 'من '+d+' أيام';
+  return 'من '+d+' يوم';
  }
  function hasMaterial(){try{return (typeof material==='function')&&material().length>=30}catch(_){return false}}
  function nudgeSignature(){
@@ -3863,8 +3867,8 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    h('button',{class:'nd-x',type:'button','aria-label':T('إخفاء التنبيه','Hide this'),onclick:function(){store(ND_KEY,dayKey());paintNudge()}},'×'));
 
   var scoreLine=(l.score==null)?''
-   :(isEN()? 'You scored '+num(l.score)+(l.total?' / '+num(l.total):'')+'. '
-           : 'درجتك كانت '+num(l.score)+(l.total?' من '+num(l.total):'')+'. ');
+   :(isEN()? 'You scored '+l.score+(l.total?' / '+l.total:'')+'. '
+           : 'درجتك كانت '+l.score+(l.total?' من '+l.total:'')+'. ');
   var sentence=T('امتحان جديد على نفس المادة بيوريك إيه اللي ثبت وإيه اللي محتاج مراجعة.',
                  'A new exam on the same material shows what stuck and what still needs a pass.');
   var body=h('p',null,agoDays(l.at)+T('، ',' — '),scoreLine,sentence);
