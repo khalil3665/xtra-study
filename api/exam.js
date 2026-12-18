@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 const { run, send, readBody, recordGet, recordCreate, recordSave, recordDelete, recordList } = require('../lib/pi-core');
 const auth = require('../lib/auth-core');
+const { paywallOn, paidAccess } = require('../lib/paid');
 
 const MAX_QUESTIONS = 60;
 const MAX_Q_CHARS = 2000;
@@ -205,8 +206,18 @@ async function finishPaper(req, res, uid, body) {
     .filter(function (x) { return x && x.text; });
   const essayGrades = {};
   if (essays.length) {
-    const got = await Promise.all(essays.map(function (e) { return gradeEssay(key, e.q, e.text); }));
-    essays.forEach(function (e, k) { if (got[k] != null) essayGrades[e.i] = got[k]; });
+    // Grading an essay costs a model call, so it is paid work too: with the
+    // paywall on, only a subscriber's essay is sent to the model. Anyone else
+    // keeps their objective score and the essay counts as not graded.
+    let allowed = true;
+    if (paywallOn()) {
+      const paid = await paidAccess(req);
+      allowed = !!paid.ok;
+    }
+    if (allowed) {
+      const got = await Promise.all(essays.map(function (e) { return gradeEssay(key, e.q, e.text); }));
+      essays.forEach(function (e, k) { if (got[k] != null) essayGrades[e.i] = got[k]; });
+    }
   }
 
   const got = computeResult(paper.questions, answers, essayGrades);
