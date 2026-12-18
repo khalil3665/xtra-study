@@ -1,50 +1,63 @@
-// Server-side completion. The client sends { paymentId, txid, accessToken }.
-// We re-read the payment from Pi, confirm it was verified on the blockchain,
-// complete it, and only then extend the user's access period.
+// Server-side completion (and cancelling of a stuck payment).
+// { paymentId, txid, accessToken }          -> verify, grant time, complete.
+// { paymentId, cancel:true, accessToken }   -> cancel an approved payment that never got a transaction.
 
 const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, getEntitlement, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const readPayment = (id) => piFetch('/payments/' + encodeURIComponent(id));
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!serverKey()) return send(res, 503, { error: { message: 'الدفع مش متظبط على السيرفر لسه.' } });
 
   const body = readBody(req);
-  if (!body || !body.paymentId || !body.txid) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
+  if (!body || !body.paymentId) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
 
   const user = await verifyUser(body.accessToken);
   if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
 
-  const got = await piFetch('/payments/' + encodeURIComponent(body.paymentId));
-  if (got.status !== 200 || !got.data) {
-    return send(res, 502, { error: { message: 'مش قادر أقرأ بيانات الدفعة من Pi.' } });
+  let got = await readPayment(body.paymentId);
+  if (got.status !== 200 || !got.data) return send(res, 502, { error: { message: 'مش قادر أقرأ بيانات الدفعة من Pi.' } });
+  let p = got.data;
+  if (p.user_uid !== user.uid) return send(res, 403, { error: { message: 'الدفعة دي مش بتاعة الحساب ده.' } });
+
+  if (body.cancel) {
+    const s = p.status || {};
+    if (s.developer_completed || (p.transaction && p.transaction.txid)) {
+      return send(res, 400, { error: { message: 'الدفعة دي فيها عملية على الشبكة، مينفعش تتلغي.' } });
+    }
+    const c = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/cancel', { method: 'POST' });
+    if (c.status !== 200) return send(res, 502, { error: { message: 'مش قادر ألغي الدفعة العالقة. جرّب تاني.' } });
+    return send(res, 200, { cancelled: true });
   }
-  const p = got.data;
-  if (p.user_uid !== user.uid) {
-    return send(res, 403, { error: { message: 'الدفعة دي مش بتاعة الحساب ده.' } });
-  }
+
+  if (!body.txid) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
   const tier = tierFor(p.amount);
   if (!tier) return send(res, 400, { error: { message: 'قيمة الدفعة مش مطابقة لأي باقة.' } });
+
+  // Pi can take a moment to mark the transaction verified: look a few times before refusing.
+  for (let i = 0; i < 4; i++) {
+    const s = p.status || {};
+    if (s.transaction_verified || s.developer_completed) break;
+    await wait(1500);
+    const again = await readPayment(body.paymentId);
+    if (again.status === 200 && again.data) p = again.data;
+  }
+  const st = p.status || {};
   if (p.transaction && p.transaction.txid && p.transaction.txid !== body.txid) {
     return send(res, 400, { error: { message: 'رقم العملية مش مطابق.' } });
   }
-
-  const st = p.status || {};
   if (!st.transaction_verified || st.cancelled || st.user_cancelled || !p.transaction || p.transaction.txid !== body.txid) {
-    return send(res, 400, { error: { message: 'العملية لسه ما اتأكدتش على شبكة Pi.' } });
+    return send(res, 400, { error: { message: 'العملية لسه ما اتأكدتش على شبكة Pi. جرّب تاني بعد شوية.' } });
   }
-  if (storeMode() === 'none') {
-    return send(res, 503, { error: { message: 'مخزن الاشتراكات مش متظبط. كلّم الدعم.' } });
-  }
+  if (storeMode() === 'none') return send(res, 503, { error: { message: 'مخزن الاشتراكات مش متظبط. كلّم الدعم.' } });
 
-  // Grant first, then tell Pi. If anything fails, the payment stays incomplete and is retried.
+  // Grant first, then tell Pi. The payment id lives inside the grant, so a retry never adds a second period.
   const mark = await markPaymentOnce(body.paymentId);
-  if (mark === 'error') {
-    return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل الاشتراك. حدّث الصفحة.' } });
-  }
+  if (mark === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل الاشتراك. حدّث الصفحة.' } });
   let expiresAt = null;
   if (mark === 'new') {
-    // The payment id goes into the grant itself, so a retry that follows a lost
-    // response returns the recorded expiry instead of adding a second period.
     const grant = await extendEntitlement(user.uid, TIERS[tier].days, body.paymentId);
     if (!grant.ok) {
       await unmarkPayment(body.paymentId);
@@ -52,19 +65,17 @@ async function main(req, res) {
     }
     expiresAt = grant.expiresAt;
   } else {
-    try {
-      const ent = await getEntitlement(user.uid);
-      expiresAt = ent.expiresAt || null;
-    } catch (e) { expiresAt = null; }
+    try { expiresAt = (await getEntitlement(user.uid)).expiresAt || null; } catch (e) { expiresAt = null; }
   }
+
+  // Already completed on Pi's side (an incomplete payment found after a lost response): nothing left to tell Pi.
+  if (st.developer_completed) return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });
 
   const done = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/complete', {
     method: 'POST',
     body: { txid: body.txid },
   });
-  if (done.status !== 200) {
-    return send(res, 502, { error: { message: 'Pi مقبلتش إتمام الدفعة. حدّث الصفحة.' } });
-  }
+  if (done.status !== 200) return send(res, 502, { error: { message: 'Pi مقبلتش إتمام الدفعة. حدّث الصفحة.' } });
   return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });
 };
 

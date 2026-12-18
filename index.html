@@ -1113,6 +1113,7 @@ body .vinfo{display:none;align-items:center;justify-content:center;width:24px;he
 body .vinfo.von{display:inline-flex}
 body .vinfo svg{width:17px;height:17px}
 
+.netnote{margin:8px 0 0;padding:8px 11px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--surface-2-line);color:var(--ink2);font-size:12.5px;font-weight:700;line-height:1.6}
 </style>
 </head>
 <body>
@@ -1173,6 +1174,7 @@ body .vinfo svg{width:17px;height:17px}
  <div class="card" id="subCard">
   <span class="eyebrow">الاشتراك</span>
   <h2>فعّل XTRA STUDY بـ Pi</h2>
+  <div class="netnote" id="netNote" hidden></div>
   <div class="small" id="subStatus">بنجهّز حالة الاشتراك...</div>
   <div class="row" id="tierRow" style="margin-top:10px"></div>
   <div class="small" id="subMsg" style="margin-top:8px"></div>
@@ -1984,10 +1986,16 @@ function renderTiers(){
  row.replaceChildren();
  const names={day:'يوم',week:'أسبوع',month:'شهر'};
  (PAY.tiers||[]).forEach(t=>{
-  row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:()=>subscribe(t.key)},(names[t.key]||t.key)+' · '+t.amount+' Pi'));
+  row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:()=>subscribe(t.key)},(names[t.key]||t.key)+' · '+t.amount+(PAY.sandbox?' Test-Pi':' Pi')));
  });
 }
+function paintNet(){
+ const n=$('#netNote');if(!n)return;
+ if(PAY.loaded&&PAY.sandbox){n.hidden=false;n.textContent=PT('وضع التجربة (Testnet): الدفع بـ Test-Pi وملوش قيمة حقيقية. افتح التطبيق من sandbox.minepi.com.','Test mode (Testnet): payments use Test-Pi and have no real value. Open the app through sandbox.minepi.com.')}
+ else n.hidden=true;
+}
 function paintSub(){
+ paintNet();
  const el=$('#subStatus');if(!el)return;
  if(!PAY.paymentsReady){el.textContent='الاشتراك مش متاح دلوقتي. التطبيق شغّال عادي بالمجان.';return}
  if(ENT&&ENT.active){el.textContent='اشتراكك شغّال لحد '+fmtDate(ENT.expiresAt)+'.';return}
@@ -1995,11 +2003,15 @@ function paintSub(){
  el.textContent='اختار باقة عشان تفعّل الاشتراك. الدفع بيتم بـ Pi جوه متصفح Pi.';
 }
 function inPi(){return typeof window.Pi!=='undefined'&&!!window.Pi.createPayment}
+let PI_READY=false;
 async function ensurePi(){
- if(inPi())return true;
- await new Promise(res=>{const sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=()=>res();sc.onerror=()=>res();document.head.appendChild(sc)});
+ if(PI_READY)return true;
+ if(!inPi()){
+  await new Promise(res=>{const sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=()=>res();sc.onerror=()=>res();document.head.appendChild(sc)});
+ }
  if(!inPi())return false;
- try{await Pi.init({version:'2.0',sandbox:PAY.loaded?!!PAY.sandbox:true});return true}catch(_){return false}
+ if(!PAY.loaded){try{await loadConfig()}catch(_){}}
+ try{await Pi.init({version:'2.0',sandbox:PAY.loaded?!!PAY.sandbox:true});PI_READY=true;return true}catch(_){return false}
 }
 async function ensureAuth(){
  if(PI_AUTH)return PI_AUTH;
@@ -2007,10 +2019,7 @@ async function ensureAuth(){
  try{
   let pending=null;
   PI_AUTH=await Pi.authenticate(['username','payments'],p=>{pending=p});
-  if(pending&&pending.identifier&&pending.transaction&&pending.transaction.txid){
-   try{await completeOnServer(pending.identifier,pending.transaction.txid);ENT=null}
-   catch(e){subMsg(e.message)}
-  }
+  if(pending)await handleIncomplete(pending);
   return PI_AUTH;
  }catch(_){return null}
 }
@@ -2019,6 +2028,14 @@ async function postJson(url,body){
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error((d.error&&d.error.message)||('فشل الطلب ('+r.status+')'));
  return d;
+}
+/* a payment Pi found unfinished: complete it if it has a transaction, cancel it if it never got one */
+async function handleIncomplete(p){
+ if(!p||!p.identifier)return;
+ try{
+  if(p.transaction&&p.transaction.txid){await completeOnServer(p.identifier,p.transaction.txid);ENT=null}
+  else await postJson('/api/pi/complete',{paymentId:p.identifier,cancel:true,accessToken:PI_AUTH&&PI_AUTH.accessToken});
+ }catch(e){subMsg(e.message)}
 }
 function completeOnServer(paymentId,txid){
  return postJson('/api/pi/complete',{paymentId:paymentId,txid:txid,accessToken:PI_AUTH&&PI_AUTH.accessToken});
@@ -2053,6 +2070,8 @@ async function subscribe(tierKey){
 async function entitlement(){
  if(ENT)return ENT;
  if(!PAY.paymentsReady)return ENT={active:false};
+ /* a signed-in session already knows the subscription: no Pi prompt needed */
+ try{const r=await fetch('/api/auth/me');const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
  const a=await ensureAuth();
  if(!a)return ENT={active:false};
  try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
@@ -3013,11 +3032,9 @@ function wipeWork(){
   try{
    if(!(await ensurePi())){ msg(T('مش قادر أوصل لـ Pi SDK. افتح التطبيق جوه متصفح Pi وجرّب تاني.','Could not reach the Pi SDK. Open the app inside Pi Browser and try again.'),true); return }
    let pending=null;
-   const a=await Pi.authenticate(['username'],function(p){pending=p});
+   const a=await Pi.authenticate(['username','payments'],function(p){pending=p});
    PI_AUTH=a;
-   if(pending&&pending.identifier&&pending.transaction&&pending.transaction.txid){
-    try{ await completeOnServer(pending.identifier,pending.transaction.txid); ENT=null }catch(e){}
-   }
+   if(pending)await handleIncomplete(pending);
    const token=a&&a.accessToken;
    if(!token){ msg(T('Pi مرجّعتش توكن. جرّب تاني.','Pi did not return an access token. Try again.'),true); return }
    const r=await post('/api/auth/pi',{accessToken:token});

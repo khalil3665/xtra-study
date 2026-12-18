@@ -1,5 +1,6 @@
 // Public config for the page: which tiers exist, whether the paywall is on,
 // and whether payments are wired up at all. No secrets here.
+// The network defaults to TESTNET. Mainnet needs PI_SANDBOX=false, written out.
 
 const { run, TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
 
@@ -13,7 +14,7 @@ async function main(req, res) {
   }));
   // The network is reported as it is, so nothing in the app or the page can
   // suggest real Pi is being taken while the app is on the test network.
-  const sandbox = process.env.PI_SANDBOX === 'true';
+  const sandbox = process.env.PI_SANDBOX !== 'false';
   return send(res, 200, {
     tiers: tiers,
     paywall: process.env.PAYWALL_ENABLED === 'true',

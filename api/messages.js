@@ -7,6 +7,9 @@
 // Responses are normalised to the Anthropic message shape the page already
 // understands: {content:[{type:'text',text}], stop_reason}.
 
+const auth = require('../lib/auth-core');
+const { getEntitlement } = require('../lib/pi-core');
+
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -28,6 +31,33 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Best-effort, per serverless instance: Vercel may run several instances, so
 // these limits are approximate. They stop a casual abuser, not a botnet.
 const buckets = new Map();
+
+// The page hides the exam and the mentors behind a subscription, but a page can
+// be edited. When the paywall is on, this is where it actually holds: no model
+// call happens without a signed-in session that has live time on it. With the
+// paywall off there is no store read at all.
+const PAYWALL = process.env.PAYWALL_ENABLED === 'true';
+
+async function paidAccess(req) {
+  if (!PAYWALL) return { ok: true };
+  if (!auth.ready()) return { ok: false, status: 503, message: 'الاشتراك مش متظبط على السيرفر لسه.' };
+  let sess = null;
+  try {
+    sess = await auth.currentSession(req);
+  } catch (e) {
+    return { ok: false, status: 503, message: 'مشكلة مؤقتة عندنا. جرّب تاني بعد شوية.' };
+  }
+  if (!sess) return { ok: false, status: 403, message: 'محتاج تسجيل دخول واشتراك نشط عشان تستخدم المذاكرة.' };
+  try {
+    const uid = sess.entUid || auth.accountUid(sess.uid);
+    const ent = await getEntitlement(uid);
+    if (ent && ent.active) return { ok: true };
+    if (ent && ent.configured === false) return { ok: false, status: 503, message: 'مخزن الاشتراكات مش متظبط.' };
+    return { ok: false, status: 403, message: 'محتاج اشتراك نشط عشان تستخدم المذاكرة.' };
+  } catch (e) {
+    return { ok: false, status: 503, message: 'مشكلة مؤقتة عندنا. جرّب تاني بعد شوية.' };
+  }
+}
 
 function clientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
@@ -277,6 +307,9 @@ module.exports = async function handler(req, res) {
   if (!body || typeof body !== 'object') {
     return send(res, 400, { error: { message: 'طلب غير صالح.' } });
   }
+
+  const paid = await paidAccess(req);
+  if (!paid.ok) return send(res, paid.status, { error: { message: paid.message } });
 
   const headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';
   const anthropicKey = headerKey || process.env.ANTHROPIC_API_KEY || '';
