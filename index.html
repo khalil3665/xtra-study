@@ -1991,7 +1991,7 @@ function renderTiers(){
 }
 function paintNet(){
  const n=$('#netNote');if(!n)return;
- if(PAY.loaded&&PAY.sandbox){n.hidden=false;n.textContent=PT('وضع التجربة (Testnet): الدفع بـ Test-Pi وملوش قيمة حقيقية. افتح التطبيق من sandbox.minepi.com.','Test mode (Testnet): payments use Test-Pi and have no real value. Open the app through sandbox.minepi.com.')}
+ if(PAY.loaded&&PAY.sandbox){n.hidden=false;n.textContent=PT('وضع التجربة (Testnet): الدفع بـ Test-Pi وملوش قيمة حقيقية.','Test mode (Testnet): payments use Test-Pi and have no real value.')}
  else n.hidden=true;
 }
 function paintSub(){
@@ -2011,7 +2011,7 @@ async function ensurePi(){
  }
  if(!inPi())return false;
  if(!PAY.loaded){try{await loadConfig()}catch(_){}}
- try{await Pi.init({version:'2.0',sandbox:PAY.loaded?!!PAY.sandbox:true});PI_READY=true;return true}catch(_){return false}
+ try{await Pi.init({version:'2.0',sandbox:PI_SANDBOX_ENV});PI_READY=true;return true}catch(_){return false}
 }
 async function ensureAuth(){
  if(PI_AUTH)return PI_AUTH;
@@ -2383,6 +2383,18 @@ function langDirective(){
 
 /* ---------- الطباعة والتنسيق ---------- */
 const PI_UA=/PiBrowser|Pi Browser/i.test(navigator.userAgent||'');
+/* Pi's sandbox is the desktop development environment: the app is loaded inside a
+   frame on sandbox.minepi.com and the SDK has to be told sandbox:true there. In Pi
+   Browser the app is opened directly on the production URL and the network comes
+   from the app's own registration, so the SDK must not be in sandbox mode there. */
+const PI_SANDBOX_ENV=(function(){
+ try{
+  if(PI_UA)return false;
+  if(window.top!==window.self)return true;
+  return /sandbox\.minepi\.com/i.test(String(document.referrer||''));
+ }catch(_){return true}
+})();
+const PI_CAN=PI_UA||PI_SANDBOX_ENV;
 const PRINT_HINT=PI_UA
  ?'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «حفظ نسخة للطباعة» وافتح الملف في متصفح الجهاز واطبع منه.'
  :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».';
@@ -2946,9 +2958,9 @@ function wipeWork(){
   const pib=document.getElementById('authPi'), pip=document.getElementById('authPiNote');
   if(pib){
    /* the SDK's sign-in only exists inside Pi Browser, so outside it the button says so instead of pretending */
-   pib.disabled=!PI_UA;
-   pib.setAttribute('aria-disabled',PI_UA?'false':'true');
-   if(pip)pip.textContent=PI_UA
+   pib.disabled=!PI_CAN;
+   pib.setAttribute('aria-disabled',PI_CAN?'false':'true');
+   if(pip)pip.textContent=PI_CAN
     ?T('هيطلب منك Pi توافق على اسم المستخدم بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username, then the account is verified on the server.')
     :T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
   }
@@ -3049,7 +3061,7 @@ function wipeWork(){
    msg(T('ما قدرتش أدخل بحساب Pi. جرّب تاني.','Could not sign in with Pi. Try again.'),true);
   }finally{
    busyPi=false;
-   const b2=document.getElementById('authPi'); if(b2)b2.disabled=!PI_UA;
+   const b2=document.getElementById('authPi'); if(b2)b2.disabled=!PI_CAN;
   }
  }
 
@@ -3099,10 +3111,10 @@ function wipeWork(){
    b.onclick=piSignIn;
   }
   const b=document.getElementById('piHero'), note=document.getElementById('piHeroNote');
-  if(b){ b.disabled=!PI_UA; b.setAttribute('aria-disabled',PI_UA?'false':'true') }
+  if(b){ b.disabled=!PI_CAN; b.setAttribute('aria-disabled',PI_CAN?'false':'true') }
   if(note){
-   note.textContent=PI_UA?'':T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
-   note.style.display=PI_UA?'none':'';
+   note.textContent=PI_CAN?'':T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
+   note.style.display=PI_CAN?'none':'';
   }
  }
 
