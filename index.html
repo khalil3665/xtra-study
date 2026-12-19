@@ -1595,24 +1595,34 @@ body .hero .chip{color:#fff!important;background:rgba(255,255,255,.18)!important
 :root[data-theme="dark"]{--mute:#aba6c9}
 
 /* the letter on an answer: a solid chip, never white on white */
-body .lt{background:color-mix(in srgb,var(--brand) 14%,var(--card))!important;color:color-mix(in srgb,var(--brand) 68%,#000)!important;border-color:transparent!important}
-body .opt.ok .lt,body .xr-row.ok .lt{background:rgba(255,255,255,.94)!important;color:#0a6b45!important}
-body .opt.bad .lt,body .xr-row.bad .lt{background:rgba(255,255,255,.94)!important;color:#9b1c16!important}
+/* these three follow the theme: a fixed dark green or violet would sink into the dark card */
+body .lt{background:color-mix(in srgb,var(--brand) 14%,var(--card))!important;color:color-mix(in srgb,var(--brand) 55%,var(--ink))!important;border-color:transparent!important}
+body .opt.ok .lt,body .xr-row.ok .lt{background:color-mix(in srgb,var(--ok) 16%,var(--card))!important;color:color-mix(in srgb,var(--ok) 55%,var(--ink))!important}
+body .opt.bad .lt,body .xr-row.bad .lt{background:color-mix(in srgb,var(--bad) 14%,var(--card))!important;color:color-mix(in srgb,var(--bad) 55%,var(--ink))!important}
 /* the tick and the cross */
-body .mk{color:#0a6b45!important}
-body .xr-row.bad .mk,body .opt.bad .mk{color:#9b1c16!important}
+body .mk,body .opt.ok .mk,body .xr-row.ok .mk{color:color-mix(in srgb,var(--ok) 55%,var(--ink))!important}
+body .xr-row.bad .mk,body .opt.bad .mk{color:color-mix(in srgb,var(--bad) 55%,var(--ink))!important}
 /* the destructive wipe label */
-body #wipeBtn{color:#a3231d!important}
+body #wipeBtn{color:color-mix(in srgb,var(--bad) 65%,var(--ink))!important}
 /* footer and legal lines */
 body .foot,body .foot a,body .legal a{color:color-mix(in srgb,var(--ink2) 88%,var(--bg))!important;opacity:1!important}
 
 /* the dimmed answers in the result sheet were the last text under 4.5:1 */
 body .opt.locked{opacity:.8!important}
-body .opt.locked .lt{background:#e8e3fb!important;color:#4a24d6!important}
+body .opt.locked .lt{background:color-mix(in srgb,var(--brand) 20%,var(--card))!important;color:color-mix(in srgb,var(--brand) 45%,var(--ink))!important}
 /* the tick and the cross, at full weight rather than the pale state colour */
 body .opt.ok .mk,body .xr-row.ok .mk{color:#0a6b45!important}
 body .opt.bad .mk,body .xr-row.bad .mk{color:#9b1c16!important}
-body .opt.locked .mk{color:#075136!important}
+body .opt.locked .mk{color:color-mix(in srgb,var(--ok) 45%,var(--ink))!important}
+
+/* small brand-coloured labels need a lighter violet on the dark card */
+:root{--brand-lift:var(--brand)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--brand-lift:#ab95ff}}
+:root[data-theme="dark"]{--brand-lift:#ab95ff}
+body .eyebrow,body .qnum,body .xr-b-pct,body .xr-b b,body .tag,body .stepnum{color:var(--brand-lift)!important}
+html body .eyebrow,html body .idx,html body .qnum,html body .xr-b-pct,html body .tag,
+html body #sumOut h3,html body #sumOut b,html body #examOut b,html body #sumOut .idx{color:var(--brand-lift)!important}
+body #exam .eyebrow,body #sum .eyebrow,body #up .eyebrow,body #mentor .eyebrow,body .card .eyebrow{color:var(--brand-lift)!important}
 
 </style>
 </head>
