@@ -53,6 +53,10 @@
     {
       "source": "/api/owner/([^/]+)",
       "destination": "/api/owner?p=$1"
+    },
+    {
+      "source": "/api/auth/logout",
+      "destination": "/api/auth/account?action=logout"
     }
   ],
   "crons": [

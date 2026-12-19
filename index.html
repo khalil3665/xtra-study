@@ -5528,7 +5528,7 @@ window.XSCode=function(code,after){
      var pass=(document.getElementById('xsRecPass')||{}).value||'';
      if(!email.trim()||!code.trim()||!pass){message(m,T('اكتب الإيميل والكود وكلمة السر الجديدة.','Fill in the email, the code and the new password.'),true);return}
      go.disabled=true;message(m,T('بنجرب...','Checking...'));
-     var r=await post('/api/auth/recover',{email:email,code:code,password:pass});
+     var r=await post('/api/auth/account',{action:'recover',email:email,code:code,password:pass});
      go.disabled=false;
      if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّر كلمة السر دلوقتي. جرّب تاني.','Could not change the password now. Try again.'),true);return}
      window.XSSheet.close();
@@ -5608,7 +5608,7 @@ window.XSCode=function(code,after){
      var nxt=(document.getElementById('xsPwNew')||{}).value||'';
      if(!cur||!nxt){message(m,T('اكتب كلمة السر الحالية والجديدة.','Fill in the current and the new password.'),true);return}
      go.disabled=true;message(m,T('بغيّر...','Changing...'));
-     var r=await post('/api/auth/password',{current:cur,next:nxt});
+     var r=await post('/api/auth/account',{action:'password',current:cur,next:nxt});
      go.disabled=false;
      if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّرها دلوقتي. جرّب تاني.','Could not change it now. Try again.'),true);return}
      message(m,T('اتغيرت ✓ كلمة السر الجديدة شغالة من دلوقتي.','Changed ✓ The new password works from now on.'));
@@ -5635,7 +5635,7 @@ window.XSCode=function(code,after){
     b.appendChild(go);b.appendChild(m);
     go.onclick=async function(){
      go.disabled=true;message(m,T('بجهّز الكود...','Making the code...'));
-     var res=await post('/api/auth/recovery',{});
+     var res=await post('/api/auth/account',{action:'recovery'});
      go.disabled=false;
      if(!res.ok){message(m,(res.data&&res.data.error&&res.data.error.message)||T('مش عارف أعمل الكود دلوقتي. جرّب تاني.','Could not make the code now. Try again.'),true);return}
      window.XSSheet.close();

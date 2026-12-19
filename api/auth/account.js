@@ -1,0 +1,127 @@
+// Everything an email account can do to itself, in one function.
+// A Hobby deployment may hold twelve serverless functions and the app already
+// had twelve, so the account actions share this one: the body carries an
+// "action" field and the code below answers that action only.
+//
+//   recover   no session: email + recovery code + new password -> signs in
+//   password  session: current password + new password
+//   recovery  session: makes a fresh recovery code and returns it once
+//   logout    session: ends it
+//
+// There is no email delivery in this app, so the way back into an account is a
+// recovery code the student was shown once at signup. Only its hash is stored.
+
+const { run, send, readBody, clientIp, limiterHit, limiterCount } = require('../../lib/pi-core');
+const auth = require('../../lib/auth-core');
+
+const TRIES_PER_IP = 20;
+const WINDOW_MS = 60 * 60 * 1000;
+
+function notReady(res) {
+  return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+}
+
+async function recover(req, res, body) {
+  const ip = clientIp(req);
+  if (limiterCount('recover', ip, WINDOW_MS) >= TRIES_PER_IP) {
+    return send(res, 429, { error: { message: 'محاولات كتير. استنى شوية وجرّب تاني.' } }, { 'retry-after': '900' });
+  }
+
+  const email = auth.normalizeEmail(body && body.email);
+  const code = String((body && body.code) || '');
+  const password = String((body && body.password) || '');
+  if (!auth.validEmail(email)) return send(res, 400, { error: { message: 'اكتب إيميل صحيح.' } });
+  if (auth.normalizeCode(code).length < 8) return send(res, 400, { error: { message: 'اكتب كود الاسترجاع كامل.' } });
+  if (password.length < auth.MIN_PASSWORD) {
+    return send(res, 400, { error: { message: 'كلمة السر الجديدة لازم ' + auth.MIN_PASSWORD + ' حروف أو أكتر.' } });
+  }
+
+  const rec = await auth.findAccount(email);
+  const wrong = { error: { message: 'الإيميل أو كود الاسترجاع مش صح.' } };
+  if (!rec) {
+    limiterHit('recover', ip, WINDOW_MS);
+    return send(res, 401, wrong);
+  }
+  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
+  if (!rec.recHash) {
+    return send(res, 409, { error: { message: 'الحساب ده اتعمل قبل ما كودات الاسترجاع توجد. ادخل بكلمة السر بتاعتك، وبعدها اعمل كود من الإعدادات.' } });
+  }
+  if (!auth.checkRecovery(code, rec)) {
+    limiterHit('recover', ip, WINDOW_MS);
+    await auth.noteFailure(rec);
+    return send(res, 401, wrong);
+  }
+
+  const saved = await auth.setPassword(rec, password);
+  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  const fresh = await auth.issueRecovery(saved);
+
+  const sess = await auth.startSession(saved);
+  if (!sess) return send(res, 502, { error: { message: 'كلمة السر اتغيرت، بس الجلسة مش اتفتحت. سجّل الدخول.' } });
+  res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
+  return send(res, 200, { signedIn: true, email: saved.email, recovery: fresh || null });
+}
+
+async function password(req, res, body) {
+  const sess = await auth.currentSession(req);
+  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  if ((sess.kind || 'email') !== 'email') {
+    return send(res, 400, { error: { message: 'حساب Pi مالوش كلمة سر هنا. الدخول بيتم من Pi.' } });
+  }
+
+  const current = String((body && body.current) || '');
+  const next = String((body && body.next) || '');
+  if (!current) return send(res, 400, { error: { message: 'اكتب كلمة السر الحالية.' } });
+  if (next.length < auth.MIN_PASSWORD) {
+    return send(res, 400, { error: { message: 'كلمة السر الجديدة لازم ' + auth.MIN_PASSWORD + ' حروف أو أكتر.' } });
+  }
+
+  const rec = await auth.findAccount(sess.email || '');
+  if (!rec) return send(res, 401, { error: { message: 'الحساب مش موجود.' } });
+  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
+  if (!auth.checkPassword(current, rec)) {
+    await auth.noteFailure(rec);
+    return send(res, 401, { error: { message: 'كلمة السر الحالية مش صح.' } });
+  }
+
+  const saved = await auth.setPassword(rec, next);
+  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  return send(res, 200, { ok: true });
+}
+
+async function recovery(req, res) {
+  const sess = await auth.currentSession(req);
+  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  if ((sess.kind || 'email') !== 'email') {
+    return send(res, 400, { error: { message: 'حساب Pi بيرجع من Pi نفسه، مش بكود.' } });
+  }
+  const rec = await auth.findAccount(sess.email || '');
+  if (!rec) return send(res, 401, { error: { message: 'الحساب مش موجود.' } });
+  const code = await auth.issueRecovery(rec);
+  if (!code) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  return send(res, 200, { recovery: code });
+}
+
+async function logout(req, res) {
+  let ended = false;
+  try { ended = await auth.endSession(req); } catch (e) { /* the cookie is cleared below either way */ }
+  res.setHeader('set-cookie', auth.clearCookieHeader());
+  return send(res, 200, { signedIn: false, ended: ended });
+}
+
+async function main(req, res) {
+  if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
+  const body = readBody(req);
+  const url = String((req && req.url) || '');
+  const fromQuery = /[?&](?:action|a)=([a-z]+)/.exec(url);
+  const action = String((body && body.action) || (fromQuery ? fromQuery[1] : '')).toLowerCase();
+
+  if (action === 'logout') return logout(req, res);
+  if (!auth.ready()) return notReady(res);
+  if (action === 'recover') return recover(req, res, body);
+  if (action === 'password') return password(req, res, body);
+  if (action === 'recovery') return recovery(req, res);
+  return send(res, 400, { error: { message: 'action مش معروف.' } });
+}
+
+module.exports = function handler(req, res) { return run(res, () => main(req, res)); };
