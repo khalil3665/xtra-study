@@ -1624,6 +1624,17 @@ html body .eyebrow,html body .idx,html body .qnum,html body .xr-b-pct,html body 
 html body #sumOut h3,html body #sumOut b,html body #examOut b,html body #sumOut .idx{color:var(--brand-lift)!important}
 body #exam .eyebrow,body #sum .eyebrow,body #up .eyebrow,body #mentor .eyebrow,body .card .eyebrow{color:var(--brand-lift)!important}
 
+/* ---------- 8. the answer states say the same thing in colour as in the tick ---------- */
+/* his pick is red when it is wrong and green when it is right; the right answer is always green,
+   so the two lines never read the same */
+body .xr-val.good{color:color-mix(in srgb,var(--ok) 62%,var(--ink))!important;font-weight:800}
+body .xr-val.wrong{color:color-mix(in srgb,var(--bad) 62%,var(--ink))!important;font-weight:800}
+body .xr-val.none{color:var(--mute)!important;font-weight:800}
+body .xr-row.ok{border-inline-start-color:color-mix(in srgb,var(--ok) 70%,var(--card))!important}
+body .xr-row.bad{border-inline-start-color:color-mix(in srgb,var(--bad) 70%,var(--card))!important}
+body .xr-row.ok .xr-mk{color:color-mix(in srgb,var(--ok) 55%,var(--ink))!important}
+body .xr-row.bad .xr-mk{color:color-mix(in srgb,var(--bad) 55%,var(--ink))!important}
+
 </style>
 </head>
 <body>
@@ -3911,8 +3922,8 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   });
  }
 
- function line(label,text,cls){
-  return h('div',{class:'xr-line'+(cls?' '+cls:'')},h('span',{class:'xr-lab'},label),h('span',{class:'xr-val'},text));
+ function line(label,text,cls,valCls){
+  return h('div',{class:'xr-line'+(cls?' '+cls:'')},h('span',{class:'xr-lab'},label),h('span',{class:'xr-val'+(valCls?' '+valCls:'')},text));
  }
 
  function rowEl(row){
@@ -3931,8 +3942,8 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
    return box;
   }
-  box.append(line(T('إجابتك: ','Your answer: '),row.picked!=null?row.chosen:T('ما جاوبتش.','Left unanswered.')));
-  box.append(line(T('الصح: ','Correct: '),row.correct));
+  box.append(line(T('إجابتك: ','Your answer: '),row.picked!=null?row.chosen:T('ما جاوبتش.','Left unanswered.'),'',row.ok===true?'good':(row.picked!=null?'wrong':'none')));
+  box.append(line(T('الصح: ','Correct: '),row.correct,'','good'));
   if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
   return box;
  }
