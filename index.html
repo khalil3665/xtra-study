@@ -1146,6 +1146,359 @@ body.ob-open .guide{display:none}
 .nudge p b{color:var(--ink);font-weight:800}
 .nd-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .nd-acts .btn{padding:9px 16px;font-size:13.5px}
+/* ======================================================================
+   craft pass — one accent, real surfaces, motion with a reason.
+   Layered last so it settles the colour system: violet for action,
+   gold for the Pi/magic moments, emerald and rose only for right/wrong.
+   ====================================================================== */
+:root{
+ --tile-acc:109,78,255;
+ --tile-r:14px;
+ --tile-ink:var(--ink);
+ --tile-ink2:var(--ink2);
+ --tile-m1:var(--card); --tile-m2:var(--surface); --tile-m3:var(--bg);
+ --gold-1:#ffd27a; --gold-2:#f0a71b; --gold-ink:#2a1800;
+ --ease:cubic-bezier(.22,.61,.36,1);
+ --ease-spring:cubic-bezier(.34,1.42,.64,1);
+ --focus:0 0 0 4px color-mix(in srgb,var(--brand) 18%,transparent);
+ --lift:0 1px 2px rgba(24,18,60,.06),0 12px 26px -20px rgba(40,25,110,.6);
+ --lift-hi:0 1px 2px rgba(24,18,60,.08),0 20px 36px -22px rgba(40,25,110,.65);
+}
+
+/* ---------- 1. hero: the one deep surface in the app ---------- */
+.hero{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:
+  radial-gradient(120% 130% at 108% -30%,rgba(255,255,255,.30),rgba(255,255,255,0) 52%),
+  radial-gradient(90% 120% at -20% 120%,rgba(240,167,27,.42),rgba(240,167,27,0) 62%),
+  radial-gradient(70% 90% at 88% 118%,rgba(168,85,247,.55),rgba(168,85,247,0) 70%),
+  linear-gradient(152deg,#5b3df5 0%,#6b3ffa 38%,#7c3ff2 66%,#9b3fe0 100%);
+ color:#fff;
+ border:0!important;
+ box-shadow:0 2px 3px rgba(30,15,90,.18),0 26px 48px -30px rgba(50,25,150,.85),inset 0 1px 0 rgba(255,255,255,.28)!important;
+}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background:
+  linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 34%),
+  repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 1px,rgba(255,255,255,0) 1px 9px);
+ opacity:.9}
+.hero:after{content:"";position:absolute;z-index:-1;inset-inline-end:-70px;top:-90px;width:230px;height:230px;border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.28),rgba(255,255,255,0) 68%)}
+.hero .brandrow h1{color:#fff}
+.hero .brandrow h1 .wordmark{color:#fff;filter:drop-shadow(0 1px 1px rgba(30,10,80,.35))}
+.hero .brandrow h1 span{color:rgba(255,255,255,.84)}
+.hero .mark{filter:drop-shadow(0 8px 16px rgba(20,8,60,.45))}
+.hero p{display:block!important;color:rgba(255,255,255,.92)!important;font-size:14.5px;line-height:1.9;margin-top:12px;max-width:46ch;text-shadow:0 1px 1px rgba(30,10,80,.25)}
+.hero .pills{display:flex!important;margin-top:14px}
+.hero .pill{background:rgba(255,255,255,.15)!important;border:1px solid rgba(255,255,255,.30)!important;color:#fff!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.30);backdrop-filter:blur(6px);font-weight:700}
+/* header actions become glass on the gradient */
+.hero .hbtn{
+ --tile-acc:255,255,255;
+ background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.09))!important;
+ color:#fff!important;
+ border:1px solid rgba(255,255,255,.26)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 6px 14px -12px rgba(10,4,40,.6)!important;
+ backdrop-filter:blur(8px);
+}
+.hero .hbtn:hover{background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.14))!important;color:#fff!important;border-color:rgba(255,255,255,.42)!important}
+.hero .hbtn::before{opacity:0!important}
+.hero .hbtn::after{display:none!important}
+.hero #langSwitch .lcode{background:rgba(255,255,255,.92);color:#4a24d6;font-weight:800}
+/* the Pi call to action: gold on the gradient, quiet glass when it cannot work here */
+.hero #piHeroWrap{margin-top:16px}
+body #piHero,body #piHero.pigold{
+ color:var(--gold-ink)!important;
+ text-shadow:none!important;
+ background:linear-gradient(180deg,var(--gold-1) 0%,#ffc247 46%,var(--gold-2) 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(120,70,0,.22),0 12px 26px -14px rgba(90,50,0,.6),0 2px 4px rgba(60,30,0,.25)!important;
+ font-weight:800;letter-spacing:.1px;
+}
+body #piHero::before,body #piHero.pigold::before{background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(255,255,255,.25) 30%,rgba(255,255,255,.65))!important}
+body #piHero:active,body #piHero.pigold:active{transform:translateY(1px);box-shadow:inset 0 3px 8px rgba(110,60,0,.35),0 4px 10px -8px rgba(60,30,0,.5)!important}
+body #piHero[disabled],body #piHero.pigold[disabled]{
+ color:rgba(255,255,255,.80)!important;
+ background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.10))!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.28)!important;
+ border:1px solid rgba(255,255,255,.24)!important;
+}
+body #piHero[disabled]::before,body #piHero.pigold[disabled]::before{background:linear-gradient(160deg,rgba(255,255,255,.5),rgba(255,255,255,.12))!important}
+body #piHero[disabled]::after,body #piHero.pigold[disabled]::after{display:none!important}
+body #piHeroNote{color:rgba(255,255,255,.72)!important;font-size:12px!important;font-weight:600;margin-top:8px!important;text-shadow:0 1px 1px rgba(30,10,80,.25)}
+
+/* ---------- 2. surfaces: porcelain for everything secondary ---------- */
+body .hbtn,body .btn.ghost,body .opt,body .mbtn,body .fcard,body .lnk,
+body nav.steps button,body .sheetx,body .guide .x,body .authnote .x,body .savedbar .lnk{
+ background:linear-gradient(180deg,var(--card) 0%,var(--surface) 100%)!important;
+ color:var(--ink)!important;
+ border:1px solid var(--line)!important;
+ box-shadow:inset 0 1px 0 var(--rim),var(--lift)!important;
+}
+body .hbtn::before,body .btn.ghost::before,body .opt::before,body .mbtn::before,body .fcard::before,
+body nav.steps button::before,body .sheetx::before,body .guide .x::before,body .authnote .x::before{
+ background:linear-gradient(170deg,rgba(var(--tile-acc),.42),rgba(var(--tile-acc),.10) 46%,rgba(var(--tile-acc),.26))!important;
+}
+body .hbtn::after,body .btn.ghost::after,body .opt::after,body .mbtn::after,body .fcard::after,
+body nav.steps button::after,body .sheetx::after,body .guide .x::after,body .authnote .x::after{display:none!important}
+body .hbtn:hover,body .btn.ghost:hover,body .mbtn:hover,body .fcard:hover{
+ background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--brand) 7%,var(--surface)))!important;
+ border-color:color-mix(in srgb,var(--brand) 34%,var(--line))!important;
+ color:var(--brand)!important;
+ transform:translateY(-1px);
+ box-shadow:inset 0 1px 0 var(--rim),var(--lift-hi)!important;
+}
+body .hbtn:active,body .btn.ghost:active,body .opt:active,body .mbtn:active,body .fcard:active,body nav.steps button:active{
+ transform:translateY(1px) scale(.995);
+ box-shadow:inset 0 2px 6px rgba(24,18,60,.16),0 1px 2px rgba(24,18,60,.06)!important;
+}
+
+/* ---------- 3. the primary action: violet, lit, and it presses ---------- */
+body .btn:not(.ghost){
+ --tile-acc:109,78,255;
+ color:#fff!important;
+ background:linear-gradient(180deg,#7d5bff 0%,#6034f5 52%,#4a22d4 100%)!important;
+ border:0!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -3px 0 rgba(0,0,0,.20),0 12px 24px -14px rgba(72,34,212,.75),0 2px 4px rgba(50,20,160,.22)!important;
+}
+body .btn:not(.ghost)::before{background:linear-gradient(160deg,rgba(255,255,255,.85),rgba(255,255,255,.16) 28%,rgba(255,255,255,.42) 74%,rgba(255,255,255,.7))!important}
+body .btn:not(.ghost)::after{opacity:.34!important}
+body .btn:not(.ghost):hover{filter:brightness(1.07);transform:translateY(-1px);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.18),0 18px 30px -16px rgba(72,34,212,.8)!important}
+body .btn:not(.ghost):active{transform:translateY(1px) scale(.996);filter:none;
+ box-shadow:inset 0 3px 9px rgba(20,5,70,.45),inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px -6px rgba(50,20,160,.5)!important}
+body .btn:disabled{opacity:.5!important;filter:none!important;transform:none!important}
+
+/* ---------- 4. the step rail: one quiet control, one violet pill ---------- */
+nav.steps{background:linear-gradient(180deg,var(--card),var(--surface))!important;border:1px solid var(--line)!important;
+ box-shadow:inset 0 1px 0 var(--rim),var(--lift)!important;padding:5px!important;gap:4px!important}
+body nav.steps button{
+ background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;
+ color:var(--mute)!important;font-weight:800;letter-spacing:0;
+}
+body nav.steps button::before,body nav.steps button::after{display:none!important}
+body nav.steps button:hover{background:color-mix(in srgb,var(--brand) 7%,transparent)!important;color:var(--brand)!important;border-color:transparent!important}
+body nav.steps button.on{
+ background:linear-gradient(180deg,#7d5bff,#5b30ee 60%,#4a22d4)!important;
+ color:#fff!important;border-color:transparent!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 20px -12px rgba(72,34,212,.75)!important;
+ animation:navPop .34s var(--ease-spring) both;
+}
+body nav.steps button.on::before{display:block!important;background:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.2) 40%,rgba(255,255,255,.55))!important}
+body nav.steps button .n{background:transparent!important;border:1px solid var(--line)!important;color:var(--mute)!important;transition:.2s var(--ease)}
+body nav.steps button.on .n{background:rgba(255,255,255,.22)!important;border-color:transparent!important;color:#fff!important}
+body nav.steps button:hover .n{border-color:color-mix(in srgb,var(--brand) 40%,var(--line))!important;color:var(--brand)!important}
+@keyframes navPop{0%{transform:scale(.94)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+/* ---------- 5. the upload box: light, inviting, alive on drag ---------- */
+body .drop{
+ --tile-acc:109,78,255;
+ border:1.5px dashed color-mix(in srgb,var(--brand) 42%,transparent)!important;
+ outline:0!important;
+ border-radius:20px!important;
+ color:var(--mute)!important;
+ background:
+  radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--brand) 8%,transparent),transparent 62%),
+  linear-gradient(180deg,var(--card),var(--surface))!important;
+ box-shadow:inset 0 1px 0 var(--rim),var(--lift)!important;
+ transition:border-color .2s var(--ease),background .2s var(--ease),transform .18s var(--ease),box-shadow .2s var(--ease)!important;
+}
+body .drop::before{display:none!important}
+body .drop::after{display:none!important}
+body .drop:hover,body .drop.over{
+ border-color:var(--brand)!important;
+ background:
+  radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--brand) 14%,transparent),transparent 66%),
+  linear-gradient(180deg,var(--card),var(--surface))!important;
+ transform:translateY(-2px);
+ box-shadow:inset 0 1px 0 var(--rim),0 18px 32px -22px rgba(72,34,212,.6)!important;
+}
+body .drop.over{transform:translateY(-3px) scale(1.006)}
+body .drop .ico{
+ background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--brand) 6%,var(--surface)))!important;
+ border:1px solid color-mix(in srgb,var(--brand) 20%,var(--line))!important;
+ box-shadow:0 10px 20px -14px rgba(72,34,212,.65),inset 0 1px 0 var(--rim)!important;
+ transition:transform .22s var(--ease-spring),box-shadow .22s var(--ease)!important;
+}
+body .drop:hover .ico,body .drop.over .ico{transform:translateY(-2px) scale(1.05);box-shadow:0 16px 26px -14px rgba(72,34,212,.7),inset 0 1px 0 var(--rim)!important}
+body .drop b{color:var(--ink)!important;letter-spacing:.1px}
+body .drop .chip,body .chip{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink2)!important;box-shadow:inset 0 1px 0 var(--rim)}
+
+/* ---------- 6. answers: porcelain until you choose, then colour means something ---------- */
+body .opt{
+ border:1.5px solid var(--line)!important;
+ border-radius:14px!important;
+ background:linear-gradient(180deg,var(--card),var(--surface))!important;
+ color:var(--ink)!important;
+ box-shadow:inset 0 1px 0 var(--rim),0 1px 2px rgba(24,18,60,.05)!important;
+}
+body .opt::before,body .opt::after{display:none!important}
+body .opt:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--line))!important;
+ background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--brand) 6%,var(--surface)))!important;transform:translateY(-1px)}
+body .opt .lt{background:var(--brand-soft)!important;border:1px solid color-mix(in srgb,var(--brand) 20%,transparent)!important;color:var(--brand)!important;box-shadow:none!important}
+body .opt.locked{opacity:.55}
+body .opt.ok,body .opt.bad{opacity:1}
+body .opt.ok{border-color:var(--ok)!important;background:linear-gradient(180deg,color-mix(in srgb,var(--ok) 10%,var(--card)),var(--ok-soft))!important;
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 14%,transparent),inset 0 1px 0 var(--rim)!important}
+body .opt.bad{border-color:var(--bad)!important;background:linear-gradient(180deg,color-mix(in srgb,var(--bad) 9%,var(--card)),var(--bad-soft))!important;
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 13%,transparent),inset 0 1px 0 var(--rim)!important}
+body .opt.ok .lt{background:var(--ok)!important;border-color:transparent!important;color:#fff!important}
+body .opt.bad .lt{background:var(--bad)!important;border-color:transparent!important;color:#fff!important}
+body .opt.ok .mk{color:var(--ok)!important}
+body .opt.bad .mk{color:var(--bad)!important}
+body .opt.ok{animation:optIn .3s var(--ease-spring) both}
+body .opt.bad{animation:shake .34s var(--ease) both}
+@keyframes optIn{0%{transform:scale(.985)}60%{transform:scale(1.006)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}60%{transform:translateX(3px)}80%{transform:translateX(-1px)}}
+
+/* ---------- 7. one accent for structure, not five ---------- */
+body .sec,body .mbtn{--c:var(--brand)}
+body #sum,body #exam,body #mentor{--c:var(--brand)}
+body .sec{border-inline-start:3px solid color-mix(in srgb,var(--brand) 55%,transparent)!important;background:linear-gradient(180deg,var(--surface),var(--card))!important}
+body .sec h4 .idx{color:var(--brand)!important;background:var(--brand-soft)!important}
+body #exam .eyebrow,body #mentor .eyebrow,body #sum .eyebrow{color:var(--brand)!important;background:var(--brand-soft)!important}
+body .term b{color:var(--brand)!important}
+body .term,body .tip{border-radius:14px!important}
+body .sumhead{background:linear-gradient(135deg,#6b3ffa,#9b3fe0)!important;box-shadow:0 18px 34px -26px rgba(72,34,212,.8),inset 0 1px 0 rgba(255,255,255,.28)!important}
+body .card,body .qcard{border-radius:20px!important;box-shadow:inset 0 1px 0 var(--rim),var(--lift)!important}
+body .card h2{letter-spacing:-.1px}
+
+/* ---------- 8. the score: a ring you can read at a glance ---------- */
+.score{gap:10px!important;padding:9px 12px!important;border-radius:18px!important}
+.score .ring{position:relative;flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center}
+.score .ring svg{position:absolute;inset:0;width:44px;height:44px;transform:rotate(-90deg)}
+.score .ring .trk{fill:none;stroke:var(--brand-soft);stroke-width:4}
+.score .ring .fil{fill:none;stroke:url(#xg);stroke-width:4;stroke-linecap:round;
+ stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .55s var(--ease)}
+.score .ring b{position:relative;font-size:11.5px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.score .val{font-variant-numeric:tabular-nums;font-size:14.5px!important}
+.score .val.pop{animation:valPop .42s var(--ease-spring) both}
+@keyframes valPop{0%{transform:scale(.86);opacity:.6}55%{transform:scale(1.09)}100%{transform:scale(1);opacity:1}}
+.score .bar{height:6px!important;background:color-mix(in srgb,var(--brand) 12%,transparent)!important}
+.score .bar i{background:linear-gradient(90deg,var(--brand),var(--brand2))!important;box-shadow:0 0 10px -2px color-mix(in srgb,var(--brand) 60%,transparent)}
+.score.done{border-color:color-mix(in srgb,var(--brand) 34%,var(--line))!important;
+ box-shadow:inset 0 1px 0 var(--rim),0 14px 30px -22px rgba(72,34,212,.7)!important}
+/* the sparkle when a run lands well */
+.spark{position:absolute;inset:0;pointer-events:none;z-index:2}
+.spark i{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;
+ background:var(--gold-1);box-shadow:0 0 8px 1px rgba(240,167,27,.7);
+ animation:sparkOut .9s var(--ease) forwards}
+@keyframes sparkOut{
+ 0%{transform:translate(-50%,-50%) scale(.2);opacity:0}
+ 18%{opacity:1}
+ 100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35);opacity:0}
+}
+
+/* ---------- 9. motion: entrances that stagger, one press physics ---------- */
+@keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.screen-in{animation:screenIn .34s var(--ease) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.995)}to{opacity:1;transform:none}}
+#up>.card,#sum .card,#sum .sec,#examOut>*{animation:cardIn .42s var(--ease) both}
+#sum .card:nth-child(1),#examOut>:nth-child(1){animation-delay:.02s}
+#sum .sec:nth-child(2),#examOut>:nth-child(2){animation-delay:.06s}
+#sum .sec:nth-child(3),#examOut>:nth-child(3){animation-delay:.1s}
+#sum .sec:nth-child(4),#examOut>:nth-child(4){animation-delay:.14s}
+#sum .sec:nth-child(5),#examOut>:nth-child(5){animation-delay:.18s}
+#sum .sec:nth-child(6),#examOut>:nth-child(6){animation-delay:.22s}
+#examOut>:nth-child(7){animation-delay:.26s}
+#examOut>:nth-child(8){animation-delay:.3s}
+#examOut>:nth-child(9){animation-delay:.34s}
+#examOut>:nth-child(n+10){animation-delay:.36s}
+@media(prefers-reduced-motion:reduce){
+ .screen-in,#up>.card,#sum .card,#sum .sec,#examOut>*,.score .val.pop,body .opt.ok,body .opt.bad,body nav.steps button.on{animation:none!important}
+ .spark{display:none!important}
+ .score .ring .fil{transition:none!important}
+}
+
+/* ---------- 10. small type and state polish ---------- */
+.eyebrow{letter-spacing:.5px;font-weight:800;text-transform:none}
+.card h2,.sumhead h2,.qcard .qtext{letter-spacing:-.15px}
+.msg{line-height:1.7}
+.spin{border-color:color-mix(in srgb,var(--brand) 30%,transparent);border-top-color:var(--brand);width:16px;height:16px}
+body .savedbar{background:linear-gradient(180deg,var(--card),var(--surface))!important;border:1px solid var(--line)!important;box-shadow:inset 0 1px 0 var(--rim),var(--lift)!important}
+body .savedbar .lnk{color:var(--bad)!important}
+body .xtoast{background:linear-gradient(180deg,rgba(26,20,52,.97),rgba(17,13,36,.98))!important;
+ box-shadow:0 18px 34px -18px rgba(10,5,30,.8),inset 0 1px 0 rgba(255,255,255,.14)!important}
+button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0!important;box-shadow:var(--focus)!important}
+
+/* ---------- craft pass, second look: spacing and the rail ---------- */
+.hero{padding:20px 18px 18px!important;gap:0!important}
+.hero .brandrow{margin-bottom:2px}
+.hero p{font-size:14px!important;line-height:1.8!important;max-width:44ch}
+.hero .pills{gap:6px!important;margin-top:12px!important}
+.hero .pill{font-size:12px;padding:5px 11px}
+#piHeroWrap{flex:0 0 auto!important;margin:14px 0 0!important}
+body #piHero{margin:0!important;min-height:52px}
+.hero .hrow{margin-top:12px}
+body nav.steps button:not(.on){
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--mute)!important;
+}
+body nav.steps button:not(.on)::before,body nav.steps button:not(.on)::after{display:none!important}
+body nav.steps button:not(.on) .n{background:transparent!important;border:1px solid var(--line)!important;color:var(--mute)!important}
+body nav.steps button:not(.on):hover{background:color-mix(in srgb,var(--brand) 8%,transparent)!important;color:var(--brand)!important}
+body nav.steps button:not(.on):hover .n{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))!important;color:var(--brand)!important}
+.score .bar{display:none!important}
+.score .ring{width:46px;height:46px}
+.score .ring svg{width:46px;height:46px}
+.score .ring .fil{stroke:var(--brand)}
+.score .val{font-size:15px!important}
+
+/* ---------- craft pass, third look: tighter answers, calmer score ---------- */
+body .opt{padding:11px 12px!important;min-height:0!important;border-radius:13px!important;margin:7px 0!important}
+body .opt .lt{width:26px;height:26px;border-radius:9px}
+body .opt .mk{font-size:15px}
+.score{gap:11px!important;padding:8px 12px!important}
+.score .val{font-size:14.5px!important;letter-spacing:-.1px}
+.score .ring b{font-size:11px}
+.qcard{padding:16px!important}
+.qhead{gap:8px!important;margin-bottom:6px!important}
+.qnum{width:26px!important;height:26px!important;border-radius:9px!important;background:var(--brand-soft)!important;color:var(--brand)!important;font-size:12.5px!important}
+.exp{border-radius:12px!important;border-inline-start:3px solid var(--brand)!important;background:color-mix(in srgb,var(--brand) 7%,var(--card))!important}
+
+/* ---------- craft pass, fourth look: the result moment, mentor cards, loading ---------- */
+/* the score sheet that appears when you leave an exam: one deep panel, the number big */
+body .xr{padding:14px!important}
+body .xr-head{
+ background:
+  radial-gradient(120% 130% at 110% -20%,rgba(255,255,255,.26),rgba(255,255,255,0) 55%),
+  radial-gradient(90% 110% at -10% 110%,rgba(240,167,27,.34),rgba(240,167,27,0) 62%),
+  linear-gradient(152deg,#5b3df5 0%,#6f3ff7 46%,#9b3fe0 100%)!important;
+ border:0!important;border-radius:20px!important;padding:20px 16px 18px!important;margin-bottom:14px!important;
+ box-shadow:0 18px 36px -26px rgba(50,25,150,.9),inset 0 1px 0 rgba(255,255,255,.26)!important;
+}
+body .xr-eyebrow{color:rgba(255,255,255,.78)!important;letter-spacing:.4px}
+body .xr-score{gap:8px!important;margin-top:4px!important;align-items:baseline!important}
+body .xr-score b{color:#fff!important;font-size:54px!important;line-height:1!important;letter-spacing:-1px;
+ text-shadow:0 2px 10px rgba(20,5,70,.35)}
+body .xr-of{color:rgba(255,255,255,.72)!important;font-size:17px!important}
+body .xr-pct{color:var(--gold-1)!important;font-size:13px!important;font-weight:800;letter-spacing:.3px}
+body .xr-verdict{color:rgba(255,255,255,.96)!important;font-size:14px!important;font-weight:700;max-width:32ch}
+body .xr-facts{color:rgba(255,255,255,.74)!important}
+body .xr-note{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.2)!important;color:rgba(255,255,255,.86)!important}
+body .xr-list{gap:9px!important}
+body .xr-row{border-radius:14px!important;box-shadow:0 1px 2px rgba(24,18,60,.05)!important;border-inline-start-width:3px!important}
+body .xr-row.ok{border-inline-start-color:var(--ok)!important;background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--ok) 5%,var(--surface)))!important}
+body .xr-row.bad{border-inline-start-color:var(--bad)!important;background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--bad) 5%,var(--surface)))!important}
+body .xr-n{border-radius:8px!important;background:var(--brand-soft)!important;color:var(--brand)!important;border:0!important}
+/* mentor cards: one accent for the card, the icon keeps its own colour */
+body .mbtn:nth-child(n){--c:var(--brand)}
+body .mbtn{border-inline-start:3px solid color-mix(in srgb,var(--brand) 40%,transparent)!important}
+/* loading: the bar keeps moving so a long wait never looks stuck */
+.pg-bar i,.bar i{background-image:linear-gradient(90deg,var(--brand),var(--brand2),var(--brand))!important;background-size:200% 100%!important;animation:shimmer 1.7s linear infinite}
+@keyframes shimmer{0%{background-position:140% 0}100%{background-position:-140% 0}}
+@media(prefers-reduced-motion:reduce){.pg-bar i,.bar i{animation:none!important}}
+/* the empty summary card reads as an invitation, not a blank */
+.empty{border-radius:20px!important;background:linear-gradient(180deg,var(--card),var(--surface))!important}
+.empty b{font-size:16.5px!important}
+
+body #piHero[disabled],body #piHero.pigold[disabled]{min-height:46px!important;font-size:13.5px!important;padding:10px 18px!important}
+body #piHeroNote{max-width:34ch;margin-inline:auto!important}
+
+@media(max-width:360px){
+ .hero .pill{font-size:11px;padding:4px 9px}
+ .hero p{font-size:13.5px!important;line-height:1.75!important}
+ .hero{padding:18px 15px 16px!important}
+}
+
 </style>
 </head>
 <body>
@@ -1297,6 +1650,8 @@ function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if
 function show(t){
  ['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ /* one entrance per screen: the section arrives, it does not blink in */
+ try{const sc=$('#'+t);if(sc){sc.classList.remove('screen-in');void sc.offsetWidth;sc.classList.add('screen-in')}}catch(_){}
  /* a screen drawn in the other language is redrawn when it is opened, not left stale */
  try{
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
@@ -1769,17 +2124,60 @@ async function buildExam(t,counts,diff,onProgress){
  return{questions,sampled}}
 
 function TARGETICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','18');d.setAttribute('height','18');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.9');d.setAttribute('stroke-linecap','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>';return d}
+/* the exam score strip: a ring for how far through the run you are, and a
+   spark when a finished run lands well. Both are decoration on numbers that
+   are already in the page, so nothing here invents a score. */
+function scoreRing(){
+ const NS='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(NS,'svg');
+ svg.setAttribute('viewBox','0 0 44 44');
+ svg.setAttribute('aria-hidden','true');
+ const trk=document.createElementNS(NS,'circle');
+ trk.setAttribute('class','trk');trk.setAttribute('cx','22');trk.setAttribute('cy','22');trk.setAttribute('r','18');
+ const fil=document.createElementNS(NS,'circle');
+ fil.setAttribute('class','fil');fil.setAttribute('cx','22');fil.setAttribute('cy','22');fil.setAttribute('r','18');
+ svg.append(trk,fil);
+ const num=h('b',{},'0%');
+ const el=h('div',{class:'ring'},svg,num);
+ return {el:el,set:function(p){
+  p=Math.max(0,Math.min(100,Math.round(p||0)));
+  fil.style.strokeDashoffset=String(113.1*(1-p/100));
+  num.textContent=p+'%';
+ }};
+}
+function scoreSpark(host){
+ try{
+  if(!host||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const sp=h('div',{class:'spark'});
+  for(let i=0;i<10;i++){
+   const a=(Math.PI*2/10)*i+Math.random()*.5, d=26+Math.random()*22;
+   const dot=h('i');
+   dot.style.setProperty('--dx',Math.cos(a)*d+'px');
+   dot.style.setProperty('--dy',Math.sin(a)*d+'px');
+   dot.style.animationDelay=(Math.random()*.12)+'s';
+   sp.append(dot);
+  }
+  host.append(sp);
+  setTimeout(()=>sp.remove(),1200);
+ }catch(_){}
+}
 function renderExam(qs,sampled,asked,restore){
  lastExam=qs;lastExamAsked=asked||null;lastExamSampled=!!sampled;
  examAnswers=restore?Object.assign({},restore):{};
  score=0;done=0;total=qs.filter(q=>q.type!=='essay').length;
  essayTotal=qs.filter(q=>q.type==='essay').length;essayScore=0;essayDone=0;
  const valObj=h('span',{class:'val',dir:'ltr'},''),valEssay=h('span',{class:'val'},''),fill=h('i');
- const sc=h('div',{class:'score'},TARGETICON(),valObj,valEssay,h('span',{class:'bar'},fill));
+ const RING=scoreRing();
+ const sc=h('div',{class:'score'},RING.el,valObj,valEssay,h('span',{class:'bar'},fill));
+ let sparkDone=false;
  const advice=h('div',{class:'tip hide'});
  const paint=()=>{
   const all=total+essayTotal;
-  fill.style.width=(all?Math.round((done+essayDone)/all*100):0)+'%';
+  const donePct=all?Math.round((done+essayDone)/all*100):0;
+  fill.style.width=donePct+'%';
+  RING.set(total&&done===total?Math.round(score/total*100):donePct);
+  sc.classList.toggle('done',!!all&&(done+essayDone)===all);
+  if(total&&done===total&&donePct>=80&&!sparkDone){sparkDone=true;scoreSpark(sc)}
   valObj.style.display=total?'':'none';
   valObj.textContent=total?(score+' / '+total+(done===total?'  ·  '+Math.round(score/total*100)+'%':'')):'';
   if(total&&done===total){
@@ -1793,7 +2191,8 @@ function renderExam(qs,sampled,asked,restore){
   }else{valEssay.style.display='none';valEssay.replaceChildren()}
  };
  paint();
- const upd=ok=>{done++;if(ok)score++;paint()};
+ const upd=ok=>{done++;if(ok)score++;paint();
+  try{valObj.classList.remove('pop');void valObj.offsetWidth;valObj.classList.add('pop')}catch(_){}};
  const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
  const cards=qs.map((q,i)=>{
   const c=h('div',{class:'qcard'},
