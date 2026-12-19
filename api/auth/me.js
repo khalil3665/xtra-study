@@ -21,6 +21,9 @@ async function main(req, res) {
     kind: sess.kind || 'email',
     email: sess.email || '',
     username: sess.username || null,
+    /* whether this account has a recovery code, so the app can offer to make one
+       instead of promising a way back that does not exist */
+    hasRecovery: !!sess.rec,
     entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null },
   });
 };

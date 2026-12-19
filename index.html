@@ -1805,6 +1805,36 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #authLegal a{color:var(--brand-lift)!important}}
 /* the close button is focused when the sheet opens; a keyboard ring still shows, a tap ring does not */
 .sheet:focus,.sheet:focus-visible{outline:none!important}
+
+/* ---------- the hero pills, the library, and the account's security block ---------- */
+/* the three pills on the hero measured 4.28-4.37:1 with white 12px text on the
+   brand gradient. The fill is now dark glass instead of light glass, which puts
+   the same text above 5:1 without touching the gradient behind it. */
+.hero .pill{background:rgba(26,12,72,.22)!important;border-color:rgba(255,255,255,.34)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.20)!important}
+.secblock{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.secblock b{font-size:13.5px;font-weight:800}
+.seclinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:8px}
+.seclinks .lnk,.seclinks .btn{min-height:44px;display:inline-flex;align-items:center}
+.librow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.librow:last-child{border-bottom:0}
+.libmain{flex:1;min-width:0}
+.libmain b{display:block;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.libmain .small{display:block;margin-top:2px}
+.libacts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.libacts .btn{min-height:44px;padding:0 14px;font-size:13px;margin:0}
+.libempty{padding:12px 0;margin:0;color:var(--mute);font-size:13px;line-height:1.8}
+.codebox{direction:ltr;text-align:center;font:800 19px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ letter-spacing:2px;background:var(--brand-soft);color:color-mix(in srgb,var(--brand) 80%,var(--ink));
+ border:1px dashed color-mix(in srgb,var(--brand) 45%,var(--line));border-radius:14px;
+ padding:14px 10px;margin:8px 0 4px;word-break:break-all;user-select:all;-webkit-user-select:all}
+/* a plain link button that is not the destructive one: .lnk is themed red for "مسح" */
+.linkbtn{border:0;background:none;color:var(--brand-lift,var(--brand))!important;font:inherit;font-weight:800;
+ min-height:44px;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;cursor:pointer}
+.linkbtn:hover{background:var(--brand-soft)!important}
+#libChip{border:0!important;background:none!important}
+#xsSheetTitle{font-size:18px;margin:2px 0 6px;font-weight:800}
+#xsSheetSub{margin:0 0 4px}
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -3847,6 +3877,7 @@ function wipeWork(){
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
    msg('');
    note('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.');
+   try{if(window.__xsAfterAuth)window.__xsAfterAuth(r.data||{})}catch(_){}
   }catch(_){ msg(reason(0),true) }
   finally{ busyAuth=false; if(go)go.disabled=false }
  }
@@ -5354,6 +5385,477 @@ async function dlPdfGo(kind,withKey){
 })();
 
 </script>
+<script>
+/* ---------- one sheet for the account and the library ---------- */
+(function(){
+ var wrap=null,sheet=null,bodyEl=null,titleEl=null,subEl=null,lastFocus=null,current=null;
+ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+ function ensure(){
+  if(wrap)return;
+  wrap=el('div','sheetwrap');wrap.id='xsSheet';
+  sheet=el('div','sheet');sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');sheet.tabIndex=-1;
+  var grab=el('div','grab');
+  var x=el('button','sheetx','✕');x.type='button';x.id='xsSheetX';x.setAttribute('aria-label','إغلاق');
+  bodyEl=el('div','sheetBody');
+  var card=el('div','card');
+  titleEl=el('h2');titleEl.id='xsSheetTitle';
+  subEl=el('p','small');subEl.id='xsSheetSub';
+  card.appendChild(titleEl);card.appendChild(subEl);card.appendChild(bodyEl);
+  sheet.appendChild(grab);sheet.appendChild(x);sheet.appendChild(card);
+  wrap.appendChild(sheet);document.body.appendChild(wrap);
+  x.onclick=close;
+  wrap.addEventListener('click',function(e){if(e.target===wrap)close()});
+  document.addEventListener('keydown',function(e){
+   if(!wrap.classList.contains('open'))return;
+   if(e.key==='Escape'){e.preventDefault();close();return}
+   if(e.key==='Tab'){
+    var f=[].slice.call(sheet.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])')).filter(function(n){return n.offsetParent!==null});
+    if(!f.length)return;
+    var first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+   }
+  });
+ }
+ function open(opts){
+  ensure();
+  opts=opts||{};
+  /* the app has its own settings sheet: two sheets at once is a mess */
+  try{
+   var other=document.getElementById('sheetWrap');
+   if(other&&other.classList.contains('open')){var ox=document.getElementById('sheetX');if(ox)ox.click()}
+  }catch(_){}
+  lastFocus=document.activeElement;
+  titleEl.textContent=opts.title||'';
+  subEl.textContent=opts.sub||'';
+  subEl.style.display=opts.sub?'':'none';
+  bodyEl.replaceChildren();
+  if(opts.build)opts.build(bodyEl);
+  sheet.setAttribute('aria-label',opts.title||'');
+  wrap.classList.add('open');
+  document.documentElement.style.overflow='hidden';
+  current=opts;
+  setTimeout(function(){try{sheet.focus({preventScroll:true})}catch(_){}},60);
+ }
+ function close(){
+  if(!wrap||!wrap.classList.contains('open'))return;
+  wrap.classList.remove('open');
+  document.documentElement.style.overflow='';
+  var o=current;current=null;
+  if(o&&o.onClose){try{o.onClose()}catch(_){}}
+  if(lastFocus&&lastFocus.focus){try{lastFocus.focus({preventScroll:true})}catch(_){}}
+ }
+ window.XSSheet={open:open,close:close,el:el};
+})();
+
+/* ---------- the recovery code panel ---------- */
+window.XSCode=function(code,after){
+ var E=window.XSSheet.el;
+ var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
+ window.XSSheet.open({
+  title:T('كود استرجاع حسابك','Your account recovery code'),
+  sub:T('ده الكود اللي بيرجّعك لحسابك لو نسيت كلمة السر.','This is the code that gets you back in if you forget your password.'),
+  build:function(b){
+   var box=E('div','codebox');box.textContent=code;box.dir='ltr';
+   b.appendChild(box);
+   var row=E('div','seclinks');
+   var copy=E('button','btn ghost');copy.type='button';copy.textContent=T('انسخ الكود','Copy the code');
+   copy.onclick=function(){
+    var done=function(ok){
+     copy.textContent=ok?T('تم النسخ ✓','Copied ✓'):T('حدده وانسخه','Select it and copy');
+     setTimeout(function(){copy.textContent=T('انسخ الكود','Copy the code')},1800);
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(function(){done(true)},function(){done(false)})}
+    else done(false);
+   };
+   row.appendChild(copy);
+   b.appendChild(row);
+   var note=E('p','small');
+   note.style.marginTop='10px';
+   note.textContent=T('اكتبه في مكان أمين، أو صوّره. مش هيظهر تاني: لو ضاع ومش فاكر كلمة السر، الحساب مش بيرجع، لأن التطبيق مش بيبعت إيميلات.','Keep it somewhere safe or take a photo. It will not be shown again: if it is lost and the password is forgotten, the account cannot be recovered, because this app does not send email.');
+   b.appendChild(note);
+   var ok=E('button','btn wide');ok.type='button';ok.textContent=T('حفظته','I have saved it');
+   ok.style.marginTop='12px';
+   ok.onclick=function(){window.XSSheet.close();if(after)after()};
+   b.appendChild(ok);
+  }
+ });
+};
+
+/* ---------- the account: a way back in, and the two things a signed-in account can do ---------- */
+(function(){
+ var E=null;
+ function T(a,b){return (typeof PT==='function')?PT(a,b):a}
+ function post(path,body){
+  return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){
+   return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,status:r.status,data:d||{}}});
+  },function(){return {ok:false,status:0,data:{}}});
+ }
+ function field(label,type,id,ph){
+  var w=E('div');w.style.marginTop='10px';
+  var l=E('label','fld',label);l.setAttribute('for',id);
+  var i=E('input');i.id=id;i.type=type;i.placeholder=ph||'';
+  if(type==='password')i.autocomplete='off';
+  if(type==='email'){i.autocomplete='email';i.inputMode='email'}
+  w.appendChild(l);w.appendChild(i);return w;
+ }
+ function message(box,text,err){
+  box.className='msg'+(err?' err':'');box.textContent=text||'';
+ }
+
+ /* ---- forgotten password ---- */
+ function openRecover(){
+  E=window.XSSheet.el;
+  window.XSSheet.open({
+   title:T('نسيت كلمة السر','Forgot your password'),
+   sub:T('مفيش إيميلات في التطبيق، فالرجوع بكود الاسترجاع اللي ظهر لك وقت ما عملت الحساب.','This app sends no email, so the way back is the recovery code you were shown when you made the account.'),
+   build:function(b){
+    b.appendChild(field(T('الإيميل','Email'),'email','xsRecEmail','name@example.com'));
+    b.appendChild(field(T('كود الاسترجاع','Recovery code'),'text','xsRecCode','XXXX-XXXX-XXXX-XXXX'));
+    b.appendChild(field(T('كلمة السر الجديدة','New password'),'password','xsRecPass',''));
+    var m=E('div','msg');m.id='xsRecMsg';m.setAttribute('role','status');m.setAttribute('aria-live','polite');
+    b.appendChild(m);
+    var go=E('button','btn wide');go.type='button';go.textContent=T('غيّر كلمة السر وادخل','Change the password and sign in');
+    go.style.marginTop='12px';
+    b.appendChild(go);
+    var lost=E('p','small');
+    lost.style.marginTop='10px';
+    lost.textContent=T('الكود مش معاك؟ مفيش طريقة تانية ترجع بيها الحساب من غير كلمة السر، لأن مفيش إيميل. تقدر تعمل حساب جديد بنفس الإيميل؟ لأ — الإيميل محجوز. كلّم الدعم من الإعدادات.','No code? There is no other way back without the password, because there is no email. Support is in the settings.');
+    b.appendChild(lost);
+    go.onclick=async function(){
+     var email=(document.getElementById('xsRecEmail')||{}).value||'';
+     var code=(document.getElementById('xsRecCode')||{}).value||'';
+     var pass=(document.getElementById('xsRecPass')||{}).value||'';
+     if(!email.trim()||!code.trim()||!pass){message(m,T('اكتب الإيميل والكود وكلمة السر الجديدة.','Fill in the email, the code and the new password.'),true);return}
+     go.disabled=true;message(m,T('بنجرب...','Checking...'));
+     var r=await post('/api/auth/recover',{email:email,code:code,password:pass});
+     go.disabled=false;
+     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّر كلمة السر دلوقتي. جرّب تاني.','Could not change the password now. Try again.'),true);return}
+     window.XSSheet.close();
+     window.XSCode(r.data.recovery||'',function(){location.reload()});
+    };
+   }
+  });
+  setTimeout(function(){var i=document.getElementById('xsRecEmail');if(i)i.focus()},120);
+ }
+
+ function addForgot(){
+  var pass=document.getElementById('authPass');
+  if(!pass||document.getElementById('authForgot'))return;
+  var row=document.createElement('p');row.className='small';row.id='authForgotRow';row.style.marginTop='8px';
+  var a=document.createElement('button');a.type='button';a.className='linkbtn';a.id='authForgot';
+  a.textContent=T('نسيت كلمة السر؟','Forgot your password?');
+  a.onclick=openRecover;
+  row.appendChild(a);
+  pass.parentNode.insertBefore(row,pass.nextSibling);
+ }
+ function waitAuth(){
+  if(document.getElementById('authPass')){addForgot();return true}
+  return false;
+ }
+ var tries=0;(function loop(){if(waitAuth())return;if(tries++<60)setTimeout(loop,120)})();
+ document.addEventListener('DOMContentLoaded',waitAuth);
+ setTimeout(waitAuth,600);
+
+ /* ---- what happens after a successful sign-in or signup ---- */
+ window.__xsAfterAuth=function(data){
+  if(data&&data.recovery){window.XSCode(data.recovery,null)}
+ };
+
+ /* ---- the settings card gets a security block ---- */
+ function secBlock(){
+  var lvl=document.getElementById('lvl');
+  if(!lvl)return null;
+  var card=lvl.closest?lvl.closest('.card'):null;
+  if(!card)return null;
+  var old=document.getElementById('xsSec');
+  if(old)return old;
+  var box=document.createElement('div');box.id='xsSec';box.className='secblock';
+  var t=document.createElement('b');t.textContent=T('الأمان','Security');
+  var sub=document.createElement('p');sub.className='small';sub.style.margin='4px 0 0';
+  sub.textContent=T('الحساب ده بإيميل وكلمة سر، فتقدر تغيّر كلمة السر أو تعمل كود استرجاع جديد.','This account uses an email and a password, so you can change the password or make a new recovery code.');
+  var links=document.createElement('div');links.className='seclinks';
+  var pw=document.createElement('button');pw.type='button';pw.className='linkbtn';pw.id='xsPwBtn';pw.textContent=T('تغيير كلمة السر','Change the password');
+  var rc=document.createElement('button');rc.type='button';rc.className='linkbtn';rc.id='xsRecBtn';rc.textContent=T('كود استرجاع جديد','New recovery code');
+  links.appendChild(pw);links.appendChild(rc);
+  box.appendChild(t);box.appendChild(sub);box.appendChild(links);
+  var sup=card.querySelector('.sup');
+  if(sup&&sup.parentNode===card)card.insertBefore(box,sup);else card.appendChild(box);
+  pw.onclick=openPassword;rc.onclick=openRecovery;
+  return box;
+ }
+ function refreshSec(){
+  var st=(typeof window.__authState==='function')?window.__authState():null;
+  var box=secBlock();
+  if(!box)return;
+  var email=st&&st.signedIn&&st.kind==='email';
+  box.style.display=email?'':'none';
+ }
+ function openPassword(){
+  E=window.XSSheet.el;
+  window.XSSheet.open({
+   title:T('تغيير كلمة السر','Change the password'),
+   sub:T('كلمة السر الحالية مطلوبة، عشان اللي سايبه مفتوح على المكتب ميقدرش يغيّرها.','The current password is asked for, so a phone left open on a desk cannot change it.'),
+   build:function(b){
+    b.appendChild(field(T('كلمة السر الحالية','Current password'),'password','xsPwCur',''));
+    b.appendChild(field(T('كلمة السر الجديدة','New password'),'password','xsPwNew',''));
+    var m=E('div','msg');m.id='xsPwMsg';m.setAttribute('role','status');m.setAttribute('aria-live','polite');
+    b.appendChild(m);
+    var go=E('button','btn wide');go.type='button';go.textContent=T('غيّرها','Change it');go.style.marginTop='12px';
+    b.appendChild(go);
+    go.onclick=async function(){
+     var cur=(document.getElementById('xsPwCur')||{}).value||'';
+     var nxt=(document.getElementById('xsPwNew')||{}).value||'';
+     if(!cur||!nxt){message(m,T('اكتب كلمة السر الحالية والجديدة.','Fill in the current and the new password.'),true);return}
+     go.disabled=true;message(m,T('بغيّر...','Changing...'));
+     var r=await post('/api/auth/password',{current:cur,next:nxt});
+     go.disabled=false;
+     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّرها دلوقتي. جرّب تاني.','Could not change it now. Try again.'),true);return}
+     message(m,T('اتغيرت ✓ كلمة السر الجديدة شغالة من دلوقتي.','Changed ✓ The new password works from now on.'));
+     document.getElementById('xsPwCur').value='';document.getElementById('xsPwNew').value='';
+    };
+   }
+  });
+ }
+ async function openRecovery(){
+  E=window.XSSheet.el;
+  var has=false;
+  try{
+   var r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}});
+   var d=await r.json();
+   has=!!(d&&d.hasRecovery);
+  }catch(_){}
+  window.XSSheet.open({
+   title:T('كود استرجاع جديد','A new recovery code'),
+   sub:has?T('عندك كود بالفعل. الكود الجديد بيلغي القديم في نفس اللحظة.','You already have a code. A new one cancels the old one the moment it is made.')
+        :T('الحساب ده ملوش كود استرجاع لسه. من غيره، لو نسيت كلمة السر مفيش رجوع.','This account has no recovery code yet. Without one, a forgotten password means no way back.'),
+   build:function(b){
+    var m=E('div','msg');m.id='xsRecCodeMsg';m.setAttribute('role','status');m.setAttribute('aria-live','polite');
+    var go=E('button','btn wide');go.type='button';go.textContent=has?T('اعمل كود جديد','Make a new code'):T('اعمل كود استرجاع','Make a recovery code');
+    b.appendChild(go);b.appendChild(m);
+    go.onclick=async function(){
+     go.disabled=true;message(m,T('بجهّز الكود...','Making the code...'));
+     var res=await post('/api/auth/recovery',{});
+     go.disabled=false;
+     if(!res.ok){message(m,(res.data&&res.data.error&&res.data.error.message)||T('مش عارف أعمل الكود دلوقتي. جرّب تاني.','Could not make the code now. Try again.'),true);return}
+     window.XSSheet.close();
+     window.XSCode(res.data.recovery||'',null);
+    };
+   }
+  });
+ }
+
+ refreshSec();
+ document.addEventListener('DOMContentLoaded',refreshSec);
+ setTimeout(refreshSec,800);
+ setTimeout(refreshSec,2500);
+ var prevAcct=window.__syncAcct;
+ window.__syncAcct=function(){try{if(prevAcct)prevAcct.apply(this,arguments)}catch(_){}refreshSec()};
+ document.addEventListener('click',function(e){
+  var t=e.target;
+  if(t&&(t.id==='setChip'||t.closest&&t.closest('#setChip')))setTimeout(refreshSec,50);
+ },true);
+})();
+</script>
+
+<script>
+/* ---------- what the student keeps: a library of summaries and exams ---------- */
+(function(){
+ var KEY='xs_lib_v1',CUR='xs_cur_v1',MAX=40;
+ var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
+ function read(){try{var a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(_){return []}}
+ function write(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,MAX)))}catch(_){}}
+ function curId(){try{return localStorage.getItem(CUR)||''}catch(_){return ''}}
+ function setCur(id){try{localStorage.setItem(CUR,id||'')}catch(_){}}
+ function idx(a,id){for(var i=0;i<a.length;i++)if(a[i].id===id)return i;return -1}
+ function nowSum(){try{return (typeof summary!=='undefined')?summary:null}catch(_){return null}}
+ function nowExam(){try{
+  return (typeof lastExam!=='undefined'&&lastExam&&lastExam.length)
+   ?{qs:lastExam,asked:(typeof lastExamAsked!=='undefined'?lastExamAsked:null),sampled:!!(typeof lastExamSampled!=='undefined'&&lastExamSampled)}
+   :null;
+ }catch(_){return null}}
+ function nowAnswers(){try{return (typeof examAnswers!=='undefined'&&examAnswers)?examAnswers:{}}catch(_){return {}}}
+ function stamp(ts){
+  try{return new Date(ts).toLocaleString((typeof LANG!=='undefined'&&LANG==='en')?'en-GB':'ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(_){return ''}
+ }
+ function newId(){return 'it'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+
+ function touch(){
+  var sum=nowSum(), exam=nowExam();
+  if(!sum&&!exam)return;
+  var a=read(), id=curId(), i=idx(a,id);
+  var sumTitle=(sum&&sum.title)?String(sum.title).trim():'';
+  var needNew=(i<0)||(sumTitle&&a[i].sumTitle&&a[i].sumTitle!==sumTitle);
+  if(needNew){
+   id=newId();
+   a.unshift({id:id,ts:Date.now(),title:'',sumTitle:'',sum:null,exam:null,answers:{}});
+   setCur(id);i=0;
+  }
+  var it=a[i];
+  it.ts=Date.now();
+  if(sum)it.sum=sum;
+  if(sumTitle)it.sumTitle=sumTitle;
+  if(exam)it.exam=exam;
+  it.answers=nowAnswers();
+  it.title=sumTitle||it.title||((exam&&exam.qs&&exam.qs[0]&&exam.qs[0].q)?String(exam.qs[0].q).trim().slice(0,70):T('شغل جديد','New work'));
+  write(a);
+  paintEntries();
+ }
+
+ function openItem(it){
+  setCur(it.id);
+  var ok=true;
+  try{
+   restoring=true;
+   summary=it.sum||null;
+   var so=document.getElementById('sumOut');
+   if(summary){renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){}}
+   else{summary=null;if(so)so.replaceChildren();try{localStorage.removeItem('xs_sum')}catch(_){}}
+   lastExam=(it.exam&&it.exam.qs&&it.exam.qs.length)?it.exam.qs:null;
+   lastExamAsked=it.exam?(it.exam.asked||null):null;
+   lastExamSampled=!!(it.exam&&it.exam.sampled);
+   examAnswers=it.answers||{};
+   var eo=document.getElementById('examOut');
+   if(lastExam){renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers)}else if(eo){eo.replaceChildren()}
+   restoring=false;
+  }catch(e){restoring=false;ok=false}
+  if(!ok)return;
+  try{saveState()}catch(_){}
+  try{
+   if(summary)show('sum');else if(lastExam)show('exam');else show('up');
+  }catch(_){}
+  try{window.scrollTo({top:0,behavior:'smooth'})}catch(_){}
+  window.XSSheet.close();
+ }
+
+ function removeItem(it,row){
+  var a=read(), i=idx(a,it.id);
+  if(i<0)return;
+  a.splice(i,1);write(a);
+  if(curId()===it.id)setCur('');
+  if(row&&row.parentNode)row.parentNode.removeChild(row);
+  paintEntries();
+  var list=document.getElementById('xsLibList');
+  if(list&&!list.children.length)paintList(list);
+ }
+
+ function paintList(box){
+  box.replaceChildren();
+  var a=read();
+  var list=document.createElement('div');list.id='xsLibList';
+  box.appendChild(list);
+  if(!a.length){
+   var e=document.createElement('p');e.className='libempty';
+   e.textContent=T('لسه مفيش حاجة محفوظة. أول ما تعمل ملخص أو امتحان، هيتحفظ هنا لوحده.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
+   list.appendChild(e);
+   return;
+  }
+  var cur=curId();
+  a.forEach(function(it){
+   var row=document.createElement('div');row.className='librow';
+   var main=document.createElement('div');main.className='libmain';
+   var t=document.createElement('b');t.textContent=it.title||T('شغل جديد','New work');
+   var meta=document.createElement('span');meta.className='small';
+   var bits=[stamp(it.ts)];
+   if(it.sum)bits.push(T('ملخص','Summary'));
+   if(it.exam&&it.exam.qs)bits.push(T('امتحان','Exam')+' ('+it.exam.qs.length+')');
+   if(it.id===cur)bits.push(T('الشغل الحالي','current'));
+   meta.textContent=bits.join(' · ');
+   main.appendChild(t);main.appendChild(meta);
+   var acts=document.createElement('div');acts.className='libacts';
+   var open=document.createElement('button');open.type='button';open.className='btn ghost';open.textContent=T('افتح','Open');
+   open.onclick=function(){openItem(it)};
+   var del=document.createElement('button');del.type='button';del.className='lnk';del.textContent=T('حذف','Delete');
+   var armed=false,timer=null;
+   del.onclick=function(){
+    if(!armed){armed=true;del.textContent=T('متأكد؟','Sure?');timer=setTimeout(function(){armed=false;del.textContent=T('حذف','Delete')},4000);return}
+    clearTimeout(timer);removeItem(it,row);
+   };
+   acts.appendChild(open);acts.appendChild(del);
+   row.appendChild(main);row.appendChild(acts);
+   list.appendChild(row);
+  });
+ }
+
+ function openLib(){
+  window.XSSheet.open({
+   title:T('مكتبتي','My library'),
+   sub:T('كل ملخص وامتحان عملته محفوظ هنا على الجهاز ده. افتح أي واحد تكمل عليه.','Every summary and exam you made is kept here on this device. Open any of them to carry on.'),
+   build:paintList
+  });
+ }
+
+ function paintEntries(){
+  var n=read().length;
+  var chip=document.getElementById('libChip');
+  if(chip){chip.textContent=T('مكتبتي ','Library ')+'('+n+')';chip.style.display=n?'':'none'}
+  var link=document.getElementById('libLink');
+  if(link){link.textContent=T('مكتبتي ','Library ')+'('+n+')';link.style.display=n?'':'none'}
+ }
+
+ function addChip(){
+  var bar=document.getElementById('savedBar');
+  if(!bar||document.getElementById('libChip'))return;
+  var chip=document.createElement('button');
+  chip.type='button';chip.className='linkbtn';chip.id='libChip';
+  chip.onclick=openLib;
+  var wipe=document.getElementById('wipeBtn');
+  if(wipe&&wipe.parentNode===bar)bar.insertBefore(chip,wipe);else bar.appendChild(chip);
+  paintEntries();
+ }
+
+ function addSettingsLink(){
+  var lvl=document.getElementById('lvl');if(!lvl)return;
+  var card=lvl.closest?lvl.closest('.card'):null;if(!card)return;
+  if(document.getElementById('libLink'))return;
+  var box=document.createElement('div');box.className='secblock';box.id='libBlock';
+  var b=document.createElement('b');b.textContent=T('شغلك المحفوظ','Saved work');
+  var p=document.createElement('p');p.className='small';p.style.margin='4px 0 0';
+  p.textContent=T('كل ملخص وامتحان عملته على الجهاز ده، تقدر ترجع لأي واحد فيهم.','Every summary and exam made on this device, ready to open again.');
+  var links=document.createElement('div');links.className='seclinks';
+  var a=document.createElement('button');a.type='button';a.className='linkbtn';a.id='libLink';a.onclick=openLib;
+  links.appendChild(a);
+  box.appendChild(b);box.appendChild(p);box.appendChild(links);
+  var sec=document.getElementById('xsSec');
+  if(sec&&sec.parentNode===card)card.insertBefore(box,sec);else card.appendChild(box);
+  paintEntries();
+ }
+
+ /* the saved bar is painted by the app; keep the library button in it */
+ var prevPaint=(typeof paintSavedBar==='function')?paintSavedBar:null;
+ if(prevPaint){
+  paintSavedBar=function(){
+   prevPaint.apply(this,arguments);
+   try{addChip();paintEntries()}catch(_){}
+  };
+ }
+ /* every save of the exam, and every new summary, lands in the library */
+ var prevSave=(typeof saveState==='function')?saveState:null;
+ if(prevSave){
+  saveState=function(){
+   prevSave.apply(this,arguments);
+   try{touch()}catch(_){}
+  };
+ }
+
+ function boot(){
+  addChip();addSettingsLink();
+  try{
+   if(!read().length){
+    var hasSum=!!localStorage.getItem('xs_sum');
+    var hasExam=!!localStorage.getItem('xs_state_v1');
+    if(hasSum||hasExam)touch();
+   }
+  }catch(_){}
+  paintEntries();
+ }
+ document.addEventListener('DOMContentLoaded',boot);
+ setTimeout(boot,900);
+ setTimeout(boot,2600);
+ window.XSLib={open:openLib,touch:touch,paint:paintEntries,list:read};
+})();
+</script>
+
 </body>
 </html>
 
