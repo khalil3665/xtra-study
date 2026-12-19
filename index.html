@@ -1791,6 +1791,20 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
  font-size:13px;text-decoration:none;letter-spacing:.2px;direction:ltr;word-break:break-all;transition:.15s}
 .supmail:hover{background:var(--brand-soft);border-color:transparent}
 .supbtn{flex:0 0 auto;min-height:42px;padding:0 16px;border-radius:12px}
+
+/* ---------- audit pass: finger-sized targets, a sheet that says what it is ---------- */
+/* these small links keep their look but get a finger-sized target */
+.ob-skip{padding:11px 8px!important;margin:-11px -8px!important;border-radius:12px}
+#clearKey{display:inline-block;padding:11px 4px!important;margin:-11px -4px!important}
+.foot a{padding:12px 2px!important}
+/* the dot belongs to the link after it, so a wrapped line never ends on a separator */
+.foot a + a::before{content:"·";margin:0 5px;font-weight:400}
+.sw::after{content:"";position:absolute;left:-9px;right:-9px;top:-9px;bottom:-9px;border-radius:999px}
+/* the consent line's links in dark mode measured 4.36:1 on the card */
+:root[data-theme="dark"] #authLegal a{color:var(--brand-lift)!important}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #authLegal a{color:var(--brand-lift)!important}}
+/* the close button is focused when the sheet opens; a keyboard ring still shows, a tap ring does not */
+.sheet:focus,.sheet:focus-visible{outline:none!important}
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -1856,7 +1870,7 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
    <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden">
   </label>
   <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
-  <div class="msg" id="fmsg"></div>
+  <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
   <textarea id="paste" rows="4" placeholder="الصق المحتوى الدراسي..."></textarea>
  </div>
@@ -1894,7 +1908,7 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
    </div>
    <button class="btn" id="goSum">لخّص المحتوى</button>
   </div>
-  <div class="msg" id="smsg"></div>
+  <div class="msg" id="smsg" role="status" aria-live="polite"></div>
   <div class="sup">
    <b>الدعم والمساعدة</b>
    <div class="small">لو حصلت مشكلة أو عندك اقتراح، ابعت لنا على البريد ده.</div>
@@ -1927,7 +1941,7 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
    <div><label class="fld" for="diff">الصعوبة</label><select id="diff"><option>سهل</option><option selected>متوسط</option><option>صعب</option></select></div>
    <button class="btn" id="goExam">أنشئ الامتحان</button>
   </div>
-  <div class="msg" id="emsg"></div>
+  <div class="msg" id="emsg" role="status" aria-live="polite"></div>
  </div>
  <div id="examOut"></div>
 </section>
@@ -1943,7 +1957,7 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
  <div id="mres"></div>
 </section>
 
-<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a> · <a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a> · <a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
+<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -3388,7 +3402,11 @@ function downloadKind(kind,withKey){
   var wrap=el('div','sheetwrap'); wrap.id='sheetWrap';
   var sheet=el('div','sheet');
   sheet.appendChild(el('div','grab'));
-  var x=el('button','sheetx','✕'); x.setAttribute('aria-label','إغلاق'); x.id='sheetX';
+  var x=el('button','sheetx','✕'); x.setAttribute('aria-label','إغلاق'); x.id='sheetX'; x.type='button';
+  /* the sheet is a dialog: screen readers announce it, focus moves into it and comes back */
+  sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-modal','true'); sheet.setAttribute('tabindex','-1');
+  if(subBtn){subBtn.setAttribute('aria-expanded','false'); subBtn.setAttribute('aria-haspopup','dialog')}
+  if(setBtn){setBtn.setAttribute('aria-expanded','false'); setBtn.setAttribute('aria-haspopup','dialog')}
   sheet.appendChild(x);
   var body=el('div','sheetBody');
   if(sub)body.appendChild(sub);
@@ -3397,17 +3415,37 @@ function downloadKind(kind,withKey){
   wrap.appendChild(sheet);
   document.body.appendChild(wrap);
 
+  var lastOpener=null;
   function open(which){
+   var target=which==='sub'?sub:setCard;
+   lastOpener=which==='sub'?subBtn:setBtn;
+   var eb=target&&target.querySelector?target.querySelector('.eyebrow'):null;
+   sheet.setAttribute('aria-label',(eb&&eb.textContent?eb.textContent.trim():'')||'');
    wrap.classList.add('open');
    document.documentElement.style.overflow='hidden';
-   var target=which==='sub'?sub:setCard;
+   if(subBtn)subBtn.setAttribute('aria-expanded',which==='sub'?'true':'false');
+   if(setBtn)setBtn.setAttribute('aria-expanded',which==='set'?'true':'false');
    if(target&&target.scrollIntoView)target.scrollIntoView({block:'start'});
    else sheet.scrollTop=0;
+   setTimeout(function(){try{sheet.focus({preventScroll:true})}catch(_){try{sheet.focus()}catch(__){}}},80);
   }
   function close(){
+   if(!wrap.classList.contains('open'))return;
    wrap.classList.remove('open');
    document.documentElement.style.overflow='';
+   if(subBtn)subBtn.setAttribute('aria-expanded','false');
+   if(setBtn)setBtn.setAttribute('aria-expanded','false');
+   if(lastOpener&&lastOpener.focus){try{lastOpener.focus({preventScroll:true})}catch(_){try{lastOpener.focus()}catch(__){}}}
   }
+  /* Tab stays inside the sheet while it is open */
+  wrap.addEventListener('keydown',function(e){
+   if(e.key!=='Tab'||!wrap.classList.contains('open'))return;
+   var f=[].slice.call(sheet.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])')).filter(function(n){return n.offsetParent!==null});
+   if(!f.length)return;
+   var first=f[0],last=f[f.length-1];
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  });
   if(subBtn)subBtn.addEventListener('click',function(){open('sub')});
   if(setBtn)setBtn.addEventListener('click',function(){open('set')});
   x.addEventListener('click',close);
@@ -3697,7 +3735,7 @@ function wipeWork(){
   const ie=document.createElement('input'); ie.id='authEmail'; ie.type='email'; ie.autocomplete='email'; ie.inputMode='email'; ie.placeholder='name@example.com';
   const lp=document.createElement('label'); lp.className='fld'; lp.setAttribute('for','authPass'); lab(lp,'كلمة السر','Password');
   const ip=document.createElement('input'); ip.id='authPass'; ip.type='password'; ip.autocomplete='current-password';
-  const ms=document.createElement('div'); ms.id='authMsg'; ms.className='msg';
+  const ms=document.createElement('div'); ms.id='authMsg'; ms.className='msg'; ms.setAttribute('role','status'); ms.setAttribute('aria-live','polite');
   const duo=document.createElement('div'); duo.className='duo';
   const go=document.createElement('button'); go.className='btn'; go.id='authGo'; go.type='button';
   const sw=document.createElement('button'); sw.className='btn ghost'; sw.id='authSwap'; sw.type='button';
