@@ -3300,7 +3300,7 @@ function printKind(kind,withKey){
  if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للطباعة لسه.','Nothing is ready to print yet.')});return}
  // Inside Pi Browser, and in any browser without a print dialog, hand over the
  // printable file instead of a button that does nothing.
- if(PI_UA||typeof window.print!=='function'){downloadKind(kind,withKey);return}
+ if(PI_UA||typeof window.print!=='function'){dlPdfGo(kind,withKey);return}
  const root=document.getElementById('printRoot');
  root.dir=LANG==='ar'?'rtl':'ltr';
  root.innerHTML=i18nHtmlString(pagesHtml(doc));
@@ -4786,7 +4786,7 @@ function dlName(kind,fmt){
  return base+' - '+what+'.'+fmt;
 }
 async function dlGo(kind,fmt,withKey){
- if(fmt==='pdf'){printKind(kind,withKey);return}
+ if(fmt==='pdf'){return dlPdfGo(kind,withKey)}
  const doc=dlLines(kind,withKey);
  if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للتنزيل لسه.','Nothing is ready to download yet.')});return}
  try{
@@ -4822,7 +4822,7 @@ function openDownloadSheet(kind){
   card.append(keyRow);
  }
  const rows=[
-  ['pdf','PDF',PI_UA?PT('نسخة طباعة تفتحها في متصفح الجهاز وتحفظها PDF','A print copy you open in your device browser and save as PDF'):PT('بيفتح معاينة الطباعة، ومنها «حفظ كـ PDF»','Opens print, then choose Save as PDF')],
+  ['pdf','PDF',PT('ملف PDF جاهز بينزل على جهازك على طول','A ready PDF file that downloads straight to your phone')],
   ['docx',PT('Word (.docx)','Word (.docx)'),PT('بيتفتح في Word أو Google Docs','Opens in Word or Google Docs')],
   ['txt',PT('نص (.txt)','Text (.txt)'),PT('نص عادي من غير تنسيق','Plain text, no formatting')],
   ['md',PT('Markdown (.md)','Markdown (.md)'),PT('للمحررات زي Obsidian وNotion','For editors like Obsidian or Notion')]
@@ -4832,7 +4832,9 @@ function openDownloadSheet(kind){
    h('span',{class:'dlico '+r[0]},r[0]==='docx'?'DOC':r[0].toUpperCase()),
    h('span',{style:'flex:1'},h('b',{},r[1]),h('span',{class:'sub'},r[2])),
    h('span',{class:'dlgo'},'↓'));
-  b.onclick=function(){close();setTimeout(()=>dlGo(kind,r[0],DL_KEY),200)};
+  b.onclick=function(){
+   if(r[0]==='pdf'){busy(b,b,PT('بنجهّز ملف PDF…','Preparing the PDF…'));dlPdfGo(kind,DL_KEY).then(()=>close());return}
+   close();setTimeout(()=>dlGo(kind,r[0],DL_KEY),200)};
   card.append(b);
  });
  wrap.append(card);
@@ -4842,6 +4844,370 @@ function openDownloadSheet(kind){
  requestAnimationFrame(()=>wrap.classList.add('on'));
 }
 
+/* ---------- PDF: ملف PDF حقيقي بينزل على الجهاز ---------- */
+/* جوه Pi Browser معاينة الطباعة مش بتفتح، فبنرسم المستند بنفسه على كانفس
+   ونلفّه في ملف PDF. النص بيتشكّل عربي صح لأن المتصفح هو اللي بيرسمه،
+   والملف بينزل زي أي ملف تاني. */
+const PDF_PT_W=595.28, PDF_PT_H=841.89, PDF_MX=45.35, PDF_MY=51.0, PDF_BOTTOM=776.0;
+const PDF_FAM='"Cairo","Segoe UI","Noto Naskh Arabic",Tahoma,Arial,sans-serif';
+const PDF_RS=200/72;
+
+function pdfM(){
+ if(!window.__pdfM){const c=document.createElement('canvas');c.width=8;c.height=8;window.__pdfM=c.getContext('2d')}
+ return window.__pdfM;
+}
+function pdfF(w,s){return w+' '+s+'px '+PDF_FAM}
+function pdfNum(n){return LANG==='ar'?String(n).replace(/[0-9]/g,d=>AR_DIGITS[+d]):String(n)}
+/* اتجاه كل سطر من كلامه هو، مش من لغة الواجهة: السؤال العربي في واجهة
+   إنجليزي لازم يتكتب من اليمين، والسطر الإنجليزي من الشمال. */
+function pdfDir(t,fb){
+ const s=String(t||'');
+ let ar=0,la=0;
+ for(let i=0;i<s.length;i++){
+  const c=s.charCodeAt(i);
+  if(c>=0x0600&&c<=0x06FF)ar++;
+  else if((c>=65&&c<=90)||(c>=97&&c<=122))la++;
+ }
+ if(ar>la)return 'rtl';
+ if(la>ar)return 'ltr';
+ return fb||(LANG==='ar'?'rtl':'ltr');
+}
+
+function pdfFirst(t){
+ const s=String(t||'');
+ for(let i=0;i<s.length;i++){
+  const c=s.charCodeAt(i);
+  if(c>=0x0600&&c<=0x06FF)return 'rtl';
+  if((c>=65&&c<=90)||(c>=97&&c<=122))return 'ltr';
+ }
+ return null;
+}
+
+async function pdfFontsReady(){
+ try{
+  if(!document.fonts)return;
+  await Promise.all(['400','600','700','800'].map(w=>document.fonts.load(w+' 16px Cairo')));
+  await document.fonts.ready;
+ }catch(_){}
+}
+
+/* نفس بلوكات مستند الطباعة، بس بأنواع واضحة نقدر نرسمها */
+function pdfBlocks(built){
+ const out=[];
+ const txt=n=>String((n&&n.textContent)||'').replace(/\s+/g,' ').trim();
+ const box=document.createElement('div');
+ const take=function(node){
+  for(const c of node.children){
+   const tg=c.tagName, cl=String(c.className||'');
+   if(tg==='UL'||tg==='OL'){for(const li of c.children){const t=txt(li);if(t)out.push({k:'li',text:t})}continue}
+   if(tg==='H1'){out.push({k:'h1',text:txt(c)});continue}
+   if(tg==='H2'||tg==='H3'){out.push({k:'h2',text:txt(c)});continue}
+   if(tg==='P'){out.push({k:'p',text:txt(c)});continue}
+   if(tg!=='DIV'){if(c.children.length)take(c);continue}
+   if(/\bdochead\b/.test(cl)){
+    const h1=c.querySelector('h1'), me=c.querySelector('.meta'), no=c.querySelector('.note');
+    if(h1)out.push({k:'h1',text:txt(h1)});
+    if(me)out.push({k:'meta',text:txt(me)});
+    if(no)out.push({k:'note',text:txt(no)});
+    out.push({k:'rule'});
+    continue;
+   }
+   if(/(^|\s)q(\s|$)/.test(cl)){
+    const qh=c.querySelector('.qhead'), op=c.querySelector('.opts'), ln=c.querySelector('.lines');
+    const blk={k:'q',num:'',text:'',chip:'',opts:null,blanks:0};
+    if(qh){
+     const qn=qh.querySelector('.qn'), qt=qh.querySelector('.qt');
+     const qnt=qn?txt(qn):'', qtt=qt?txt(qt):'';
+     let t=txt(qh);
+     if(qtt&&t.endsWith(qtt))t=t.slice(0,t.length-qtt.length).trim();
+     if(qnt&&t.startsWith(qnt))t=t.slice(qnt.length).trim();
+     blk.num=qnt; blk.text=t; blk.chip=qtt;
+    }
+    if(op)blk.opts=Array.from(op.children).map(txt).filter(Boolean);
+    if(ln)blk.blanks=ln.children.length||4;
+    out.push(blk);
+    continue;
+   }
+   if(/\bopts\b/.test(cl)){out.push({k:'opts',items:Array.from(c.children).map(txt).filter(Boolean)});continue}
+   if(/\blines\b/.test(cl)){const n=c.children.length||4;for(let i=0;i<n;i++)out.push({k:'blank'});continue}
+   if(/\bkeyitem\b/.test(cl)){out.push({k:'key',text:txt(c)});continue}
+   take(c);
+  }
+ };
+ built.blocks.forEach(b=>{
+  if(b.newpage&&out.length)out.push({k:'page'});
+  box.innerHTML=b.html;
+  take(box);
+ });
+ return out;
+}
+
+/* ترتيب الصفحات: كل حاجة في مكانها على ورقة A4 بوحدة النقطة */
+function pdfLayout(blocks){
+ const m=pdfM();
+ const X0=PDF_MX, X1=PDF_PT_W-PDF_MX, CW=X1-X0;
+ const head=blocks.filter(b=>b.k==='h1')[0];
+ const DOC=pdfFirst(head?head.text:'')||(LANG==='ar'?'rtl':'ltr');
+ const pages=[]; let page=null, y=0;
+ function start(){page={ops:[]};pages.push(page);y=PDF_MY}
+ function fits(h){return y+h<=PDF_BOTTOM}
+ function font(w,s){m.font=pdfF(w,s);m.direction='ltr'}
+ function width(t,w,s){font(w,s);return m.measureText(t).width}
+ function wrap(t,maxW,w,s){
+  font(w,s);
+  const ws=String(t||'').split(/\s+/).filter(Boolean), out=[];
+  let cur='';
+  ws.forEach(word=>{
+   const t2=cur?cur+' '+word:word;
+   if(!cur||m.measureText(t2).width<=maxW)cur=t2;
+   else{out.push(cur);cur=word}
+  });
+  if(cur)out.push(cur);
+  return out.length?out:[''];
+ }
+ function put(xL,xR,yy,text,f,color,dir,align){
+  const d=dir||pdfDir(text,DOC), a=align||DOC;
+  page.ops.push({t:'text',x:a==='rtl'?xR:xL,y:yy,text:text,font:f,color:color,align:a==='rtl'?'right':'left',dir:d});
+ }
+ function flow(lines,xL,xR,lh,w,s,color,gap,dir){
+  const f=pdfF(w,s);
+  lines.forEach(ln=>{
+   if(!fits(lh))start();
+   put(xL,xR,y,ln,f,color,dir);
+   y+=lh;
+  });
+  y+=gap||0;
+ }
+ start();
+ blocks.forEach(b=>{
+  if(b.k==='page'){start();return}
+  if(b.k==='h1'){
+   const s=19,lh=26.6,L=wrap(b.text,CW,800,s);
+   if(!fits(L.length*lh+40))start();
+   flow(L,X0,X1,lh,800,s,'#111111',4);
+   return;
+  }
+  if(b.k==='meta'){
+   const L=wrap(b.text,CW,400,9.5);
+   flow(L,X0,X1,14,400,9.5,'#444444',8);
+   return;
+  }
+  if(b.k==='rule'){
+   page.ops.push({t:'line',x1:X0,x2:X1,y1:y,y2:y,color:'#000000',lw:1.2});
+   y+=14;
+   return;
+  }
+  if(b.k==='note'){
+   const s=9.5,lh=15,px=8.5,py=5.7;
+   const L=wrap(b.text,CW-2*px,400,s);
+   const h=L.length*lh+2*py;
+   if(!fits(h+8))start();
+   page.ops.push({t:'box',x:X0,y:y,w:CW,h:h,color:'#999999',lw:0.5});
+   L.forEach((ln,i)=>put(X0+px,X1-px,y+py+i*lh,ln,pdfF(400,s),'#333333'));
+   y+=h+12;
+   return;
+  }
+  if(b.k==='h2'){
+   const s=12.5,lh=18.75,L=wrap(b.text,CW,700,s);
+   y+=8;
+   if(!fits(L.length*lh+28))start();
+   flow(L,X0,X1,lh,700,s,'#111111',6);
+   return;
+  }
+  if(b.k==='p'){
+   const s=11,lh=20.35,L=wrap(b.text,CW,400,s);
+   flow(L,X0,X1,lh,400,s,'#111111',5);
+   return;
+  }
+  if(b.k==='li'){
+   const s=11,lh=20.35,ind=17, f=pdfF(400,s);
+   const d=pdfDir(b.text);
+   const xL=d==='rtl'?X0:X0+ind, xR=d==='rtl'?X1-ind:X1;
+   const L=wrap(b.text,xR-xL,400,s);
+   if(!fits(lh))start();
+   page.ops.push({t:'text',x:d==='rtl'?X1:X0,y:y,text:'•',font:pdfF(700,s),color:'#5B3DF5',align:d==='rtl'?'right':'left',dir:d});
+   L.forEach((ln,i)=>{
+    if(i&&!fits(lh))start();
+    put(xL,xR,y,ln,f,'#111111',d,d);
+    y+=lh;
+   });
+   y+=2.5;
+   return;
+  }
+  if(b.k==='blank'){
+   if(!fits(25.5))start();
+   page.ops.push({t:'line',x1:X0,x2:X1,y1:y+25.5,y2:y+25.5,color:'#bbbbbb',lw:0.5});
+   y+=25.5;
+   return;
+  }
+  if(b.k==='q'){
+   const s=11,lh=20.35,gap=17,colW=(CW-gap)/2, f=pdfF(400,s);
+   const d=pdfDir(b.text);
+   const numW=width((b.num||'')+' ',700,s);
+   const chipW=b.chip?width(b.chip,600,8.5)+11.4:0;
+   const xL=d==='rtl'?X0+chipW+(b.chip?6:0):X0+numW;
+   const xR=d==='rtl'?X1-numW:X1-chipW-(b.chip?6:0);
+   const L=wrap(b.text,xR-xL,400,s);
+   const rows=b.opts?Math.ceil(b.opts.length/2):0;
+   let blanks=b.blanks||0;
+   const tall=L.length*lh+(rows?rows*lh+3:0)+blanks*25.5+12;
+   if(!fits(tall)){
+    const room=Math.floor((PDF_BOTTOM-y-(L.length*lh+(rows?rows*lh+3:0)+12))/25.5);
+    if(blanks&&room>=4&&room<blanks)blanks=room;
+    else if(tall<=PDF_BOTTOM-PDF_MY)start();
+   }
+   if(b.chip)page.ops.push({t:'chip',x:d==='rtl'?X0:X1-chipW,y:y+1.5,text:b.chip,size:8.5});
+   page.ops.push({t:'text',x:d==='rtl'?X1:X0,y:y,text:b.num,font:pdfF(700,s),color:'#111111',align:d==='rtl'?'right':'left',dir:d});
+   L.forEach((ln,i)=>{
+    if(i&&!fits(lh))start();
+    put(xL,xR,y,ln,f,'#111111',d,d);
+    y+=lh;
+   });
+   if(b.opts){
+    const cellX=i=>d==='rtl'?[X1-(i+1)*colW-i*gap,X1-i*(colW+gap)]:[X0+i*(colW+gap),X0+i*(colW+gap)+colW];
+    for(let i=0;i<b.opts.length;i+=2){
+     const a=wrap(b.opts[i]||'',colW,400,s);
+     const c2=b.opts[i+1]?wrap(b.opts[i+1],colW,400,s):null;
+     const h=Math.max(a.length,c2?c2.length:0)*lh;
+     if(!fits(h))start();
+     const top=y;
+     const bx=cellX(0), cx=cellX(1);
+     a.forEach((ln,k)=>put(bx[0],bx[1],top+k*lh,ln,f,'#111111',d,d));
+     if(c2)c2.forEach((ln,k)=>put(cx[0],cx[1],top+k*lh,ln,f,'#111111',d,d));
+     y+=h;
+    }
+    y+=3;
+   }
+   for(let i=0;i<blanks;i++){
+    if(!fits(25.5))start();
+    page.ops.push({t:'line',x1:X0,x2:X1,y1:y+25.5,y2:y+25.5,color:'#bbbbbb',lw:0.5});
+    y+=25.5;
+   }
+   page.ops.push({t:'line',x1:X0,x2:X1,y1:y+3,y2:y+3,color:'#aaaaaa',lw:0.5,dash:true});
+   y+=12;
+   return;
+  }
+  if(b.k==='key'){
+   const s=10.5,lh=18.4,L=wrap(b.text,CW,400,s);
+   flow(L,X0,X1,lh,400,s,'#111111',5);
+   return;
+  }
+ });
+ return pages;
+}
+
+function pdfChip(c,o){
+ c.font=pdfF(600,o.size);
+ c.direction=pdfDir(o.text);
+ const w=c.measureText(o.text).width+11.4, h=13.5, x=o.x, y=o.y, r=4;
+ c.beginPath();
+ c.moveTo(x+r,y);
+ c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);
+ c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+ c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);
+ c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);
+ c.closePath();
+ c.strokeStyle='#999999';c.lineWidth=0.5;c.stroke();
+ c.fillStyle='#444444';c.textAlign='center';c.textBaseline='middle';
+ c.fillText(o.text,x+w/2,y+h/2+0.3);
+ c.textBaseline='top';
+}
+
+function pdfRenderPage(page,idx,total,label){
+ const S=PDF_RS, rtl=LANG==='ar';
+ const cv=document.createElement('canvas');
+ cv.width=Math.round(PDF_PT_W*S); cv.height=Math.round(PDF_PT_H*S);
+ const c=cv.getContext('2d');
+ c.fillStyle='#ffffff'; c.fillRect(0,0,cv.width,cv.height);
+ c.setTransform(S,0,0,S,0,0);
+ c.textBaseline='top';
+ page.ops.forEach(o=>{
+  if(o.t==='text'){c.font=o.font;c.direction=o.dir;c.textAlign=o.align;c.fillStyle=o.color;c.fillText(o.text,o.x,o.y)}
+  else if(o.t==='line'){
+   c.strokeStyle=o.color;c.lineWidth=o.lw;
+   if(o.dash&&c.setLineDash)c.setLineDash([1.2,1.6]);
+   c.beginPath();c.moveTo(o.x1,o.y1);c.lineTo(o.x2,o.y2);c.stroke();
+   if(o.dash&&c.setLineDash)c.setLineDash([]);
+  }
+  else if(o.t==='box'){c.strokeStyle=o.color;c.lineWidth=o.lw;c.strokeRect(o.x,o.y,o.w,o.h)}
+  else if(o.t==='chip')pdfChip(c,o);
+ });
+ const fy=PDF_PT_H-34;
+ c.strokeStyle='#bbbbbb';c.lineWidth=0.5;c.beginPath();c.moveTo(PDF_MX,fy);c.lineTo(PDF_PT_W-PDF_MX,fy);c.stroke();
+ c.font=pdfF(400,9);c.fillStyle='#555555';c.direction=rtl?'rtl':'ltr';
+ c.textAlign=rtl?'right':'left';c.fillText(label,rtl?PDF_PT_W-PDF_MX:PDF_MX,fy+8);
+ c.textAlign=rtl?'left':'right';
+ c.fillText(PT('صفحة '+pdfNum(idx+1)+' من '+pdfNum(total),'Page '+(idx+1)+' of '+total),rtl?PDF_MX:PDF_PT_W-PDF_MX,fy+8);
+ return cv;
+}
+
+function pdfLatin(str){
+ const a=new Uint8Array(str.length);
+ for(let i=0;i<str.length;i++)a[i]=str.charCodeAt(i)&0xff;
+ return a;
+}
+function pdfBuild(imgs,W,H){
+ const chunks=[]; let len=0;
+ const put=x=>{const b=typeof x==='string'?pdfLatin(x):x;chunks.push(b);len+=b.length};
+ const offs=[];
+ const obj=s=>{offs.push(len);put(s)};
+ put('%PDF-1.4\n');
+ put('%\u00E2\u00E3\u00CF\u00D3\n');
+ const n=imgs.length, total=n*3+3;
+ obj('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+ obj('2 0 obj\n<</Type/Pages/Count '+n+'/Kids['+imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>\nendobj\n');
+ imgs.forEach((im,i)=>{
+  const pn=3+i*3, imn=4+i*3, cn=5+i*3;
+  obj(pn+' 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</Im0 '+imn+' 0 R>>>>/Contents '+cn+' 0 R>>\nendobj\n');
+  obj(imn+' 0 obj\n<</Type/XObject/Subtype/Image/Width '+im.w+'/Height '+im.h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+im.bytes.length+'>>\nstream\n');
+  put(im.bytes);
+  put('\nendstream\nendobj\n');
+  const cs='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q\n';
+  obj(cn+' 0 obj\n<</Length '+cs.length+'>>\nstream\n'+cs+'endstream\nendobj\n');
+ });
+ const xref=len;
+ let x='xref\n0 '+total+'\n0000000000 65535 f \n';
+ offs.forEach(o=>{x+=String(o).padStart(10,'0')+' 00000 n \n'});
+ put(x);
+ put('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xref+'\n%%EOF\n');
+ const out=new Uint8Array(len);
+ let p=0;
+ chunks.forEach(c=>{out.set(c,p);p+=c.length});
+ return new Blob([out],{type:'application/pdf'});
+}
+
+async function dlPdfBlob(kind,withKey){
+ const built=printBlocks(kind,withKey);
+ if(!built)return null;
+ await pdfFontsReady();
+ const blocks=pdfBlocks(built);
+ if(!blocks.length)return null;
+ const pages=pdfLayout(blocks);
+ const imgs=[];
+ for(let i=0;i<pages.length;i++){
+  const cv=pdfRenderPage(pages[i],i,pages.length,built.label);
+  const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));
+  if(!blob)throw new Error('jpeg');
+  imgs.push({bytes:new Uint8Array(await blob.arrayBuffer()),w:cv.width,h:cv.height});
+  cv.width=1;cv.height=1;
+ }
+ return pdfBuild(imgs,PDF_PT_W,PDF_PT_H);
+}
+
+async function dlPdfGo(kind,withKey){
+ const name=dlName(kind,'pdf');
+ try{
+  const blob=await dlPdfBlob(kind,withKey);
+  if(!blob)throw new Error('none');
+  const ok=await saveBlob(blob,name);
+  if(!ok)throw new Error('save');
+  toast({kind:'ok',title:PT('تم تنزيل الـ PDF ✓','PDF downloaded ✓'),sub:name});
+  return true;
+ }catch(e){
+  toast({kind:'warn',title:PT('ملف الـ PDF مش اتجهّز.','The PDF did not come out.'),sub:PT('جرّب Word أو النص، أو جرّب تاني.','Try Word or text, or try again.')});
+  return false;
+ }
+}
 </script>
 </body>
 </html>
