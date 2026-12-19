@@ -1513,6 +1513,67 @@ body #authGuest:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--
 body #authGuest::before{background:linear-gradient(170deg,rgba(109,78,255,.55),rgba(109,78,255,.16) 46%,rgba(109,78,255,.38))!important}
 body #authSwap::before{background:linear-gradient(170deg,rgba(109,78,255,.30),rgba(109,78,255,.08) 46%,rgba(109,78,255,.2))!important}
 
+/* ---------- 6. two fixes from review: the quiet Pi button, and the sticky rail ---------- */
+
+/* (a) the Pi button's quiet state outside Pi Browser: dark glass, white text, full opacity.
+   It was white text at 80% on 50% opacity over a translucent white pill, which washed out. */
+body #piHero[disabled],body #piHero.pigold[disabled]{
+ opacity:1!important;
+ color:#fff!important;
+ text-shadow:0 1px 1px rgba(20,6,60,.45)!important;
+ background:linear-gradient(180deg,rgba(26,10,72,.38),rgba(26,10,72,.26))!important;
+ border:1px solid rgba(255,255,255,.58)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 10px 20px -16px rgba(10,4,40,.8)!important;
+ cursor:default;
+}
+body #piHero[disabled]::before,body #piHero.pigold[disabled]::before{background:none!important;opacity:0!important}
+body #piHero[disabled]::after,body #piHero.pigold[disabled]::after{display:none!important}
+body #piHeroNote{color:#fff!important;font-size:12.5px!important;font-weight:700!important;text-shadow:0 1px 2px rgba(20,6,60,.5)!important;opacity:1!important}
+
+/* the Pi mark on the Pi buttons: the Greek letter pi, set in the page's own font */
+body #piHero .pimark,body #authPi .pimark{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ width:1.62em;height:1.62em;border-radius:50%;
+ background:rgba(42,24,0,.13);border:1px solid rgba(42,24,0,.22);
+ font-size:1em;font-weight:800;line-height:1;letter-spacing:0;
+ padding:0 0 .04em;
+}
+body #piHero[disabled] .pimark,body #authPi[disabled] .pimark{
+ background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.30);
+}
+body #authPi[disabled]{
+ opacity:1!important;
+ color:#fff!important;
+ text-shadow:0 1px 1px rgba(20,6,60,.45)!important;
+ background:linear-gradient(180deg,rgba(26,10,72,.92),rgba(26,10,72,.86))!important;
+ border:1px solid rgba(255,255,255,.22)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important;
+}
+
+/* (b) the step rail is a real app bar now: pinned to the very top and full bleed, with a
+   frosted band behind it that fades out 12px below its edge, so nothing shows above it,
+   beside it, or gets chopped mid-element in a gap. */
+body nav.steps{
+ top:0!important;
+ z-index:60!important;
+}
+body nav.steps::before{
+ content:'';position:absolute;z-index:-1;pointer-events:none;
+ top:-2px;bottom:-14px;left:50%;width:100vw;margin-left:-50vw;
+ background:color-mix(in srgb,var(--bg) 90%,transparent);
+ -webkit-backdrop-filter:blur(14px) saturate(1.1);
+ backdrop-filter:blur(14px) saturate(1.1);
+ -webkit-mask-image:linear-gradient(180deg,#000 0 calc(100% - 14px),transparent 100%);
+ mask-image:linear-gradient(180deg,#000 0 calc(100% - 14px),transparent 100%);
+}
+/* content blocks paint above the previous card's tiles: a positioned button was
+   floating over the next card as it scrolled under the header */
+body .card,body .qcard,body .sumhead,body .sec,body .term,body .empty{position:relative;z-index:0}
+
+/* the score strip tucks up under the bar instead of leaving a sliver of content between them */
+body .score{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) + 4px)!important}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) + 12px)}
+
 </style>
 </head>
 <body>
@@ -3360,6 +3421,12 @@ function wipeWork(){
  const T=(a,b)=>typeof PT==='function'?PT(a,b):a;
  /* every fixed label on the account card is kept in both languages so a language switch repaints it */
  const lab=(el,a,b)=>{LBL.push([el,a,b]);el.textContent=(typeof LANG!=='undefined'&&LANG==='en')?b:a;return el};
+ /* the Pi buttons carry a mark before the label: a plain π glyph, drawn by the font,
+    so it stays sharp at any size and adds nothing to the page weight */
+ const labPi=(el,a,b)=>{
+  el.innerHTML='<span class="pimark" aria-hidden="true">\u03c0</span><span class="pitext"></span>';
+  return lab(el.querySelector('.pitext'),a,b);
+ };
  function relabel(){
   const en=(typeof LANG!=='undefined'&&LANG==='en');
   LBL.forEach(function(r){r[0].textContent=en?r[2]:r[1]});
@@ -3409,7 +3476,7 @@ function wipeWork(){
   card.appendChild(lp);card.appendChild(ip);card.appendChild(ms);card.appendChild(duo);card.appendChild(or);
   const lg=document.createElement('p'); lg.className='small'; lg.id='authLegal'; lg.style.marginTop='10px';
   const pib=document.createElement('button'); pib.className='btn wide'; pib.id='authPi'; pib.type='button';
-  lab(pib,'الدخول بحساب Pi','Sign in with Pi');
+  labPi(pib,'الدخول بحساب Pi','Sign in with Pi');
   const pip=document.createElement('p'); pip.className='small'; pip.id='authPiNote';
   card.appendChild(guest);card.appendChild(gp);card.appendChild(pib);card.appendChild(pip);card.appendChild(lg);
   /* inside Pi Browser the Pi account is the way in, so it goes above the email fields */
@@ -3578,7 +3645,7 @@ function wipeWork(){
   if(!wrap){
    wrap=document.createElement('div'); wrap.id='piHeroWrap';
    const b=document.createElement('button'); b.type='button'; b.id='piHero'; b.className='btn wide pigold';
-   lab(b,'الدخول بحساب Pi','Sign in with Pi');
+   labPi(b,'الدخول بحساب Pi','Sign in with Pi');
    const note=document.createElement('div'); note.id='piHeroNote';
    wrap.appendChild(b); wrap.appendChild(note);
    const row=document.querySelector('.hrow');
