@@ -1635,6 +1635,31 @@ body .xr-row.bad{border-inline-start-color:color-mix(in srgb,var(--bad) 70%,var(
 body .xr-row.ok .xr-mk{color:color-mix(in srgb,var(--ok) 55%,var(--ink))!important}
 body .xr-row.bad .xr-mk{color:color-mix(in srgb,var(--bad) 55%,var(--ink))!important}
 
+
+/* ---------- 8. the mentors page: the answer line he could not read ---------- */
+/* The flash card's answer carried #7ff0d8 in both themes: a dark-mode mint that measured
+   1.25:1 on the light card. The card border was #e4dff2, about 1.15:1, so the card had no
+   edge either. The answer now sits on a soft green panel: deep green on it in light, mint
+   on it in dark. The card keeps a visible outline and gets a green spine. */
+:root{--ans-ink:color-mix(in srgb,var(--ok) 60%,#00231a);--fcard-line:color-mix(in srgb,var(--ink) 27%,var(--line))}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ans-ink:#8ff3dd}}
+:root[data-theme="dark"]{--ans-ink:#8ff3dd}
+body .fcard{
+ border:1.5px solid var(--fcard-line)!important;
+ border-inline-start:3px solid color-mix(in srgb,var(--ok) 85%,var(--ink))!important;
+ border-radius:16px!important;
+ padding:13px 15px 12px!important;
+}
+body .fcard b{display:block;color:var(--ink)!important;font-size:15.5px!important;line-height:1.65!important}
+body .fcard .back{
+ display:block;margin-top:10px!important;padding:9px 11px!important;
+ border:0!important;border-radius:11px!important;
+ background:var(--ok-soft)!important;
+ color:var(--ans-ink)!important;
+ font-size:15px!important;font-weight:700!important;line-height:1.65!important;
+}
+/* the heading inside a mentor panel measured 4.3:1 in dark; one mix lifts it in both themes */
+body #mentor .card>h3,body #mres h3,body #mui h3{color:color-mix(in srgb,var(--brand) 68%,var(--ink))!important}
 </style>
 </head>
 <body>
