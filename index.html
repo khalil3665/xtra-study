@@ -1784,6 +1784,15 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .dlcard{background:var(--card);border:1px solid var(--line)}}
 :root[data-theme="dark"] .dlcard{border:1px solid var(--line)}
 </style>
+<script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
+(function(){try{
+ var t=localStorage.getItem('xs_theme');
+ if(t!=='dark'&&t!=='light')return;
+ document.documentElement.setAttribute('data-theme',t);
+ var c=t==='dark'?'#0f0e18':'#f4f3fb';
+ var ms=document.querySelectorAll('meta[name="theme-color"]');
+ for(var i=0;i<ms.length;i++){ms[i].removeAttribute('media');ms[i].setAttribute('content',c)}
+}catch(e){}})()</script>
 </head>
 <body>
 <noscript><div style="padding:18px;font:15px/1.6 system-ui,sans-serif;text-align:center;background:#f4f3fb;color:#171528">XTRA STUDY محتاج JavaScript. فعّله في المتصفح وحدّث الصفحة.<br>XTRA STUDY needs JavaScript. Turn it on in your browser and reload.</div></noscript>
@@ -5208,6 +5217,63 @@ async function dlPdfGo(kind,withKey){
   return false;
  }
 }
+/* ---------- زر الوضع الليلي في الهيدر ---------- */
+(function(){
+ const KEY='xs_theme';
+ const MOON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.7 8.7 0 1 0 10.8 10.8z"/></svg>';
+ const SUN='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M4.3 4.3l1.6 1.6M18.1 18.1l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.3 19.7l1.6-1.6M18.1 5.9l1.6-1.6"/></svg>';
+ function sysDark(){try{return !!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)}catch(_){return false}}
+ function current(){
+  const t=document.documentElement.getAttribute('data-theme');
+  if(t==='dark'||t==='light')return t;
+  return sysDark()?'dark':'light';
+ }
+ function paintMeta(t){
+  const c=t==='dark'?'#0f0e18':'#f4f3fb';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.removeAttribute('media');m.setAttribute('content',c)});
+ }
+ function sync(){
+  const b=document.getElementById('themeBtn');
+  if(!b)return;
+  const dark=current()==='dark';
+  const hi=b.querySelector('.hi'), hl=b.querySelector('.hl');
+  if(hi)hi.innerHTML=dark?SUN:MOON;
+  if(hl)hl.textContent=dark?PT('الوضع النهاري','Light mode'):PT('الوضع الليلي','Night mode');
+  b.setAttribute('aria-pressed',dark?'true':'false');
+ }
+ function set(t){
+  document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem(KEY,t)}catch(_){}
+  paintMeta(t);
+  sync();
+ }
+ function build(){
+  if(document.getElementById('themeBtn')){sync();return true}
+  const row=document.querySelector('.hrow');
+  if(!row)return false;
+  const b=document.createElement('button');
+  b.type='button';b.id='themeBtn';b.className='hbtn';b.dataset.kind='theme';
+  b.style.order='99';
+  b.innerHTML='<span class="hi"></span><span class="hl"></span>';
+  b.addEventListener('click',function(){set(current()==='dark'?'light':'dark')});
+  row.appendChild(b);
+  sync();
+  return true;
+ }
+ let tries=0;
+ (function wait(){ if(build())return; if(tries++<40)setTimeout(wait,100) })();
+ document.addEventListener('DOMContentLoaded',build);
+ /* the label follows the language: applyLang is the one place every switch goes through */
+ const applyPrev=window.applyLang;
+ window.applyLang=function(){
+  const r=applyPrev.apply(this,arguments);
+  try{build();sync()}catch(_){}
+  return r;
+ };
+ document.addEventListener('DOMContentLoaded',function(){build();sync()});
+ setTimeout(function(){build();sync()},700);
+})();
+
 </script>
 </body>
 </html>
