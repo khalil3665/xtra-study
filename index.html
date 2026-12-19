@@ -1725,6 +1725,10 @@ body .drop .chips .chip{
  box-shadow:inset 0 1px 0 var(--rim)!important;
  max-width:100%!important;letter-spacing:.2px
 }
+/* eight chips read as a block: four and four, never five and a straggler */
+@media (min-width:360px){
+ body .drop .chips{max-width:280px!important;margin-left:auto!important;margin-right:auto!important}
+}
 @media (max-width:359px){
  body .drop .chips{gap:5px!important}
  body .drop .chips .chip{font-size:13px!important;padding:6px 9px!important}
