@@ -1499,6 +1499,20 @@ body #piHeroNote{max-width:34ch;margin-inline:auto!important}
  .hero{padding:18px 15px 16px!important}
 }
 
+/* the guest path is the one most people take: it reads as the recommended door,
+   not as the quietest button on the card */
+body #authGuest,body #authSwap,body #authGo{--tile-acc:109,78,255}
+body #authGuest{
+ color:var(--brand)!important;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 7%,var(--card)),color-mix(in srgb,var(--brand) 3%,var(--surface)))!important;
+ border:1.5px solid color-mix(in srgb,var(--brand) 38%,var(--line))!important;
+ box-shadow:inset 0 1px 0 var(--rim),0 10px 22px -20px rgba(72,34,212,.6)!important;
+ font-weight:800;
+}
+body #authGuest:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 12%,var(--card)),color-mix(in srgb,var(--brand) 6%,var(--surface)))!important;border-color:var(--brand)!important;color:var(--brand)!important}
+body #authGuest::before{background:linear-gradient(170deg,rgba(109,78,255,.55),rgba(109,78,255,.16) 46%,rgba(109,78,255,.38))!important}
+body #authSwap::before{background:linear-gradient(170deg,rgba(109,78,255,.30),rgba(109,78,255,.08) 46%,rgba(109,78,255,.2))!important}
+
 </style>
 </head>
 <body>
