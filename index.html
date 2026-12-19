@@ -1712,6 +1712,24 @@ html body .opt.ok .mk,html body .opt.ok.locked .mk,html body .opt.locked.ok .mk{
 html body .opt.bad .mk,html body .opt.bad.locked .mk,html body .opt.locked.bad .mk{color:var(--x-ink)!important}
 html body .xr-row.ok .xr-mk{color:var(--x-ok)!important}
 html body .xr-row.bad .xr-mk{color:var(--x-ink)!important;font-size:15px!important;font-weight:900!important}
+/* ---------- 13. the format chips say what you can drop, so they have to read ---------- */
+/* they were 11px at weight 700 on a hairline border, which made the one line of text
+   that explains the drop zone the faintest thing on the screen */
+body .drop .chips{gap:8px!important;margin-top:12px!important}
+body .drop .chips .chip{
+ font-size:13.5px!important;font-weight:800!important;line-height:1.2!important;
+ padding:6px 12px!important;border-radius:999px!important;
+ color:var(--ink)!important;background:var(--card)!important;
+ border:2px solid var(--drop-line)!important;
+ border-color:color-mix(in oklab,var(--brand) 42%,var(--card))!important;
+ box-shadow:inset 0 1px 0 var(--rim)!important;
+ max-width:100%!important;letter-spacing:.2px
+}
+@media (max-width:359px){
+ body .drop .chips{gap:6px!important}
+ body .drop .chips .chip{font-size:13px!important;padding:5px 10px!important}
+}
+
 </style>
 </head>
 <body>
