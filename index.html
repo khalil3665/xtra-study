@@ -1744,17 +1744,17 @@ body .drop .chips .chip{
  46%{filter:drop-shadow(0 8px 16px rgba(20,8,60,.45)) drop-shadow(0 0 10px rgba(255,255,255,.55)) drop-shadow(0 0 26px rgba(176,206,255,.5)) brightness(1.22) saturate(1.06);transform:scale(1.04)}
  100%{filter:drop-shadow(0 8px 16px rgba(20,8,60,.45)) brightness(1) saturate(1);transform:scale(1)}
 }
-.hero .brandrow h1 .wordmark g path{animation:xsWmIn .13s ease-out both}
-.hero .brandrow h1 .wordmark g path:nth-child(1){animation-delay:.10s}
-.hero .brandrow h1 .wordmark g path:nth-child(2){animation-delay:.17s}
-.hero .brandrow h1 .wordmark g path:nth-child(3){animation-delay:.24s}
-.hero .brandrow h1 .wordmark g path:nth-child(4){animation-delay:.31s}
-.hero .brandrow h1 .wordmark g path:nth-child(5){animation-delay:.38s}
-.hero .brandrow h1 .wordmark g path:nth-child(6){animation-delay:.45s}
-.hero .brandrow h1 .wordmark g path:nth-child(7){animation-delay:.52s}
-.hero .brandrow h1 .wordmark g path:nth-child(8){animation-delay:.59s}
-.hero .brandrow h1 .wordmark g path:nth-child(9){animation-delay:.66s}
-.hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,.9,.3,1) .84s both;transform-origin:50% 50%;backface-visibility:hidden}
+html.xs-intro .hero .brandrow h1 .wordmark g path{animation:xsWmIn .13s ease-out both}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(1){animation-delay:.10s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(2){animation-delay:.17s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(3){animation-delay:.24s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(4){animation-delay:.31s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(5){animation-delay:.38s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(6){animation-delay:.45s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(7){animation-delay:.52s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(8){animation-delay:.59s}
+html.xs-intro .hero .brandrow h1 .wordmark g path:nth-child(9){animation-delay:.66s}
+html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,.9,.3,1) .84s both;transform-origin:50% 50%;backface-visibility:hidden}
 @media (prefers-reduced-motion:reduce){
  .hero .brandrow h1 .wordmark g path{animation:none;opacity:1}
  .hero .brandrow .mark{animation:none}
@@ -4599,6 +4599,31 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
 })();
 </script>
 
+<script>
+/* the brand flourish plays once, and only where it can be seen: on screen and at the top of the page */
+(function(){
+ var row=document.querySelector('.hero .brandrow'), root=document.documentElement;
+ if(!row||!root) return;
+ var played=false,t=null;
+ function seen(){
+  var r=row.getBoundingClientRect();
+  return window.scrollY<60 && r.top>-20 && r.bottom<window.innerHeight;
+ }
+ function go(){
+  if(played) return; played=true; root.classList.add('xs-intro');
+  if(t){clearTimeout(t);t=null}
+  window.removeEventListener('scroll',tick); window.removeEventListener('resize',tick);
+ }
+ function tick(){
+  if(played) return;
+  if(seen()){ if(!t) t=setTimeout(function(){ t=null; if(seen()) go(); else tick(); },700); }
+  else if(t){ clearTimeout(t); t=null; }
+ }
+ window.addEventListener('scroll',tick,{passive:true});
+ window.addEventListener('resize',tick,{passive:true});
+ tick();
+})();
+</script>
 </body>
 </html>
 
