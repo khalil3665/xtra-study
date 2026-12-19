@@ -1698,6 +1698,20 @@ html body #goSum,html body #goExam,html body #goExam.btn{
 html body .lt,html body .opt .lt,html body .qcard .lt{color:color-mix(in srgb,var(--brand) 58%,var(--ink))!important}
 /* the step number on the welcome card: white on a light violet badge, 3.13:1 */
 body .ob-n{background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 88%,#000),color-mix(in srgb,var(--brand2) 74%,#000))!important;color:#fff!important}
+
+/* ---------- 12. the wrong answer wears a red X ---------- */
+/* Every mark inside an answered option was green: the "locked" rule that dims the options
+   after grading came after the wrong-answer rule and won the tie, so the cross on a wrong
+   pick rendered in the same green as the tick on the right one. The cross is red now, in
+   both themes, and both marks are a size up so they read at a glance. */
+:root{--x-ink:#c62828;--x-ok:#0a6b45}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--x-ink:#ff7b7b;--x-ok:#5ee0a8}}
+:root[data-theme="dark"]{--x-ink:#ff7b7b;--x-ok:#5ee0a8}
+html body .opt .mk{font-size:17px!important;font-weight:900!important;line-height:1}
+html body .opt.ok .mk,html body .opt.ok.locked .mk,html body .opt.locked.ok .mk{color:var(--x-ok)!important}
+html body .opt.bad .mk,html body .opt.bad.locked .mk,html body .opt.locked.bad .mk{color:var(--x-ink)!important}
+html body .xr-row.ok .xr-mk{color:var(--x-ok)!important}
+html body .xr-row.bad .xr-mk{color:var(--x-ink)!important;font-size:15px!important;font-weight:900!important}
 </style>
 </head>
 <body>
