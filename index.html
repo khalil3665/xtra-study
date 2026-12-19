@@ -5791,6 +5791,9 @@ window.XSCode=function(code,after){
   if(chip){chip.textContent=T('مكتبتي ','Library ')+'('+n+')';chip.style.display=n?'':'none'}
   var link=document.getElementById('libLink');
   if(link){link.textContent=T('مكتبتي ','Library ')+'('+n+')';link.style.display=n?'':'none'}
+  /* with nothing saved there is nothing to open, so the whole block stays out of the settings */
+  var block=document.getElementById('libBlock');
+  if(block)block.style.display=n?'':'none';
  }
 
  function addChip(){
