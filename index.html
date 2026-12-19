@@ -1574,6 +1574,46 @@ body .card,body .qcard,body .sumhead,body .sec,body .term,body .empty{position:r
 body .score{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) + 4px)!important}
 html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) + 12px)}
 
+/* ---------- 7. contrast pass: text on a coloured surface, measured not eyeballed ---------- */
+
+/* the summary header became a violet surface in this pass, and its text stayed ink */
+body .sumhead h2{color:#fff!important}
+body .sumhead p{color:rgba(255,255,255,.95)!important;opacity:1!important}
+body .sumhead .small,body .sumhead .meta,body .sumhead span{color:rgba(255,255,255,.9)!important}
+
+/* the signed-in line sits on the hero, so it is white, not ink */
+body #whoLine .whi,body #whoLine .wdot{color:#fff!important}
+body #whoLine .wname{color:#fff!important}
+body #whoLine .wkind{color:#ffe0a0!important;background:rgba(24,8,64,.5)!important;border-radius:999px;padding:1px 7px;font-weight:800}
+
+/* format chips that sit on the hero */
+body .hero .chip{color:#fff!important;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.38)!important}
+
+/* muted ink one step darker, so secondary text clears 4.5 on the page and on cards */
+:root{--mute:#5a5576}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--mute:#aba6c9}}
+:root[data-theme="dark"]{--mute:#aba6c9}
+
+/* the letter on an answer: a solid chip, never white on white */
+body .lt{background:color-mix(in srgb,var(--brand) 14%,var(--card))!important;color:color-mix(in srgb,var(--brand) 68%,#000)!important;border-color:transparent!important}
+body .opt.ok .lt,body .xr-row.ok .lt{background:rgba(255,255,255,.94)!important;color:#0a6b45!important}
+body .opt.bad .lt,body .xr-row.bad .lt{background:rgba(255,255,255,.94)!important;color:#9b1c16!important}
+/* the tick and the cross */
+body .mk{color:#0a6b45!important}
+body .xr-row.bad .mk,body .opt.bad .mk{color:#9b1c16!important}
+/* the destructive wipe label */
+body #wipeBtn{color:#a3231d!important}
+/* footer and legal lines */
+body .foot,body .foot a,body .legal a{color:color-mix(in srgb,var(--ink2) 88%,var(--bg))!important;opacity:1!important}
+
+/* the dimmed answers in the result sheet were the last text under 4.5:1 */
+body .opt.locked{opacity:.8!important}
+body .opt.locked .lt{background:#e8e3fb!important;color:#4a24d6!important}
+/* the tick and the cross, at full weight rather than the pale state colour */
+body .opt.ok .mk,body .xr-row.ok .mk{color:#0a6b45!important}
+body .opt.bad .mk,body .xr-row.bad .mk{color:#9b1c16!important}
+body .opt.locked .mk{color:#075136!important}
+
 </style>
 </head>
 <body>
