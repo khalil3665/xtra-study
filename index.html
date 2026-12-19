@@ -1660,6 +1660,44 @@ body .fcard .back{
 }
 /* the heading inside a mentor panel measured 4.3:1 in dark; one mix lifts it in both themes */
 body #mentor .card>h3,body #mres h3,body #mui h3{color:color-mix(in srgb,var(--brand) 68%,var(--ink))!important}
+
+/* ---------- 9. the score panel, measured end to end ---------- */
+/* The contrast pass's blanket bold-text rule (html body #examOut b) beat the white the
+   score number needs, so it rendered violet on the violet panel: measured 1.05:1. The
+   panel's secondary lines measured 3.66 to 4.27. The number is white again, and the panel
+   is deeper so white and gold clear 4.5 everywhere, the highlight included. */
+html body #examOut .xr-head{
+ background:
+  radial-gradient(120% 130% at 110% -20%,rgba(255,255,255,.18),rgba(255,255,255,0) 55%),
+  radial-gradient(90% 110% at -10% 110%,rgba(240,167,27,.26),rgba(240,167,27,0) 62%),
+  linear-gradient(152deg,#4423c9 0%,#5526d2 46%,#7525b8 100%)!important;
+}
+html body #examOut .xr-score b{color:#fff!important;text-shadow:0 2px 10px rgba(20,5,70,.35)}
+html body #examOut .xr-eyebrow{color:rgba(255,255,255,.9)!important}
+html body #examOut .xr-of{color:rgba(255,255,255,.9)!important}
+html body #examOut .xr-facts{color:rgba(255,255,255,.9)!important}
+html body #examOut .xr-verdict{color:#fff!important}
+html body #examOut .xr-pct{color:#fff0cd!important}
+html body #examOut .xr-note{color:rgba(255,255,255,.92)!important;background:rgba(255,255,255,.14)!important}
+
+/* ---------- 10. the primary button's light end ---------- */
+/* white on the top of the button gradient (#9a80ff) measured 2.99:1 on "أنشئ الامتحان".
+   The gradient starts deeper, so white clears 4.5 at the lightest point of the button. */
+:root{--btn-g1:#7350f2}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--btn-g1:#7350f2}}
+:root[data-theme="dark"]{--btn-g1:#7350f2}
+
+/* ---------- 11. the two CTAs, and two small chips ---------- */
+/* White on the CTA gradient measured 2.99:1 at the light end of the button, where the
+   white highlight sits on top of the violet. The gradient starts deeper so white clears
+   4.5 even under the highlight. */
+html body #goSum,html body #goExam,html body #goExam.btn{
+ background-image:linear-gradient(180deg,#5f3ce0 0%,#4a24d0 55%,#33189e 100%)!important;
+}
+/* the option letter chip in dark sat at 4.26:1 on the card */
+html body .lt,html body .opt .lt,html body .qcard .lt{color:color-mix(in srgb,var(--brand) 58%,var(--ink))!important}
+/* the step number on the welcome card: white on a light violet badge, 3.13:1 */
+body .ob-n{background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 88%,#000),color-mix(in srgb,var(--brand2) 74%,#000))!important;color:#fff!important}
 </style>
 </head>
 <body>
