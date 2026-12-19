@@ -1783,6 +1783,14 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 .dlrow .dlgo{flex:0 0 auto;color:var(--mute);font-size:15px}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .dlcard{background:var(--card);border:1px solid var(--line)}}
 :root[data-theme="dark"] .dlcard{border:1px solid var(--line)}
+.sup{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.sup>b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px}
+.suprow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin-top:2px}
+.supmail{flex:1 1 170px;display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;
+ border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--brand);font-weight:700;
+ font-size:13px;text-decoration:none;letter-spacing:.2px;direction:ltr;word-break:break-all;transition:.15s}
+.supmail:hover{background:var(--brand-soft);border-color:transparent}
+.supbtn{flex:0 0 auto;min-height:42px;padding:0 16px;border-radius:12px}
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -1887,6 +1895,14 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
    <button class="btn" id="goSum">لخّص المحتوى</button>
   </div>
   <div class="msg" id="smsg"></div>
+  <div class="sup">
+   <b>الدعم والمساعدة</b>
+   <div class="small">لو حصلت مشكلة أو عندك اقتراح، ابعت لنا على البريد ده.</div>
+   <div class="suprow">
+    <a class="supmail" href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY">khkma@hotmail.com</a>
+    <button class="btn ghost supbtn" id="copyMail" type="button">نسخ</button>
+   </div>
+  </div>
  </div>
 </section>
 
@@ -1927,7 +1943,7 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
  <div id="mres"></div>
 </section>
 
-<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a> · <a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a></div>
+<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a> · <a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a> · <a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a> · <a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -2853,6 +2869,7 @@ const I18N_EN={
 'ملخص مبسط أو مفصل':'Simple or detailed summary',
 'صح/خطأ · اختيار · مقالي':'True/false · MCQ · Essay',
 'دليل الاستخدام':'How to use',
+'الدعم والمساعدة':'Support','لو حصلت مشكلة أو عندك اقتراح، ابعت لنا على البريد ده.':'If something goes wrong or you have an idea, email us.','نسخ':'Copy','تم النسخ ✓':'Copied ✓','الدعم':'Support',
 'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself',
 /* nav */
 'الرفع':'Upload','الملخص':'Summary','الامتحان':'Exam','المرشدون':'Mentors',
@@ -5272,6 +5289,30 @@ async function dlPdfGo(kind,withKey){
  };
  document.addEventListener('DOMContentLoaded',function(){build();sync()});
  setTimeout(function(){build();sync()},700);
+})();
+
+/* ---------- نسخ بريد الدعم ---------- */
+(function(){
+ const b=document.getElementById('copyMail');
+ if(!b)return;
+ const MAIL='khkma@hotmail.com';
+ b.addEventListener('click',async function(){
+  let ok=false;
+  try{await navigator.clipboard.writeText(MAIL);ok=true}catch(_){}
+  if(!ok){
+   try{
+    const t=document.createElement('textarea');
+    t.value=MAIL;t.setAttribute('readonly','');
+    t.style.position='fixed';t.style.top='-999px';t.style.opacity='0';
+    document.body.appendChild(t);t.select();
+    ok=document.execCommand('copy');
+    t.remove();
+   }catch(_){}
+  }
+  const old=b.textContent;
+  b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('حدد البريد وانسخه','Select it and copy');
+  setTimeout(function(){b.textContent=old},1800);
+ });
 })();
 
 </script>
