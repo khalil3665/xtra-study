@@ -1759,6 +1759,30 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
  .hero .brandrow h1 .wordmark g path{animation:none;opacity:1}
  .hero .brandrow .mark{animation:none}
 }
+
+/* ---------- تنزيل بصيغ مختلفة: ورقة اختيار الصيغة ---------- */
+.dlwrap{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(18,12,40,.48);opacity:0;transition:opacity .16s ease}
+.dlwrap.on{opacity:1}
+.dlcard{width:100%;max-width:470px;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 34px rgba(18,10,50,.28);transform:translateY(14px);transition:transform .16s ease;max-height:88vh;overflow:auto}
+.dlwrap.on .dlcard{transform:none}
+.dltitle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:15px;margin:2px 4px 12px}
+.dlx{border:0;background:var(--brand-soft);color:var(--brand);width:30px;height:30px;border-radius:10px;font-size:14px;line-height:1;cursor:pointer;font-family:inherit}
+.dlrow{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin:0 0 8px;cursor:pointer;color:inherit;font-family:inherit;font-size:14px}
+.dlrow:last-child{margin-bottom:0}
+.dlrow:active{transform:scale(.995)}
+.dlrow b{display:block;font-size:14px;font-weight:800}
+.dlrow .sub{display:block;font-size:11.5px;color:var(--mute);margin-top:2px;font-weight:600;line-height:1.5}
+.dlico{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:10.5px;font-weight:800;letter-spacing:.3px;background:var(--brand-soft);color:var(--brand)}
+.dlico.pdf{background:#fdeceb;color:#c9342e}
+.dlico.docx{background:#e8f0fe;color:#1a56b8}
+.dlico.txt{background:#eef0f4;color:#4a4a63}
+.dlico.md{background:#e9f7ef;color:#12805a}
+.dlrow .dltick{flex:0 0 auto;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:800;color:transparent}
+.dlrow.on{border-color:var(--brand);background:var(--brand-soft)}
+.dlrow.on .dltick{border-color:var(--brand);background:var(--brand);color:#fff}
+.dlrow .dlgo{flex:0 0 auto;color:var(--mute);font-size:15px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .dlcard{background:var(--card);border:1px solid var(--line)}}
+:root[data-theme="dark"] .dlcard{border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -2320,9 +2344,8 @@ function renderSummary(){
      h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await downloadSummary();if(!ok)return;b.textContent=PT('تم التنزيل ✓','Downloaded ✓');setTimeout(()=>{b.textContent=PT('تنزيل الملخص','Download summary')},1800)}},PT('تنزيل الملخص','Download summary'))),
+    h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
-   h('button',{class:'btn ghost wide',onclick:()=>downloadKind('summary',false)},'حفظ نسخة للطباعة'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'))));
  SCREEN_LANG.sum=LANG;
@@ -2453,7 +2476,7 @@ function renderExam(qs,sampled,asked,restore){
  paint();
  const upd=ok=>{done++;if(ok)score++;paint();
   try{valObj.classList.remove('pop');void valObj.offsetWidth;valObj.classList.add('pop')}catch(_){}};
- const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
+ const TL={tf:PT('صح / خطأ','True / False'),mcq:PT('اختيار من متعدد','Multiple choice'),essay:PT('مقالي','Essay')};
  const cards=qs.map((q,i)=>{
   const c=h('div',{class:'qcard'},
    h('div',{class:'qhead'},h('span',{class:'qnum'},String(i+1)),h('span',{class:'qtext'},q.q),h('span',{class:'tag '+(q.type==='mcq'?'mcq':q.type)},TL[q.type]||'')));
@@ -2513,7 +2536,7 @@ function renderExam(qs,sampled,asked,restore){
  $('#examOut').replaceChildren(sc,advice,short,note,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
-  h('button',{class:'btn ghost wide',onclick:()=>downloadKind('exam',false)},'حفظ نسخة للطباعة'),
+  h('button',{class:'btn ghost wide',onclick:()=>openDownloadSheet('exam')},'تنزيل الامتحان'),
   h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT));
  paint();saveState();
  SCREEN_LANG.exam=LANG;
@@ -2862,7 +2885,7 @@ const I18N_EN={
 'نسخ الملخص':'Copy summary','تم النسخ ✓':'Copied ✓',
 'تنزيل الملخص':'Download summary','تم التنزيل ✓':'Downloaded ✓',
 'النسخ غير متاح هنا، حدد النص وانسخه يدويًا':'Copy is not available here. Select the text and copy it manually.',
-'طباعة الملخص':'Print summary','حفظ نسخة للطباعة':'Save a printable copy',
+'طباعة الملخص':'Print summary','تنزيل الملخص':'Download summary','تنزيل الامتحان':'Download the exam',
 'اختبر نفسك الآن ←':'Test yourself now →',
 'مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips',
 /* exam card */
@@ -2898,8 +2921,8 @@ const I18N_EN={
 'اضغط على البطاقة عشان تشوف الإجابة.':'Tap a card to reveal the answer.',
 'اقرأ الملخص وركّز على المصطلحات. بعدها اختبر نفسك، أو روح للمرشدين لخطة مذاكرة وبطاقات مراجعة.':'Read the summary and focus on the terms. Then test yourself, or go to the mentors for a study plan and revision cards.',
 /* hints + print */
-'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».':'The print button opens your browser print dialog. If that does not work, use "Save a printable copy".',
-'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «حفظ نسخة للطباعة» وافتح الملف في متصفح الجهاز واطبع منه.':'Printing inside the Pi Browser may not open. If the print button misbehaves, use "Save a printable copy", open the file in your phone browser and print from there.',
+'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «تنزيل» واختار PDF.':'The print button opens your browser print dialog. If that does not work, use "Download" and choose PDF.',
+'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «تنزيل» واختار PDF.':'Printing inside the Pi Browser may not open. If the print button misbehaves, use "Download" and choose PDF.',
 'مفيش حاجة جاهزة للطباعة لسه.':'There is nothing ready to print yet.',
 'ملخص مذاكرة — XTRA STUDY':'Study summary — XTRA STUDY',
 'امتحان — XTRA STUDY':'Exam — XTRA STUDY',
@@ -3119,8 +3142,8 @@ const PI_SANDBOX_ENV=(function(){
 })();
 const PI_CAN=PI_UA||PI_SANDBOX_ENV;
 const PRINT_HINT=PI_UA
- ?'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «حفظ نسخة للطباعة» وافتح الملف في متصفح الجهاز واطبع منه.'
- :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «حفظ نسخة للطباعة».';
+ ?'الطباعة جوه متصفح Pi ممكن ما تفتحش. لو زر الطباعة عمل حاجة غريبة، استخدم «تنزيل» واختار PDF.'
+ :'زر الطباعة بيفتح معاينة الطباعة في المتصفح. لو مش شغال عندك، استخدم «تنزيل» واختار PDF.';
 let lastExam=null,lastExamAsked=null,lastExamSampled=false,examAnswers={};
 
 const AR_DIGITS='٠١٢٣٤٥٦٧٨٩', FA_DIGITS='۰۱۲۳۴۵۶۷۸۹';
@@ -3212,7 +3235,7 @@ function printBlocks(kind,withKey){
 
  const qs=lastExam;
  if(!qs||!qs.length)return null;
- const TL={tf:'صح / خطأ',mcq:'اختيار من متعدد',essay:'مقالي'};
+ const TL={tf:PT('صح / خطأ','True / False'),mcq:PT('اختيار من متعدد','Multiple choice'),essay:PT('مقالي','Essay')};
  blocks.push({newpage:true,html:'<div class="dochead"><h1>'+PT('امتحان XTRA STUDY','XTRA STUDY exam')+'</h1><div class="meta">'+escHtml(fmtDate(new Date()))+PT(' · عدد الأسئلة: ',' · Questions: ')+qs.length+'</div><div class="note">'+PT('الاسم: ..............................   ·   اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.','Name: ..............................   ·   Write your answer in the space provided, and read each question fully before answering.')+'</div></div>'});
  qs.forEach((q,i)=>{
   let inner='<div class="q"><div class="qhead"><span class="qn">'+(i+1)+')</span><span>'+escHtml(q.q||'')+'</span><span class="qt">'+escHtml(TL[q.type]||'')+'</span></div>';
@@ -4623,6 +4646,202 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  window.addEventListener('resize',tick,{passive:true});
  tick();
 })();
+
+/* ---------- تنزيل بصيغ مختلفة ---------- */
+/* كل الصيغ بتتبني من نفس المستند اللي بيتعمله للطباعة، فالملف اللي بينزل
+   بيقول نفس الكلام بالظبط مهما اختار صيغة. */
+function dlLines(kind,withKey){
+ const built=printBlocks(kind,withKey);
+ if(!built)return null;
+ const out=[];
+ const runsOf=function(node){
+  const runs=[];
+  (function walk(n,bold){
+   for(const c of n.childNodes){
+    if(c.nodeType===3){const t=c.nodeValue.replace(/\s+/g,' ');if(t.trim())runs.push({text:t,bold:!!bold})}
+    else if(c.nodeType===1){
+     const tg=c.tagName;
+     if(tg==='BR'){runs.push({text:' ',bold:!!bold});continue}
+     walk(c,bold||tg==='B'||tg==='STRONG');
+    }
+   }
+  })(node,false);
+  return runs;
+ };
+ const line=function(k,node){
+  const r=runsOf(node);
+  let t=r.map(x=>x.text).join('').replace(/\s+/g,' ').trim();
+  if(/(^|\s)qhead(\s|$)/.test(String(node.className||'')))t=Array.from(node.children).map(x=>(x.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' ');
+  if(t)out.push({kind:k,runs:[{text:t,bold:false}]});
+ };
+ const walk=function(el){
+  for(const c of el.children){
+   const tg=c.tagName, cl=String(c.className||'');
+   if(tg==='UL'||tg==='OL'){for(const li of c.children)line('li',li);continue}
+   if(tg==='H1'){line('h1',c);continue}
+   if(tg==='H2'||tg==='H3'){line('h2',c);continue}
+   if(tg==='P'){line('p',c);continue}
+   if(tg==='DIV'){
+    if(/(^|\s)lines(\s|$)/.test(cl)){for(let n=0;n<4;n++)out.push({kind:'blank',runs:[]});continue}
+    if(/(^|\s)(qhead|opt|keyitem|meta|note)(\s|$)/.test(cl)){line('p',c);continue}
+    walk(c);continue;
+   }
+   if(/^(B|STRONG|SPAN)$/.test(tg)){line('p',c);continue}
+   walk(c);
+  }
+ };
+ const box=document.createElement('div');
+ built.blocks.forEach(b=>{
+  if(b.newpage&&out.length)out.push({kind:'page',runs:[]});
+  box.innerHTML=b.html;walk(box);
+ });
+ if(!out.length)return null;
+ if(out[0].kind!=='h1')out.unshift({kind:'h1',runs:[{text:built.label,bold:true}]});
+ return {label:built.label,lines:out};
+}
+function dlPlain(doc){
+ const parts=[];
+ doc.lines.forEach(l=>{
+  const t=l.runs.map(r=>r.text).join('').replace(/\s+/g,' ').trim();
+  if(!t)return;
+  if(l.kind==='blank'){parts.push('');return}
+  if(l.kind==='page'){parts.push('','');return}
+  if(l.kind==='h1'){parts.push(t.toUpperCase(),'');}
+  else if(l.kind==='h2'){parts.push('',t);}
+  else if(l.kind==='li'){parts.push('• '+t);}
+  else parts.push(t);
+ });
+ return parts.join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+function dlMarkdown(doc){
+ const out=['# '+doc.label,''];
+ doc.lines.slice(1).forEach(l=>{
+  const t=l.runs.map(r=>r.text).join('').replace(/\s+/g,' ').trim();
+  if(!t)return;
+  if(l.kind==='blank'){out.push('');return}
+  if(l.kind==='page'){out.push('---','');return}
+  if(l.kind==='h1'){out.push('## '+t,'')}
+  else if(l.kind==='h2'){out.push('### '+t,'')}
+  else if(l.kind==='li'){out.push('- '+t)}
+  else{out.push(t,'')}
+ });
+ return out.join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+function xmlEsc(s){
+ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+}
+function dlDocxParts(doc){
+ const rtl=LANG==='ar';
+ const pPr=function(k){
+  const num=k==='li'?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'';
+  const sp=k==='h1'?'<w:spacing w:before="0" w:after="240"/>'
+   :k==='h2'?'<w:spacing w:before="280" w:after="140"/>'
+   :'<w:spacing w:after="140"/>';
+  return '<w:pPr>'+num+(rtl?'<w:bidi/>':'')+sp+(k==='h1'?'<w:outlineLvl w:val="0"/>':k==='h2'?'<w:outlineLvl w:val="1"/>':'')+'</w:pPr>';
+ };
+ const run=function(r,k){
+  const big=k==='h1'?'<w:sz w:val="36"/><w:szCs w:val="36"/>':k==='h2'?'<w:sz w:val="28"/><w:szCs w:val="28"/>':'';
+  const bold=(r.bold||k==='h1'||k==='h2')?'<w:b/>':'';
+  return '<w:r><w:rPr>'+bold+big+(k==='h1'?'<w:color w:val="1B1B5E"/>':'')+(rtl?'<w:rtl/>':'')+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(r.text)+'</w:t></w:r>';
+ };
+ const body=doc.lines.map(l=>l.kind==='blank'?'<w:p/>':l.kind==='page'?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'<w:p>'+pPr(l.kind)+l.runs.map(r=>run(r,l.kind)).join('')+'</w:p>').join('');
+ const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const document_='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="'+W+'"><w:body>'+body+
+  '<w:sectPr>'+(rtl?'<w:bidi/>':'')+'<w:pgSz w:w="11906" w:h="16838"/>'+
+  '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'+
+  '</w:body></w:document>';
+ const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="'+W+'"><w:docDefaults><w:rPrDefault><w:rPr>'+
+  '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/>'+
+  '<w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>'+
+  '<w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>';
+ const numbering='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="'+W+'">'+
+  '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/>'+
+  '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="425" w:hanging="425"/></w:pPr></w:lvl></w:abstractNum>'+
+  '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>';
+ const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+  '<Default Extension="xml" ContentType="application/xml"/>'+
+  '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'+
+  '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'+
+  '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'+
+  '</Types>';
+ const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+ const drels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+
+  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>';
+ return {'[Content_Types].xml':types,'_rels/.rels':rels,'word/document.xml':document_,'word/styles.xml':styles,'word/numbering.xml':numbering,'word/_rels/document.xml.rels':drels};
+}
+async function dlDocxBlob(doc){
+ if(!window.JSZip)throw new Error('zip');
+ const zip=new JSZip();
+ const parts=dlDocxParts(doc);
+ Object.keys(parts).forEach(k=>zip.file(k,parts[k]));
+ return await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function dlName(kind,fmt){
+ const base=safeFileName(sourceBase());
+ const what=kind==='exam'?PT('امتحان','exam'):PT('ملخص','summary');
+ return base+' - '+what+'.'+fmt;
+}
+async function dlGo(kind,fmt,withKey){
+ if(fmt==='pdf'){printKind(kind,withKey);return}
+ const doc=dlLines(kind,withKey);
+ if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للتنزيل لسه.','Nothing is ready to download yet.')});return}
+ try{
+  let blob=null;
+  if(fmt==='docx')blob=await dlDocxBlob(doc);
+  else if(fmt==='txt')blob=new Blob(['\ufeff'+dlPlain(doc)],{type:'text/plain;charset=utf-8'});
+  else blob=new Blob([dlMarkdown(doc)],{type:'text/markdown;charset=utf-8'});
+  const ok=await saveBlob(blob,dlName(kind,fmt));
+  if(!ok)throw new Error('save');
+  toast({kind:'ok',title:PT('تم التنزيل ✓','Downloaded ✓'),sub:dlName(kind,fmt)});
+ }catch(e){
+  toast({kind:'warn',title:PT('التنزيل مش متاح هنا.','Downloading is not available here.'),sub:PT('جرّب صيغة تانية أو انسخ الملخص.','Try another format or copy the summary.')});
+ }
+}
+let DL_KEY=false;
+function openDownloadSheet(kind){
+ const isExam=kind==='exam';
+ DL_KEY=false;
+ const wrap=document.createElement('div');wrap.className='dlwrap';
+ const card=document.createElement('div');card.className='dlcard';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+ const close=function(){wrap.classList.remove('on');setTimeout(()=>wrap.remove(),180);document.removeEventListener('keydown',onKey)};
+ const onKey=function(e){if(e.key==='Escape')close()};
+ const title=h('div',{class:'dltitle'},h('span',{},isExam?PT('تنزيل الامتحان','Download the exam'):PT('تنزيل الملخص','Download the summary')),
+  h('button',{class:'dlx',type:'button','aria-label':PT('إغلاق','Close'),onclick:close},'✕'));
+ card.append(title);
+ let keyRow=null;
+ if(isExam){
+  const tick=h('span',{class:'dltick'},'');
+  keyRow=h('button',{class:'dlrow',type:'button'},
+   h('span',{class:'dlico',style:'background:var(--brand-soft);color:var(--brand)'}).appendChild((function(){const s=document.createElement('span');s.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.4-8.4"/><path d="m17 6 2 2"/></svg>';return s.firstChild})()),
+   h('span',{style:'flex:1'},h('b',{},PT('مع مفتاح الإجابة','With the answer key')),h('span',{class:'sub'},PT('بيتضاف في آخر الملف','Added at the end of the file'))),tick);
+  keyRow.onclick=function(){DL_KEY=!DL_KEY;keyRow.classList.toggle('on',DL_KEY);tick.textContent=DL_KEY?'✓':''};
+  card.append(keyRow);
+ }
+ const rows=[
+  ['pdf','PDF',PI_UA?PT('نسخة طباعة تفتحها في متصفح الجهاز وتحفظها PDF','A print copy you open in your device browser and save as PDF'):PT('بيفتح معاينة الطباعة، ومنها «حفظ كـ PDF»','Opens print, then choose Save as PDF')],
+  ['docx',PT('Word (.docx)','Word (.docx)'),PT('بيتفتح في Word أو Google Docs','Opens in Word or Google Docs')],
+  ['txt',PT('نص (.txt)','Text (.txt)'),PT('نص عادي من غير تنسيق','Plain text, no formatting')],
+  ['md',PT('Markdown (.md)','Markdown (.md)'),PT('للمحررات زي Obsidian وNotion','For editors like Obsidian or Notion')]
+ ];
+ rows.forEach(function(r){
+  const b=h('button',{class:'dlrow',type:'button'},
+   h('span',{class:'dlico '+r[0]},r[0]==='docx'?'DOC':r[0].toUpperCase()),
+   h('span',{style:'flex:1'},h('b',{},r[1]),h('span',{class:'sub'},r[2])),
+   h('span',{class:'dlgo'},'↓'));
+  b.onclick=function(){close();setTimeout(()=>dlGo(kind,r[0],DL_KEY),200)};
+  card.append(b);
+ });
+ wrap.append(card);
+ wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
+ document.addEventListener('keydown',onKey);
+ document.body.append(wrap);
+ requestAnimationFrame(()=>wrap.classList.add('on'));
+}
+
 </script>
 </body>
 </html>
