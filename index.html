@@ -2055,17 +2055,33 @@ async function ensurePi(){
    plain sign-in never asks for payment access. */
 const PI_SCOPES=['username','wallet_address'];
 const PI_SCOPES_PAY=['username','wallet_address','payments'];
+/* A Pioneer who has never created a wallet must never be locked out of signing
+   in, so a wider ask that Pi refuses falls back to the narrower one instead of
+   failing the whole thing. */
+const PI_SCOPES_MIN=['username'];
+const PI_SCOPES_PAY_MIN=['username','payments'];
 /* Some SDK builds echo the granted scopes back on the auth result. When they
    do, trust them: a Pioneer who already granted payments is not asked again. */
 function piGrantedPayments(a){try{return !!(a&&a.scopes&&a.scopes.indexOf&&a.scopes.indexOf('payments')>=0)}catch(_){return false}}
+/* One authenticate call, plus one retry with the narrower scopes when Pi
+   throws or hands back no usable auth. Returns null only when both fail. */
+async function piAuthenticate(want,fallback){
+ let pending=null,a=null;
+ try{a=await Pi.authenticate(want,p=>{pending=p})}catch(_){a=null}
+ if(!a||!a.accessToken){
+  try{a=await Pi.authenticate(fallback,p=>{pending=p})}catch(_){a=null}
+ }
+ if(!a||!a.accessToken)return null;
+ if(pending)await handleIncomplete(pending);
+ return a;
+}
 async function ensureAuth(needPayments){
  if(PI_AUTH&&(!needPayments||PI_AUTH_PAY))return PI_AUTH;
  if(!(await ensurePi()))return null;
  try{
-  let pending=null;
-  const a=await Pi.authenticate(needPayments?PI_SCOPES_PAY:PI_SCOPES,p=>{pending=p});
+  const a=await piAuthenticate(needPayments?PI_SCOPES_PAY:PI_SCOPES,needPayments?PI_SCOPES_PAY_MIN:PI_SCOPES_MIN);
+  if(!a)return null;
   PI_AUTH=a; PI_AUTH_PAY=!!(needPayments||piGrantedPayments(a));
-  if(pending)await handleIncomplete(pending);
   return PI_AUTH;
  }catch(_){return null}
 }
@@ -3091,10 +3107,8 @@ function wipeWork(){
   msg(T('بفتح حساب Pi...','Opening your Pi account...'));
   try{
    if(!(await ensurePi())){ msg(T('مش قادر أوصل لـ Pi SDK. افتح التطبيق جوه متصفح Pi وجرّب تاني.','Could not reach the Pi SDK. Open the app inside Pi Browser and try again.'),true); return }
-   let pending=null;
-   const a=await Pi.authenticate(PI_SCOPES,function(p){pending=p});
+   const a=await piAuthenticate(PI_SCOPES,PI_SCOPES_MIN);
    PI_AUTH=a; PI_AUTH_PAY=piGrantedPayments(a);
-   if(pending)await handleIncomplete(pending);
    const token=a&&a.accessToken;
    if(!token){ msg(T('Pi مرجّعتش توكن. جرّب تاني.','Pi did not return an access token. Try again.'),true); return }
    const r=await post('/api/auth/pi',{accessToken:token});
