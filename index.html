@@ -2014,7 +2014,7 @@ try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(save
 /* sandbox defaults to true on purpose: if the config never arrives, the SDK must
    never be started against the main network by accident. */
 let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:true,network:'testnet',tiers:[],loaded:false};
-let ENT=null, PI_AUTH=null;
+let ENT=null, PI_AUTH=null, PI_AUTH_PAY=false;
 function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
 function fmtDate(d){try{const en=(function(){try{return localStorage.getItem('xs_lang')==='en'}catch(_){return false}})();const dt=new Date(d);return en?dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):arDate(dt)}catch(_){return ''}}
 function renderTiers(){
@@ -2049,12 +2049,22 @@ async function ensurePi(){
  if(!PAY.loaded){try{await loadConfig()}catch(_){}}
  try{await Pi.init({version:'2.0',sandbox:PI_SANDBOX_ENV});PI_READY=true;return true}catch(_){return false}
 }
-async function ensureAuth(){
- if(PI_AUTH)return PI_AUTH;
+/* The sign-in dialog asks for exactly what the reference app asks for: the
+   username and the public wallet address. The payments permission is a
+   separate ask, made only when a Pioneer actually starts a subscription, so a
+   plain sign-in never asks for payment access. */
+const PI_SCOPES=['username','wallet_address'];
+const PI_SCOPES_PAY=['username','wallet_address','payments'];
+/* Some SDK builds echo the granted scopes back on the auth result. When they
+   do, trust them: a Pioneer who already granted payments is not asked again. */
+function piGrantedPayments(a){try{return !!(a&&a.scopes&&a.scopes.indexOf&&a.scopes.indexOf('payments')>=0)}catch(_){return false}}
+async function ensureAuth(needPayments){
+ if(PI_AUTH&&(!needPayments||PI_AUTH_PAY))return PI_AUTH;
  if(!(await ensurePi()))return null;
  try{
   let pending=null;
-  PI_AUTH=await Pi.authenticate(['username','payments'],p=>{pending=p});
+  const a=await Pi.authenticate(needPayments?PI_SCOPES_PAY:PI_SCOPES,p=>{pending=p});
+  PI_AUTH=a; PI_AUTH_PAY=!!(needPayments||piGrantedPayments(a));
   if(pending)await handleIncomplete(pending);
   return PI_AUTH;
  }catch(_){return null}
@@ -2080,7 +2090,7 @@ async function subscribe(tierKey){
  const t=(PAY.tiers||[]).find(x=>x.key===tierKey);
  if(!t){subMsg('الباقة دي مش متاحة.');return}
  if(!PAY.paymentsReady){subMsg('الدفع مش متاح دلوقتي.');return}
- const a=await ensureAuth();
+ const a=await ensureAuth(true);
  if(!a){subMsg('الدفع بيشتغل جوه متصفح Pi بس. افتح التطبيق من Pi Browser وجرّب تاني.');return}
  subMsg('بنفتح صفحة الدفع...');
  try{
@@ -2999,7 +3009,7 @@ function wipeWork(){
    pib.disabled=!PI_CAN;
    pib.setAttribute('aria-disabled',PI_CAN?'false':'true');
    if(pip)pip.textContent=PI_CAN
-    ?T('هيطلب منك Pi توافق على اسم المستخدم بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username, then the account is verified on the server.')
+    ?T('هيطلب منك Pi توافق على اسم المستخدم وعنوان المحفظة بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username and wallet address, then the account is verified on the server.')
     :T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
   }
   /* one Pi button per screen: while the header button is up, the card's own one
@@ -3082,8 +3092,8 @@ function wipeWork(){
   try{
    if(!(await ensurePi())){ msg(T('مش قادر أوصل لـ Pi SDK. افتح التطبيق جوه متصفح Pi وجرّب تاني.','Could not reach the Pi SDK. Open the app inside Pi Browser and try again.'),true); return }
    let pending=null;
-   const a=await Pi.authenticate(['username','payments'],function(p){pending=p});
-   PI_AUTH=a;
+   const a=await Pi.authenticate(PI_SCOPES,function(p){pending=p});
+   PI_AUTH=a; PI_AUTH_PAY=piGrantedPayments(a);
    if(pending)await handleIncomplete(pending);
    const token=a&&a.accessToken;
    if(!token){ msg(T('Pi مرجّعتش توكن. جرّب تاني.','Pi did not return an access token. Try again.'),true); return }
