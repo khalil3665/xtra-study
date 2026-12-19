@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>XTRA STUDY — لخّص منهجك وامتحن نفسك</title>
-<meta name="description" content="ارفع المحاضرات أو الكتاب (PDF أو Word أو PPT أو نص)، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج بدرجة من 10 وشرح لكل سؤال.">
+<meta name="description" content="ارفع المحاضرات أو الكتاب (PDF أو Word أو PowerPoint أو نص)، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج بدرجة من 10 وشرح لكل سؤال.">
 <meta name="theme-color" content="#f4f3fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f0e18" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1717,6 +1717,7 @@ html body .xr-row.bad .xr-mk{color:var(--x-ink)!important;font-size:15px!importa
    that explains the drop zone the faintest thing on the screen */
 body .drop .chips{gap:8px!important;margin-top:12px!important}
 body .drop .chips .chip{
+ direction:ltr!important;unicode-bidi:isolate!important;
  font-size:13.5px!important;font-weight:800!important;line-height:1.2!important;
  padding:6px 12px!important;border-radius:999px!important;
  color:var(--ink)!important;background:var(--card)!important;
@@ -1747,7 +1748,7 @@ body .drop .chips .chip{
  </div>
  <p>ارفع المحاضرات أو الكتاب، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج.</p>
  <div class="pills">
-  <span class="pill">PDF · Word · PPT</span>
+  <span class="pill">PDF · Word · PowerPoint</span>
   <span class="pill">ملخص مبسط أو مفصل</span>
   <span class="pill">صح/خطأ · اختيار · مقالي</span>
  </div>
@@ -1784,8 +1785,8 @@ body .drop .chips .chip{
    </span>
    <b>اضغط لرفع الملفات أو اسحبها هنا</b>
    <span class="chips">
-    <span class="chip">PDF</span><span class="chip">Word</span><span class="chip">PPT</span>
-    <span class="chip">TXT</span><span class="chip">MD</span><span class="chip">CSV</span><span class="chip">JSON</span><span class="chip">HTML</span>
+    <span class="chip">.pdf</span><span class="chip">.docx</span><span class="chip">.pptx</span>
+    <span class="chip">.txt</span><span class="chip">.md</span><span class="chip">.csv</span><span class="chip">.json</span><span class="chip">.html</span>
    </span>
    <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden">
   </label>
@@ -1957,7 +1958,7 @@ async function readFile(f,onProg){
   if(!window.mammoth)throw new Error('مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   return(await mammoth.extractRawText({arrayBuffer:await readBytes(f,x=>onProg(x*.5))})).value}
  if(ext==='pptx'){
-  if(!window.JSZip)throw new Error('مكتبة قراءة PPT مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
+  if(!window.JSZip)throw new Error('مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   const z=await JSZip.loadAsync(await readBytes(f,x=>onProg(x*.3)));
   const ns=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/g)[0])-parseInt(b.match(/\d+/g)[0]));
   let o='';
@@ -2922,7 +2923,7 @@ Object.assign(I18N_EN,{
 'تعذّر التصحيح: ':'Could not mark it: ',
 'حدث خطأ: ':'Something went wrong: ',
 'الاسم: ':'Name: ',
-'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.','جاري التلخيص...':'Summarising…','جاري التلخيص':'Summarising','جاري إنشاء الامتحان':'Building the exam','جاري التحضير...':'Getting ready…','جاري الشرح...':'Explaining…','جاري قراءة':'Reading','ارفع ملفًا أو الصق نصًا أولًا.':'Upload a file or paste some text first.','مفيش أسئلة رجعت من المادة. جرّب تاني':'No questions came back from the material. Try again','حاول مرة أخرى':'try again','حاول تاني':'try again','فشل الطلب (':'Request failed (','تعذّر الرد:':'No reply: ','تعذّر الشرح:':'Could not explain it: ','تعذّر:':'Could not: ','حصلت مشكلة في الدفع. جرّب تاني.':'Something went wrong with the payment. Try again.','صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول':'Unsupported format. Convert it to PDF or TXT first','مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PDF reader library did not load. Check your connection and try again','مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The Word reader library did not load. Check your connection and try again','مكتبة قراءة PPT مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PPT reader library did not load. Check your connection and try again','مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول':'No readable text. If the file is a scanned image it needs OCR first','ملخص المادة':'Study summary','مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips','الإجابة النموذجية:':'Model answer: ','الدرجة:':'Score: ','ناقص:':'Missing: ','نقاط ناقصة':'Missing points','الطالب':'Student','اليوم':'Day','عدد الأسئلة:':'Number of questions:','عدد الأيام المتاحة':'Days available','ساعات المذاكرة يوميًا':'Study hours per day','الصعوبة':'Difficulty','مبسط جدًا (للمراجعة السريعة)':'Very simple (quick revision)','خطة المذاكرة':'Study plan','الإجابة:':'Answer: ','كويس. ارجع لمصطلحات الملخص وجرّب «مرشد الحفظ» في النقاط اللي غلطت فيها.':'Good. Go back to the summary key terms and try the memory mentor on the points you missed.','مستواك قوي. جرّب امتحان بمستوى «صعب» أو روح للمرشدين لبطاقات مراجعة سريعة.':'Strong level. Try an exam at "hard" level, or go to the mentors for quick revision cards.','محتاج مراجعة. اقرأ الملخص تاني، واسأل «مرشد الأسئلة» يشرحلك النقط اللي غلطت فيها، وبعدين أعد الامتحان.':'A review pass would help. Read the summary again, ask the question mentor to explain the points you missed, then retake the exam.'
+'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.','جاري التلخيص...':'Summarising…','جاري التلخيص':'Summarising','جاري إنشاء الامتحان':'Building the exam','جاري التحضير...':'Getting ready…','جاري الشرح...':'Explaining…','جاري قراءة':'Reading','ارفع ملفًا أو الصق نصًا أولًا.':'Upload a file or paste some text first.','مفيش أسئلة رجعت من المادة. جرّب تاني':'No questions came back from the material. Try again','حاول مرة أخرى':'try again','حاول تاني':'try again','فشل الطلب (':'Request failed (','تعذّر الرد:':'No reply: ','تعذّر الشرح:':'Could not explain it: ','تعذّر:':'Could not: ','حصلت مشكلة في الدفع. جرّب تاني.':'Something went wrong with the payment. Try again.','صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول':'Unsupported format. Convert it to PDF or TXT first','مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PDF reader library did not load. Check your connection and try again','مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The Word reader library did not load. Check your connection and try again','مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PowerPoint reader library did not load. Check your connection and try again','مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول':'No readable text. If the file is a scanned image it needs OCR first','ملخص المادة':'Study summary','مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips','الإجابة النموذجية:':'Model answer: ','الدرجة:':'Score: ','ناقص:':'Missing: ','نقاط ناقصة':'Missing points','الطالب':'Student','اليوم':'Day','عدد الأسئلة:':'Number of questions:','عدد الأيام المتاحة':'Days available','ساعات المذاكرة يوميًا':'Study hours per day','الصعوبة':'Difficulty','مبسط جدًا (للمراجعة السريعة)':'Very simple (quick revision)','خطة المذاكرة':'Study plan','الإجابة:':'Answer: ','كويس. ارجع لمصطلحات الملخص وجرّب «مرشد الحفظ» في النقاط اللي غلطت فيها.':'Good. Go back to the summary key terms and try the memory mentor on the points you missed.','مستواك قوي. جرّب امتحان بمستوى «صعب» أو روح للمرشدين لبطاقات مراجعة سريعة.':'Strong level. Try an exam at "hard" level, or go to the mentors for quick revision cards.','محتاج مراجعة. اقرأ الملخص تاني، واسأل «مرشد الأسئلة» يشرحلك النقط اللي غلطت فيها، وبعدين أعد الامتحان.':'A review pass would help. Read the summary again, ask the question mentor to explain the points you missed, then retake the exam.'
 });
 function PT(ar,en){return LANG==='ar'?ar:en}
 function trOpt(o){if(LANG==='ar')return o;return o==='صح'?'True':o==='خطأ'?'False':o}
@@ -4430,7 +4431,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  var OB_STEPS=[
   {n:'1',
    t:['ارفع مادتك','Upload your material'],
-   d:['الصق نص المحاضرة في الخانة اللي تحت، أو اسحب ملف PDF أو Word أو PPT‏، والتطبيق بيقراه لوحده.','Paste your lecture text in the box below, or drop a PDF, Word or PPT file and let the app read it.']},
+   d:['الصق نص المحاضرة في الخانة اللي تحت، أو اسحب ملف PDF أو Word أو PowerPoint‏، والتطبيق بيقراه لوحده.','Paste your lecture text in the box below, or drop a PDF, Word or PowerPoint file and let the app read it.']},
   {n:'2',
    t:['خد ملخص','Get a summary'],
    d:['ملخص مرتب بالمصطلحات وأهم النقاط، تقدر تنسخه أو تطبعه أو تحفظه للطباعة.','A tidy summary with key terms and the main points, ready to copy or print.']},
