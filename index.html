@@ -3621,6 +3621,11 @@ function arFix(t){
  s=s.replace(/\.\.\./g,'…');
  s=s.replace(/[ ]+([.,:])(?=[ ]|$)/g,'$1');
  s=s.replace(/([،؛؟!])\1+/g,'$1');
+ /* a signed number inside Arabic text hands its sign to the wrong side: "-70"
+    is drawn as "70-", which reads as a different number. Each signed value is
+    isolated so the sign stays on the number wherever it lands in the line. */
+ s=s.replace(/(^|[\s،؛:.()«"'])([+\-\u2212]\d+(?:[.,]\d+)?)(?=$|[\s،؛:.()»"!؟])/g,
+  function(m,pre,num){return pre+'\u2066'+num+'\u2069'});
  s=s.replace(/ +/g,' ').trim();
  return s;
 }
