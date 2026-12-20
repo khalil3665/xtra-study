@@ -2520,10 +2520,12 @@ async function readImage(f,onProg){
   try{const r=await worker.recognize(url);text=(r&&r.data&&r.data.text)||''}
   finally{try{URL.revokeObjectURL(url)}catch(_){}}
  }finally{try{await worker.terminate()}catch(_){}}
- const clean=cleanText(text).trim();
- if(clean.replace(/\s+/g,'').length<40)throw new Error('الصورة دي مفيهاش نص مقروء. صوّرها بإضاءة أحسن ومن غير ميل، أو ارفع الملف الأصلي.');
+ const clean0=cleanText(text).trim();
+ if(clean0.replace(/\s+/g,'').length<40)throw new Error('الصورة دي مفيهاش نص مقروء. صوّرها بإضاءة أحسن ومن غير ميل، أو ارفع الملف الأصلي.');
+ const rp=repairSectionNumbers(clean0);
+ try{OCR_FILES[f.name]={pages:1,empty:[],numFixed:rp.fixed,images:true}}catch(_){}
  onProg(1);
- return clean;
+ return rp.text;
 }
 async function readFile(f,onProg){
  const ext=(f.name.split('.').pop()||'').toLowerCase();
@@ -2574,10 +2576,10 @@ async function readFile(f,onProg){
      if(t.replace(/\s+/g,'').length<40)emptyPages.push(i);
     }
    }finally{try{await worker.terminate()}catch(_){}}
-   const joined=cleanText(ocrPages.join('\n'));
-   try{OCR_FILES[f.name]={pages:d.numPages,empty:emptyPages}}catch(_){}
-   ocrCacheSet(ocrId(f),joined);
-   return joined;
+   const rep0=repairSectionNumbers(cleanText(ocrPages.join('\n')));
+   try{OCR_FILES[f.name]={pages:d.numPages,empty:emptyPages,numFixed:rep0.fixed}}catch(_){}
+   ocrCacheSet(ocrId(f),rep0.text);
+   return rep0.text;
   }
   return plain}
  if(ext==='docx'){
@@ -2655,6 +2657,36 @@ function ocrCacheSet(id,text){
  if(!id||!text||text.length>300000)return;
  try{const v=JSON.parse(localStorage.getItem(OCRTEXT_KEY)||'{}');v[id]=text;localStorage.setItem(OCRTEXT_KEY,JSON.stringify(v))}catch(_){}
 }
+/* OCR glues a section number onto the one before it: the page says «2» and the
+   text comes back «12», which a proof-reader will not catch because 12 looks like a
+   real section. Repair only the obvious case — a two-digit marker whose last digit is
+   the number that should come next and whose first digit is the marker just seen —
+   and leave everything else alone. */
+function repairSectionNumbers(text){
+ const re=/(^|\n)[ \t]*(\d{1,2})(?=[ \t]+[\u0600-\u06ff])/g;
+ const hits=[];
+ let m;
+ while((m=re.exec(text))){
+  hits.push({start:m.index+m[1].length+((m[2]!==undefined)?(m[0].length-m[1].length-m[2].length):0),len:m[2].length,val:+m[2]});
+  if(hits.length>400)break;
+ }
+ if(hits.length<3)return {text:text,fixed:0,reliable:true};
+ let fixed=0,prev=hits[0].val,expected=hits[0].val+1;
+ const edits=[];
+ for(let i=1;i<hits.length;i++){
+  const h=hits[i];
+  if(h.val===expected){prev=h.val;expected++;continue}
+  const str=String(h.val);
+  if(str.length===2&&+str[1]===expected&&+str[0]===prev){
+   edits.push({start:h.start,len:h.len,to:String(expected)});
+   fixed++;prev=expected;expected++;
+  }else{prev=h.val;expected=h.val+1}
+ }
+ if(!edits.length)return {text:text,fixed:0,reliable:true};
+ let out=text;
+ for(let i=edits.length-1;i>=0;i--){const e=edits[i];out=out.slice(0,e.start)+e.to+out.slice(e.start+e.len)}
+ return {text:out,fixed:fixed,reliable:true};
+}
 function showOcrReview(name){
  const sec=document.getElementById('up');
  if(!sec)return;
@@ -2669,9 +2701,12 @@ function showOcrReview(name){
   const nm=Object.keys(texts).filter(k=>k===name)[0];
   try{const f=(window.__ocrIds||{})[name];if(f)ocrCacheSet(f,ta.value)}catch(_){}
  });
+ const numLine=meta.numFixed
+  ? ' وصلّحت '+fmtNum(meta.numFixed)+' رقم قسم كان ملزوق في اللي قبله (زي ما «2» تطلع «12»)، شوف الأرقام في الأول.'
+  : ' الأرقام في المسح بتبقى غالبًا غلط: «1.1» تطلع «1» و«2» تطلع «12». شوف الأرقام في الأول وصحّحها قبل التلخيص.';
  const note='الملف ده صور ممسوحة، فقريته في المتصفح من غير أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة غلط.'
   +(meta.empty.length?' الصفحات دي رجعت فاضية تقريبًا: '+meta.empty.join('، ')+'.':'')
-  +' أرقام الأقسام اللي زي 1.1 بتيجي من المسح كـ 1، صحّحها لو محتاجها.';
+  +numLine;
  const box=document.createElement('div');
  box.className='card';box.id='ocrReview';
  const h3=document.createElement('h3');h3.textContent='راجع النص اللي اتقرأ';
