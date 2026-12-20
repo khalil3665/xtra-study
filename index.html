@@ -2413,6 +2413,28 @@ let texts={},summary=null;
 function polished(o){try{return (typeof polishDeep==='function')?polishDeep(o):o}catch(_){return o}}
 
 function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e.addEventListener(a.slice(2),p[a]);else e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e}
+/* put an element just under the two sticky bars, never behind them.
+   The saved-work line can appear, settle or change height while the page is moving,
+   so the landing is measured twice: once to get there, once to correct whatever the
+   bars took after the first measurement. */
+function stickyStack(){
+ const nav=document.querySelector('#nav');
+ const navh=(nav||{offsetHeight:0}).offsetHeight||0;
+ const bar=document.getElementById('savedBar');
+ const shown=bar&&!bar.classList.contains('hide')&&document.body.classList.contains('has-work');
+ return navh+(shown?bar.offsetHeight+8:0);
+}
+function landOn(el){
+ if(!el)return;
+ const go=function(){try{const y=Math.max(0,Math.round(el.getBoundingClientRect().top+window.scrollY-stickyStack()-14));window.scrollTo({top:y,behavior:'smooth'})}catch(_){}};
+ go();
+ setTimeout(function(){
+  try{
+   const gap=Math.round(el.getBoundingClientRect().top-(stickyStack()+14));
+   if(Math.abs(gap)>2)window.scrollTo({top:Math.max(0,Math.round(window.scrollY+gap)),behavior:'smooth'});
+  }catch(_){}
+ },520);
+}
 function show(t){
  ['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -2429,7 +2451,13 @@ function show(t){
  /* the page has a hero above the screens, so "go to the top" is not "go to your
     work": each screen scrolls its own top just under the sticky nav instead */
  try{
-  if(t==='up'){window.scrollTo({top:0,behavior:'smooth'})}
+  if(t==='up'){
+   /* the upload tab lands on the upload control itself, not on the hero above it:
+    he tapped «رفع» to pick a file, and the dashed area with the images row under it
+    is the thing he came for. It lands clear of both sticky bars, and it does this
+    even when the tab is already the active one. */
+   landOn(document.getElementById('drop')||document.getElementById('up'));
+  }
   else{
    const sc=$('#'+t);
    const navh=(document.querySelector('#nav')||{offsetHeight:0}).offsetHeight||0;
