@@ -2749,6 +2749,19 @@ let reading=0,readQueue=Promise.resolve();
 function addFiles(list){
  const files=Array.from(list); /* نسخة فورية: تفريغ الخانة يفرّغ القائمة الأصلية */
  if(!files.length)return;
+ /* A file picked after he already summarised starts a new material. Without this the
+    new file was summarised together with the old one, and the summary came back
+    about the old document — the student reads a summary of a file he did not pick.
+    The old document stays in the library, and the toast says what happened. */
+ try{
+  if(summary&&SUMDOC&&SUMDOC.id===currentDocId()){
+   Object.keys(texts).forEach(function(k){delete texts[k]});
+   summary=null;SUMDOC=null;
+   try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
+   try{const o=$('#sumOut');if(o)o.replaceChildren()}catch(_){}
+   try{toast({kind:'ok',title:TX('مادة جديدة','New material'),sub:TX('بدأنا مادة جديدة بـ«'+files[0].name+'». الملف القديم لسه في المكتبة.','Started a new document with «'+files[0].name+'». The old file is still in your library.')})}catch(_){}
+  }
+ }catch(_){}
  reading++;
  readQueue=readQueue.then(()=>readAll(files)).catch(()=>{}).then(()=>{reading--});
 }
@@ -2764,6 +2777,11 @@ async function readAll(files){
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.');
    texts[f.name]=t;
+   /* the text restored from the library at boot is the PREVIOUS document, not this
+      one. Leaving it in `texts` meant material() joined the old document with the
+      new one, so a new upload was summarised together with the old file and the
+      summary came back about the old file. A file he just read replaces it. */
+   if(texts['المادة المحفوظة']!==undefined&&texts['المادة المحفوظة']!==t)delete texts['المادة المحفوظة'];
    if(OCR_FILES[f.name]){ocrReady.push(f.name);try{(window.__ocrIds=window.__ocrIds||{})[f.name]=ocrId(f)}catch(_){}}
    /* a file he already had stored is not a second copy of his material */
    try{
@@ -3048,6 +3066,9 @@ function uploadToast(files,errs){
  const ready=files.length===1?sizeOf(files[0].name):sizePhrase(files.map(f=>f.name));
  const readyPhrase=n=>LANG==='en'?(n+' file'+(n===1?'':'s')+' '+TX('جاهزة للتلخيص','ready to summarise')):
   n===1?'ملف واحد جاهز للتلخيص':n===2?'ملفين جاهزين للتلخيص':n<=10?num(n)+' ملفات جاهزة للتلخيص':num(n)+' ملف جاهز للتلخيص';
+ /* a summary already on screen now belongs to a different document: redraw it now so
+  the line at its top says so before he reads it again */
+ try{if(summary)renderSummary()}catch(_){}
  if(!errs.length){
   if(files.length===1){
    /* every page was read, but a long book is summarised from parts spread across
@@ -3076,6 +3097,17 @@ function uploadToast(files,errs){
 $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
 
 function material(){return (Object.values(texts).join('\n\n')+'\n\n'+$('#paste').value.trim()).trim()}
+/* Which document the summary on screen belongs to. A summary is only ever shown as
+   the answer for the material that produced it: the id is the same content hash the
+   library uses, and the names are what the student sees. */
+let SUMDOC=null;
+function currentNames(){
+ const n=Object.keys(texts).filter(k=>k!=='المادة المحفوظة');
+ if($('#paste')&&$('#paste').value.trim())n.push('النص الملصق');
+ return n.length?n:['المادة المحفوظة'];
+}
+function currentDocId(){return docId(material())}
+function saveSumDoc(d){try{localStorage.setItem('xs_sum_doc',JSON.stringify(d))}catch(_){}}
 function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'spin'}),txt)}
 
 /* ---------- الـ API ---------- */
@@ -3141,6 +3173,7 @@ $('#goSum').addEventListener('click',async()=>{
    if(__parts.parts.length>1)$('#smsg').textContent=TX('المنهج طويل، فبنلخصه على '+__parts.parts.length+' أجزاء. الكتاب الكبير بياخد شوية دقايق — سيبه مفتوح.','The material is long, so it is summarised in '+__parts.parts.length+' parts. A big book takes a few minutes — leave it open.');
   }catch(_){}
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
+  SUMDOC={id:docId(t),names:currentNames(),at:Date.now()};saveSumDoc(SUMDOC);
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
   try{var docRes=saveDoc({id:docId(t),title:String(summary.title||''),text:t,at:Date.now(),pages:(Object.keys(FILEPAGES).length?FILEPAGES[Object.keys(FILEPAGES)[0]]:0),ocr:Object.keys(OCR_FILES).length>0});paintDocNote(docRes)}catch(_){}
@@ -3448,11 +3481,25 @@ function jumpTo(id){
  }catch(_){try{el.scrollIntoView()}catch(__){}}
  return null;
 }
+/* The visible binding between a summary and its document. When they disagree the
+   app says so at the top of the summary instead of quietly showing text that belongs
+   to another file. */
+function sumBindingLine(){
+ if(!SUMDOC)return '';
+ const names=(SUMDOC.names&&SUMDOC.names.length)?SUMDOC.names.join('، '):'مادة محفوظة';
+ let same=false;
+ try{same=(SUMDOC.id===currentDocId())}catch(_){same=false}
+ if(same)return h('div',{class:'msg',role:'status',style:'margin:10px 0'},'الملخص ده مبني على: '+names);
+ return h('div',{class:'msg',role:'alert',style:'margin:10px 0;border-color:#e8a33d;background:#fff6ea;color:#7a4410'},
+  h('b',{},'الملخص اللي تحت مش للمادة اللي على الشاشة.'),
+  h('div',{},'ده ملخص «'+names+'»، والمادة اللي على الشاشة مختلفة. اضغط «لخّص المحتوى» عشان تعمل ملخص للمادة الجديدة، أو افتح الملف القديم من المكتبة.'));
+}
 function renderSummary(){
  const S=summary,o=$('#sumOut');
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
+   sumBindingLine(),
    (S.coverage&&S.coverage.line)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},S.coverage.line):'',
    (window.__restoredDoc&&window.__restoredDoc.title)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},'رجعنالك شغلك على «'+window.__restoredDoc.title+'»، والنص اللي الملخص ده اتبنى عليه لسه محفوظ على الجهاز.'):'',
    arr(S.sections).length>=3?h('div',{class:'card sumidx'},
@@ -4366,7 +4413,7 @@ function chatUI(M,note){
  $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد الأسئلة'),note,log,h('div',{class:'chatrow'},inp,mic,send)));
 }
 
-try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.parse(saved));renderSummary()}}catch(_){}
+try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.parse(saved));try{const sd=localStorage.getItem('xs_sum_doc');if(sd)SUMDOC=JSON.parse(sd)}catch(_){}renderSummary()}}catch(_){}
 /* resume the last document, so the summary he built this morning still has the text
    it came from and his misses still point at the same document */
 (function restoreDoc(){
@@ -4375,6 +4422,9 @@ try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.p
   if(!d||!d.text)return;
   if(!Object.keys(texts).length){texts['المادة المحفوظة']=d.text}
   window.__restoredDoc={id:d.id,title:d.title||'',at:d.at||0};
+  /* a summary saved before this build carries no document id: it came with the
+     restored document, so bind it to that one rather than leave it unlabelled */
+  if(!SUMDOC&&summary&&texts['المادة المحفوظة'])SUMDOC={id:docId(texts['المادة المحفوظة']),names:[d.title||'المادة المحفوظة'],at:d.at||0,legacy:true};
   if(summary&&summary.sections&&summary.sections.length)try{renderSummary()}catch(_){}
  }catch(_){}
 })();
