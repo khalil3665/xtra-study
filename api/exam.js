@@ -297,3 +297,8 @@ async function main(req, res) {
 }
 
 module.exports = function handler(req, res) { return run(res, () => main(req, res)); };
+
+/* Exposed so tools/verify-model.js can grade one real essay after a model or
+   environment change: the grading path has its own call site, its own model read
+   and its own error handling, so a summary alone does not prove it works. */
+module.exports.gradeEssay = gradeEssay;
