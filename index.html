@@ -2382,6 +2382,7 @@ function show(t){
  try{
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
   if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
+  if(t==='sum'&&window.__paintWorkOffer)window.__paintWorkOffer();
  }catch(_){}
  /* the page has a hero above the screens, so "go to the top" is not "go to your
     work": each screen scrolls its own top just under the sticky nav instead */
@@ -2740,7 +2741,7 @@ function showOcrReview(name){
  const numLine=meta.numFixed
   ? ' وصلّحت '+fmtNum(meta.numFixed)+' رقم قسم كان ملزوق في اللي قبله (زي ما «2» تطلع «12»)، شوف الأرقام في الأول.'
   : ' الأرقام في المسح بتبقى غالبًا غلط: «1.1» تطلع «1» و«2» تطلع «12». شوف الأرقام في الأول وصحّحها قبل التلخيص.';
- const note='الملف ده صور ممسوحة، فقريته في المتصفح من غير أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة غلط.'
+ const note='الملف ده صور ممسوحة، فقريته في المتصفح من غير أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة غلط. ولما تخلص، اضغط «لخّص المحتوى» تحت.'
   +(meta.empty.length?' الصفحات دي رجعت فاضية تقريبًا: '+meta.empty.join('، ')+'.':'')
   +numLine;
  const box=document.createElement('div');
@@ -2748,7 +2749,9 @@ function showOcrReview(name){
  const h3=document.createElement('h3');h3.textContent='راجع النص اللي اتقرأ';
  const msg=document.createElement('div');msg.className='msg';msg.textContent=note;
  const done=document.createElement('button');done.className='btn';done.textContent='تمام، النص صح';
- done.onclick=()=>{box.remove()};
+ /* closing the card is not the next step by itself: it scrolls him to the button
+    that is, so he never has to look for it */
+ done.onclick=()=>{box.remove();try{const g=document.getElementById('goSum');if(g)g.scrollIntoView({behavior:'smooth',block:'center'})}catch(_){}};
  box.append(h3,msg,ta,done);
  sec.append(box);
  try{box.scrollIntoView({block:'center'})}catch(_){}
@@ -3707,6 +3710,17 @@ function renderExam(qs,sampled,asked,restore,focus){
   if(essayTotal){
    valEssay.style.display='';
    valEssay.replaceChildren(document.createTextNode('مقالي '),h('span',{dir:'ltr',style:'display:inline-block'},essayScore+' / '+(essayTotal*10)));
+   /* a zero with no reason reads as the app not having read his answer, so the
+      score says where the reason is and takes him there */
+   if(essayScore===0&&essayDone>0){
+    const why=h('button',{type:'button',class:'lnk',style:'font:inherit;font-weight:800;border:0;background:none;color:var(--brand);cursor:pointer;padding:0 6px;text-decoration:underline;text-underline-offset:3px'},
+     PT('شوف السبب تحت','see why below'));
+    why.onclick=function(){try{
+     const cards=[].slice.call(document.querySelectorAll('#examOut .qcard'));
+     const last=cards.length?cards[cards.length-1]:null;
+     if(last)last.scrollIntoView({behavior:'smooth',block:'start'})}catch(_){}};
+    valEssay.append(document.createTextNode(' · '),why);
+   }
   }else{valEssay.style.display='none';valEssay.replaceChildren()}
  };
  paint();
@@ -3934,9 +3948,15 @@ function runGen(title,prompt,render){
 function revealMentorTarget(){
  const box=$('#mui');if(!box)return;
  const field=box.querySelector('textarea,input[type="text"],input[type="search"],input[type="email"],input:not([type])');
- const el=field||box;
+ /* a mentor whose work starts with a button (plan, cards, memory, exam points)
+    has no text box to focus: the button is the next step, so it is what he gets */
+ const genBtn=field?null:[].slice.call(box.querySelectorAll('button.btn')).filter(function(b){
+  var t=(b.textContent||'').replace(/\s+/g,' ').trim();
+  return t&&t.length>6&&!/رجوع|اقفل|إلغاء/.test(t)})[0];
+ const el=field||genBtn||box;
  const place=()=>{try{el.scrollIntoView({behavior:'smooth',block:'center'})}catch(_){try{el.scrollIntoView()}catch(__){}}};
  if(field&&!field.disabled&&!field.readOnly){try{field.focus({preventScroll:true})}catch(_){try{field.focus()}catch(__){}}}
+ if(genBtn){try{genBtn.classList.add('pulse');setTimeout(function(){try{genBtn.classList.remove('pulse')}catch(_){}},1600)}catch(_){}}
  place();
  /* the soft keyboard shrinks the viewport, so re-centre once it has settled */
  setTimeout(()=>{
@@ -5055,12 +5075,15 @@ function savedStamp(){
 }
 function paintSavedBar(){
  var bar=document.getElementById('savedBar');if(!bar)return;
+ /* work created in this session counts exactly like work restored from a past
+    one: the moment there is something to keep, the page becomes his workspace */
+ try{document.body.classList.toggle('has-work',!!hasWork())}catch(_){}
  if(!hasWork()){bar.classList.add('hide');return}
  bar.classList.remove('hide');
  var t=savedStamp(),when='';
  if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
  var txt=document.getElementById('savedTxt'),wn=document.getElementById('savedWhen'),wb=document.getElementById('wipeBtn');
- if(txt)txt.textContent=PT('شغلك محفوظ','Saved');
+ if(txt)txt.textContent=PT('محفوظ على الجهاز ده','Saved on this device');
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
 }
@@ -5242,6 +5265,41 @@ function wipeWork(){
    const e=document.getElementById('authEmail'); if(e&&focusIt!==false)setTimeout(()=>{try{e.focus()}catch(_){}},150);
   }
  }
+
+ /* An account is offered at the moment there is something to keep, in words about
+    what it buys, because the work itself lives on this device and saying otherwise
+    would be a lie he only discovers when it matters. */
+ function paintWorkOffer(){
+  var host=document.getElementById('sum');
+  if(!host)return;
+  var el=document.getElementById('workOffer');
+  var wanted=false;
+  var hasSum=false;
+  try{hasSum=!!(typeof summary!=='undefined'&&summary&&summary.sections&&summary.sections.length)}catch(_){hasSum=false}
+  var signedIn=false;
+  try{signedIn=!!(window.__authState&&window.__authState().signedIn)}catch(_){signedIn=false}
+  try{wanted=hasSum&&!signedIn&&localStorage.getItem('xs_offer_off')!=='1'}catch(_){wanted=false}
+  if(!wanted){if(el)el.remove();return}
+  if(el)return;
+  var card=h('div',{class:'card',id:'workOffer'});
+  card.append(
+   h('div',{class:'nd-top'},
+    h('h2',null,T('شغلك على الجهاز ده','Your work is on this device')),
+    h('button',{class:'nd-x',type:'button','aria-label':T('إخفاء','Hide'),onclick:function(){store('xs_offer_off','1');card.remove()}},'×')),
+   h('p',null,T('شغلك محفوظ هنا على الجهاز ده. الحساب بيربط اشتراكك بيك، وشغلك بيفضل على الجهاز ده — مش بيتنقل لوحده لجهاز تاني. لو مسحت بيانات المتصفح، شغلك بيروح معاها.',
+                'Your work is saved here on this device. An account ties your subscription to you; your work stays on this device and does not move to another one by itself. If you clear this browser, it goes with it.')),
+   h('div',{class:'nd-acts'},
+    h('button',{class:'btn',type:'button',onclick:function(){try{openAuth()}catch(_){}}},T('اعمل حساب','Create an account')),
+    h('button',{class:'btn ghost',type:'button',onclick:function(){store('xs_offer_off','1');card.remove()}},T('مش دلوقتي','Not now'))));
+  var out=document.getElementById('sumOut');
+  if(out&&out.parentNode===host)host.insertBefore(card,out);else host.appendChild(card);
+ }
+ /* the summary is drawn more than once (first build, restore, language switch), so
+    the offer follows the drawing instead of guessing when it is safe to appear */
+ try{
+  var __so=document.getElementById('sumOut');
+  if(__so&&window.MutationObserver)new MutationObserver(function(){try{paintWorkOffer()}catch(_){}}).observe(__so,{childList:true});
+ }catch(_){}
 
  function reason(status){
   if(status===400)return T('اكتب إيميل صحيح وكلمة سر 8 حروف على الأقل.','Enter a valid email and a password of at least 8 characters.');
@@ -5457,14 +5515,16 @@ function wipeWork(){
   } else if(localStorage.getItem('xs_guest')==='1'||localStorage.getItem('xs_had_session')==='1'){
    /* no session any more (expired or cleared): signed out, quietly, inside the app */
    AUTH=null; setScreen(false);
-  } else if(typeof hasWork==='function'&&hasWork()){
-   /* he has work on this device: a sign-in form in front of it is a wall, not an
-      offer. He stays in the app as a guest and signs in when he wants to. */
+  } else {
+   /* nobody meets a form before he has seen the app work. A student with nothing
+      stored starts uploading; the account is offered later, when there is
+      something worth keeping, and it says what it actually buys. */
    AUTH=null; setScreen(false);
-  } else { AUTH=null; setScreen(true,false) }
+  }
   syncChip();
  }
 
+ window.__paintWorkOffer=paintWorkOffer;
  window.__syncAcctChip=syncChip;
  window.__syncAcct=function(){try{relabel();paint();syncChip()}catch(_){}};
  window.__whoName=whoName;
