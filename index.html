@@ -2302,9 +2302,32 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 <div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه <bdi>XTRA STUDY</bdi>؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>/* The three file parsers are 700KB between them, and a student who only pastes
+   text never needs one. They used to load on every visit and hold the app back on a
+   slow connection; now each is fetched the first time a file of that kind is chosen. */
+(function(){
+ var URLS={
+  pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  docx:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+  zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+ };
+ var READY={};
+ window.ensureLib=function(kind){
+  if(READY[kind])return READY[kind];
+  READY[kind]=new Promise(function(res,rej){
+   var s=document.createElement('script');
+   s.src=URLS[kind];s.async=true;
+   s.onload=function(){
+    if(kind==='pdf'&&window.pdfjsLib&&pdfjsLib.GlobalWorkerOptions)
+     pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    res();
+   };
+   s.onerror=function(){delete READY[kind];var e=new Error('LIB');e.status=0;e.lib=kind;rej(e)};
+   document.head.appendChild(s);
+  });
+  return READY[kind];
+ };
+})();</script>
 <script>
 const $=s=>document.querySelector(s);
 const MAXCHARS=120000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
@@ -2332,7 +2355,7 @@ function show(t){
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t)show(b.dataset.t)});
 function setNavH(){const n=document.querySelector('#nav');if(n)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')}
 setNavH();window.addEventListener('resize',setNavH);window.addEventListener('load',setNavH);
-if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
 
 /* ---------- المفتاح ---------- */
 const savedKey=localStorage.getItem('xs_key')||'';
@@ -2347,6 +2370,30 @@ const TX=(ar,en)=>typeof PT==='function'?PT(ar,en):ar;
 const AR_DS=['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
 function arNum(v){return String(v).replace(/[0-9]/g,function(d){return AR_DS[+d]})}
 function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return arNum((m?m+TX(' د ',' min '):'')+x+TX(' ث',' s'))}
+/* One place that turns a failure into a sentence a student can act on, and a way
+   back that does not ask them to paste their lecture again. */
+function errText(e){
+ const st=(e&&typeof e.status==='number')?e.status:null;
+ const msg=String((e&&e.message)||'');
+ if(e&&e.aborted)return PT('السيرفر اتأخر أكتر من دقيقة ونص، فوقفنا الطلب. مادتك زي ما هي، جرّب تاني.',
+  'The server took more than ninety seconds, so we stopped the request. Your material is still here, try again.');
+ if(st===429||/quota|rate.?limit|RESOURCE_EXHAUSTED|too many requests/i.test(msg))
+  return PT('الخدمة مشغولة دلوقتي أو الحد المجاني خلص. مادتك محفوظة زي ما هي، جرّب تاني بعد شوية.',
+   'The service is busy or the free quota ran out. Your material is saved as it is, try again in a moment.');
+ if(st===0||/NET|Failed to fetch|NetworkError/i.test(msg))
+  return PT('النت قطع في النص. مادتك محفوظة زي ما هي، جرّب تاني.',
+   'The connection dropped mid-request. Your material is saved as it is, try again.');
+ if(st!==null&&st>=500)return PT('السيرفر وقع وهو بيشتغل. مادتك محفوظة، جرّب تاني.','The server failed while working. Your material is saved, try again.');
+ return PT('حصلت مشكلة: ','Something went wrong: ')+(msg||PT('حاول تاني','try again'));
+}
+function showGenError(host,e,retry){
+ if(!host)return;
+ const box=h('div',{class:'errbox'},h('span',{class:'err'},errText(e)));
+ box.appendChild(h('button',{class:'btn ghost',type:'button',style:'margin-top:8px',
+  onclick:function(){try{box.remove()}catch(_){}retry()}},PT('جرّب تاني','Try again')));
+ host.replaceChildren(box);
+}
+
 function progressBox(anchorId){
  const anchor=$('#'+anchorId),id=anchorId+'-prog';
  const old=document.getElementById(id);if(old){clearInterval(old._timer);old.remove()}
@@ -2404,15 +2451,18 @@ async function readFile(f,onProg){
  const ext=(f.name.split('.').pop()||'').toLowerCase();
  if(!SUPPORTED.includes(ext))throw new Error('صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول');
  if(ext==='pdf'){
+  await ensureLib('pdf');
   if(!window.pdfjsLib)throw new Error('مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   const d=await pdfjsLib.getDocument({data:await readBytes(f,x=>onProg(x*.2))}).promise;
   let o='';
   for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n';onProg(.2+.8*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
   return o}
  if(ext==='docx'){
+  await ensureLib('docx');
   if(!window.mammoth)throw new Error('مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   return(await mammoth.extractRawText({arrayBuffer:await readBytes(f,x=>onProg(x*.5))})).value}
  if(ext==='pptx'){
+  await ensureLib('zip');
   if(!window.JSZip)throw new Error('مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   const z=await JSZip.loadAsync(await readBytes(f,x=>onProg(x*.3)));
   const ns=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/g)[0])-parseInt(b.match(/\d+/g)[0]));
@@ -2611,12 +2661,17 @@ async function rawCall(prompt,maxTokens){
  let r=null;
  /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
  for(let attempt=0;attempt<2;attempt++){
-  r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload)}).catch(()=>{throw new Error(TX('مفيش اتصال بالسيرفر. اتأكد من الإنترنت وجرّب تاني','Cannot reach the server. Check your connection and try again'))});
+  const AC=(typeof AbortController==='function')?new AbortController():null;
+  const TO=AC?setTimeout(function(){try{AC.abort()}catch(_){}},90000):null;
+  r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload),signal:AC?AC.signal:undefined})
+   .catch(err=>{clearTimeout(TO);const e=new Error('NET');e.status=0;e.aborted=!!(err&&err.name==='AbortError');throw e});
+  clearTimeout(TO);
+
   if(r.status>=500){await new Promise(s=>setTimeout(s,900));continue}
   break;
  }
  const d=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error((d.error&&d.error.message)||('فشل الطلب ('+r.status+')'));
+ if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;throw e}
  if(d.stop_reason==='max_tokens')throw new Error('الرد اتقطع قبل ما يخلص. قلّل عدد الأسئلة أو المادة وجرّب تاني');
  return (d.content||[]).map(x=>x.text||'').join('');
 }
@@ -2654,7 +2709,7 @@ $('#goSum').addEventListener('click',async()=>{
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} try{window.__obCollapse&&window.__obCollapse()}catch(_){} $('#smsg').textContent='';show('sum');
- }catch(e){bar.fail();$('#smsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
+ }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})}
  $('#goSum').disabled=false});
 
 async function summarize(t,style,onProgress){
@@ -2873,7 +2928,7 @@ $('#goExam').addEventListener('click',async()=>{
   const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts);$('#emsg').textContent='';
- }catch(e){bar.fail();$('#emsg').replaceChildren(h('span',{class:'err'},'حدث خطأ: '+(e.message||e.code||'حاول مرة أخرى')))}
+ }catch(e){bar.fail();showGenError($('#emsg'),e,function(){$('#goExam').click()})}
  $('#goExam').disabled=false});
 
 function normQ(q){
@@ -3368,7 +3423,7 @@ async function ensureAuth(needPayments){
 async function postJson(url,body){
  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error((d.error&&d.error.message)||('فشل الطلب ('+r.status+')'));
+ if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;throw e}
  return d;
 }
 /* a payment Pi found unfinished: complete it if it has a transaction, cancel it if it never got one */
