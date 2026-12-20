@@ -54,13 +54,14 @@ function readVersion(win) {
     const ctrl = navigator.serviceWorker.controller;
     if (ctrl) {
       out.controller = ctrl.scriptURL;
-      out.version = await new Promise((resolve) => {
+      const said = await new Promise((resolve) => {
         const ch = new MessageChannel();
         let done = false;
-        ch.port1.onmessage = (e) => { done = true; resolve((e.data || {}).version || null); };
+        ch.port1.onmessage = (e) => { done = true; resolve(e.data || null); };
         ctrl.postMessage({ type: 'version' }, [ch.port2]);
         setTimeout(() => { if (!done) resolve(null); }, 3000);
       });
+      if (said) { out.version = said.version || null; out.cache = said.cache || null; }
     }
     try { out.keys = await caches.keys(); } catch (e) {}
     out.title = document.title;
@@ -170,7 +171,8 @@ function readVersion(win) {
     offline: offline,
     replaced: !!(after && after.version && (!before || before.version !== after.version)) ||
       (oldKeys.length > 0 && newKeys.length > 0 && oldKeys.join() !== newKeys.join()),
-    staleCachesLeft: newKeys.filter((k) => before && before.keys && before.keys.indexOf(k) !== -1 && after && after.keys && after.keys.indexOf(k) !== -1 && k !== (after && after.cache)),
+    // any cache that the old device had and the new worker should have thrown away
+    staleCachesLeft: oldKeys.filter((k) => newKeys.indexOf(k) !== -1 && (!after || !after.cache || k !== after.cache)),
   };
   console.log(JSON.stringify(verdict, null, 1));
   ws.close();
