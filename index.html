@@ -4271,7 +4271,7 @@ function mentorFail(err,retry){
    h('button',{class:'btn',onclick:retry},PT('جرّب تاني','Try again')),
    h('button',{class:'btn ghost',onclick:goUpload},PT('الرفع','Upload'))));
 }
-function runGen(title,prompt,render,kind){
+function runGen(title,prompt,render,kind,force){
  const out=$('#mres');
  const draw=function(r,when){
   const head=h('div',{class:'msg'},
@@ -4291,7 +4291,11 @@ function runGen(title,prompt,render,kind){
   })
    .catch(e=>out.replaceChildren(mentorFail(e,run)));
  };
- const saved=mentorLoad(kind);
+ /* opening a mentor shows what he made before; pressing its own button asks for a
+    new one, so the saved copy must not answer that press. Before this, «أنشئ الخطة»
+    on a device that already had a plan redrew the same saved plan and nothing else
+    happened: no request, no change, no message. */
+ const saved=force?null:mentorLoad(kind);
  if(saved){draw(saved.r,saved.at);return}
  run();
 }
@@ -4358,7 +4362,7 @@ async function openMentorView(id){
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
     'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
-    planRender,'plan')},'أنشئ الخطة'))));
+    planRender,'plan',true)},'أنشئ الخطة'))));
   /* his plan is his work: it is on the screen the moment he opens the mentor,
      not one tap away behind a button that would rebuild it */
   try{if(mentorLoad('plan'))runGen('خطة المذاكرة','',planRender,'plan')}catch(_){}
