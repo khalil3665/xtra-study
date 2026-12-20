@@ -5447,7 +5447,7 @@ function paintSavedBar(){
  var t=savedStamp(),when='';
  if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
  var txt=document.getElementById('savedTxt'),wn=document.getElementById('savedWhen'),wb=document.getElementById('wipeBtn');
- if(txt)txt.textContent=PT('محفوظ على هذا الجهاز','Saved on this device');
+ if(txt)txt.textContent=PT('عملك محفوظ على هذا الجهاز','Your work is saved on this device');
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
 }
