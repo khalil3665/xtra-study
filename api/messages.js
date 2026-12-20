@@ -124,7 +124,9 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
   const headers = { 'content-type': 'application/json', 'x-goog-api-key': apiKey };
   const body = (thinkingOff) => {
     const generationConfig = { maxOutputTokens: maxTokens, temperature: 0.4 };
-    if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    /* 128, not 0: the 3.5 models reject a zero budget with INVALID_ARGUMENT,
+       while 128 still leaves the output budget to the answer itself */
+    if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 128 };
     return { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: generationConfig };
   };
 
@@ -134,7 +136,10 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
   let out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 400) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
-    if (/thinking/i.test(m)) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
+    /* a model that will not take the thinking switch at all answers 400 with a
+       generic "invalid argument", so the retry cannot depend on the word thinking */
+    const authIssue = /API[_ ]key|API_KEY_INVALID|permission|unauthor/i.test(m);
+    if (!authIssue) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
   }
   // one bounded retry on a transport failure or a 5xx, with the same body that
   // was accepted a moment ago: a retry that turns thinking back on can spend the
@@ -207,7 +212,9 @@ async function transcribeAudio(apiKey, mime, data) {
   const headers = { 'content-type': 'application/json', 'x-goog-api-key': apiKey };
   const body = (thinkingOff) => {
     const generationConfig = { maxOutputTokens: 1500, temperature: 0 };
-    if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    /* 128, not 0: the 3.5 models reject a zero budget with INVALID_ARGUMENT,
+       while 128 still leaves the output budget to the answer itself */
+    if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 128 };
     return {
       contents: [
         { role: 'user', parts: [{ inlineData: { mimeType: mime, data: data } }, { text: TRANSCRIBE_PROMPT }] },
@@ -219,7 +226,10 @@ async function transcribeAudio(apiKey, mime, data) {
   let out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 400) {
     const m = (out.data && out.data.error && out.data.error.message) || '';
-    if (/thinking/i.test(m)) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
+    /* a model that will not take the thinking switch at all answers 400 with a
+       generic "invalid argument", so the retry cannot depend on the word thinking */
+    const authIssue = /API[_ ]key|API_KEY_INVALID|permission|unauthor/i.test(m);
+    if (!authIssue) { thinkingOff = false; out = await postJson(url, headers, body(thinkingOff)); }
   }
   // one bounded retry on a transport failure or a 5xx, same body as the first try
   if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(thinkingOff));
