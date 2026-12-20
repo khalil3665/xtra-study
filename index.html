@@ -3613,11 +3613,15 @@ $('#goExam').addEventListener('click',async()=>{
  if(counts.tf+counts.mc+counts.es<1){$('#emsg').textContent='اختر عدد الأسئلة.';return}
  $('#goExam').disabled=true;$('#emsg').textContent='';
  const bar=progressBox('emsg');
+ /* the paper appears far below this button: show the place it will appear now, so
+    the jump at the end is not a surprise */
+ try{const o=$('#examOut');if(o)o.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('بنجهّز الامتحان...','Building the exam...')))}catch(_){}
  try{
   const focus=missedSections();
   const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
+  setTimeout(function(){try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f)landOn(f)}catch(_){}},90);
  }catch(e){bar.fail();showGenError($('#emsg'),e,function(){$('#goExam').click()})}
  $('#goExam').disabled=false});
 
@@ -4273,7 +4277,12 @@ function runGen(title,prompt,render,kind){
  };
  const run=function(){
   out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('جاري التحضير...','Preparing...')));
-  ask(prompt,6000).then(r=>{mentorSave(kind,r);draw(r,null)})
+  ask(prompt,6000).then(r=>{
+   mentorSave(kind,r);draw(r,null);
+   /* the result arrives where he is looking, on its heading, clear of both sticky
+      bars: he tapped the button to read this, so it should not need hunting for */
+   setTimeout(function(){try{const c=out.firstElementChild;const hd=c&&(c.querySelector('h3')||c);if(hd)landOn(hd)}catch(_){}},90);
+  })
    .catch(e=>out.replaceChildren(mentorFail(e,run)));
  };
  const saved=mentorLoad(kind);
