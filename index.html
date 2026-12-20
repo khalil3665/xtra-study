@@ -2544,7 +2544,7 @@ async function readAll(files){
   bar.set(before,name);
   try{
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
-   if(!t)throw new Error('مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول');
+   if(!t)throw new Error('الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.');
    texts[f.name]=t;
   }catch(e){errs.push({name:f.name,msg:(e&&e.message)||String(e)})}
   before+=w;bar.set(before);
@@ -2694,7 +2694,25 @@ function showToast(){
  close.onclick=e=>{e.stopPropagation();hide()};
  el.onclick=hide;
  document.body.append(el);
- requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
+ /* the toast used to land on top of the very button the student has to press
+    next («لخّص المحتوى»). Measure once it is laid out, and if it covers any
+    button, lift it clear of the highest one it hits. */
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  try{
+   const tr=el.getBoundingClientRect();
+   let lift=0;
+   [].slice.call(document.querySelectorAll('button.btn,.btn,.mbtn,.opt')).forEach(b=>{
+    const r=b.getBoundingClientRect();
+    if(!(r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight))return;
+    if(tr.left<r.right&&tr.right>r.left&&tr.top<r.bottom&&tr.bottom>r.top){
+     const need=innerHeight-r.top+10;
+     if(need>lift)lift=need;
+    }
+   });
+   if(lift>0&&lift<innerHeight*0.6)el.style.bottom=lift+'px';
+  }catch(_){}
+  el.classList.add('in');
+ }));
  const timer=setTimeout(hide,o.kind==='ok'?5200:7000);
 }
 function uploadToast(files,errs){
@@ -3933,7 +3951,7 @@ Object.assign(I18N_EN,{
 'تعذّر التصحيح: ':'Could not mark it: ',
 'حدث خطأ: ':'Something went wrong: ',
 'الاسم: ':'Name: ',
-'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.','جاري التلخيص...':'Summarising…','جاري التلخيص':'Summarising','جاري إنشاء الامتحان':'Building the exam','جاري التحضير...':'Getting ready…','جاري الشرح...':'Explaining…','جاري قراءة':'Reading','ارفع ملفًا أو الصق نصًا أولًا.':'Upload a file or paste some text first.','مفيش أسئلة رجعت من المادة. جرّب تاني':'No questions came back from the material. Try again','حاول مرة أخرى':'try again','حاول تاني':'try again','فشل الطلب (':'Request failed (','تعذّر الرد:':'No reply: ','تعذّر الشرح:':'Could not explain it: ','تعذّر:':'Could not: ','حصلت مشكلة في الدفع. جرّب تاني.':'Something went wrong with the payment. Try again.','صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول':'Unsupported format. Convert it to PDF or TXT first','مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PDF reader library did not load. Check your connection and try again','مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The Word reader library did not load. Check your connection and try again','مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PowerPoint reader library did not load. Check your connection and try again','مفيش نص قابل للقراءة، لو الملف صورة ممسوحة لازم OCR الأول':'No readable text. If the file is a scanned image it needs OCR first','ملخص المادة':'Study summary','مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips','الإجابة النموذجية:':'Model answer: ','الدرجة:':'Score: ','ناقص:':'Missing: ','نقاط ناقصة':'Missing points','الطالب':'Student','اليوم':'Day','عدد الأسئلة:':'Number of questions:','عدد الأيام المتاحة':'Days available','ساعات المذاكرة يوميًا':'Study hours per day','الصعوبة':'Difficulty','مبسط جدًا (للمراجعة السريعة)':'Very simple (quick revision)','خطة المذاكرة':'Study plan','الإجابة:':'Answer: ','كويس. ارجع لمصطلحات الملخص وجرّب «مرشد الحفظ» في النقاط اللي غلطت فيها.':'Good. Go back to the summary key terms and try the memory mentor on the points you missed.','مستواك قوي. جرّب امتحان بمستوى «صعب» أو روح للمرشدين لبطاقات مراجعة سريعة.':'Strong level. Try an exam at "hard" level, or go to the mentors for quick revision cards.','محتاج مراجعة. اقرأ الملخص تاني، واسأل «مرشد الأسئلة» يشرحلك النقط اللي غلطت فيها، وبعدين أعد الامتحان.':'A review pass would help. Read the summary again, ask the question mentor to explain the points you missed, then retake the exam.'
+'اكتب إجابتك في المكان المخصص، واقرأ السؤال كامل قبل ما تجاوب.':'Write your answer in the space provided, and read each question fully before answering.','جاري التلخيص...':'Summarising…','جاري التلخيص':'Summarising','جاري إنشاء الامتحان':'Building the exam','جاري التحضير...':'Getting ready…','جاري الشرح...':'Explaining…','جاري قراءة':'Reading','ارفع ملفًا أو الصق نصًا أولًا.':'Upload a file or paste some text first.','مفيش أسئلة رجعت من المادة. جرّب تاني':'No questions came back from the material. Try again','حاول مرة أخرى':'try again','حاول تاني':'try again','فشل الطلب (':'Request failed (','تعذّر الرد:':'No reply: ','تعذّر الشرح:':'Could not explain it: ','تعذّر:':'Could not: ','حصلت مشكلة في الدفع. جرّب تاني.':'Something went wrong with the payment. Try again.','صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول':'Unsupported format. Convert it to PDF or TXT first','مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PDF reader library did not load. Check your connection and try again','مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The Word reader library did not load. Check your connection and try again','مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني':'The PowerPoint reader library did not load. Check your connection and try again','الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.':'No readable text. If the file is a scanned image it needs OCR first','ملخص المادة':'Study summary','مصطلحات مهمة':'Key terms','نصائح للمذاكرة':'Study tips','الإجابة النموذجية:':'Model answer: ','الدرجة:':'Score: ','ناقص:':'Missing: ','نقاط ناقصة':'Missing points','الطالب':'Student','اليوم':'Day','عدد الأسئلة:':'Number of questions:','عدد الأيام المتاحة':'Days available','ساعات المذاكرة يوميًا':'Study hours per day','الصعوبة':'Difficulty','مبسط جدًا (للمراجعة السريعة)':'Very simple (quick revision)','خطة المذاكرة':'Study plan','الإجابة:':'Answer: ','كويس. ارجع لمصطلحات الملخص وجرّب «مرشد الحفظ» في النقاط اللي غلطت فيها.':'Good. Go back to the summary key terms and try the memory mentor on the points you missed.','مستواك قوي. جرّب امتحان بمستوى «صعب» أو روح للمرشدين لبطاقات مراجعة سريعة.':'Strong level. Try an exam at "hard" level, or go to the mentors for quick revision cards.','محتاج مراجعة. اقرأ الملخص تاني، واسأل «مرشد الأسئلة» يشرحلك النقط اللي غلطت فيها، وبعدين أعد الامتحان.':'A review pass would help. Read the summary again, ask the question mentor to explain the points you missed, then retake the exam.'
 });
 function PT(ar,en){return LANG==='ar'?ar:en}
 function trOpt(o){if(LANG==='ar')return o;return o==='صح'?'True':o==='خطأ'?'False':o}
