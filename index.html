@@ -1965,11 +1965,14 @@ body.has-work #heroGo{display:none!important}
    every jump lands clear of the bar, and the bar itself never grows over a card */
 html{scroll-padding-top:calc(var(--navh,56px) + 84px)}
 /* the full-bleed backdrop behind the step bar is 100vw wide, and 100vw counts the
-   scrollbar, so on a desktop it stuck out about 8px past the layout viewport and
-   gave every Windows window a horizontal scrollbar. clip removes the sideways
-   scroll without creating a scroll container, so both sticky bars keep sticking
-   (overflow-x:hidden would have made html a scroll container and broken them) */
-html{overflow-x:clip}
+   scrollbar, so on a desktop it stuck out 8px past the layout viewport and gave
+   every Windows window a horizontal scrollbar. The clip goes on body, not html:
+   measured on the live page, html{overflow-x:clip} and html{overflow-x:hidden}
+   both left the 8px and the bar, body{overflow-x:hidden} removed it but broke
+   both sticky bars (they scrolled away), and body{overflow-x:clip} removed it
+   with both bars still pinned. clip, not hidden, because hidden makes body a
+   scroll container. */
+body{overflow-x:clip}
 /* one line at 320: the status, the library and clear, nothing that wraps */
 body.has-work .savedbar{flex-wrap:nowrap}
 body.has-work .savedbar .dot{display:none}
