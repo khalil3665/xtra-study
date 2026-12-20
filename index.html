@@ -3683,7 +3683,7 @@ function paintDocNote(res){
  if(!host)return;
  let msg='';
  if(res&&res.why==='toolarge')msg='هذا النص '+fmtNum(res.chars)+' حرف، وأكثر مما نحفظه على الجهاز ('+fmtNum(DOC_TEXT_MAX)+' حرف). تم إنشاء الملخص وحفظه، لكن النص نفسه غير محفوظ: إذا عدت مرة أخرى فستحتاج إلى رفع الملف من جديد.';
- else if(res&&res.why==='quota')msg='امتلأت مساحة الجهاز وتعذّر حفظ نص المستند. الملخص محفوظ والنص لا. احذف مستندًا قديمًا من «مكتبتي» وأعد المحاولة.';
+ else if(res&&res.why==='quota')msg='امتلأت مساحة الجهاز وتعذّر حفظ نص المستند. الملخص محفوظ والنص لا. احذف مستندًا من «مكتبتي» وأعد المحاولة.';
  else if(res&&res.dropped&&res.dropped.length)msg='حذفنا أقدم مستند ('+res.dropped.map(function(d){return '«'+(d.title||'بدون عنوان')+'»'}).join('، ')+') لحفظ الجديد. ملخصه لا يزال في «مكتبتي».';
  let el=document.getElementById('docNote');
  if(!msg){if(el)el.remove();return}
@@ -3731,6 +3731,20 @@ function mentorLoad(kind){
 }
 function mentorWhen(at){
  try{const d=new Date(at);return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long'})}catch(_){return ''}
+}
+/* One action removes a document and everything built on it. These three live here,
+   beside the stores they reach, so the library and the document list use the same
+   paths and neither can delete half of what it says it deletes. */
+function docsDelete(id){
+ if(!id)return null;
+ try{const all=docsStore();if(!(id in all))return null;const gone=all[id];delete all[id];localStorage.setItem(DOCS_KEY,JSON.stringify(all));return gone}catch(_){return null}
+}
+function mentorDeleteFor(id){
+ if(!id)return null;
+ try{const all=mentorStore();if(!all[id])return null;const gone=all[id];delete all[id];localStorage.setItem(MENTOR_KEY,JSON.stringify(all));return gone}catch(_){return null}
+}
+function docTitleOf(id){
+ try{const d=docsStore()[id];return (d&&d.title)?String(d.title):''}catch(_){return ''}
 }
 const CARD_KEY='xs_cards_v1';
 const CLEAR_KEY='xs_clear_v1';
@@ -7662,6 +7676,9 @@ window.XSCode=function(code,after){
   }
   var it=a[i];
   it.ts=Date.now();
+  /* which stored document this work came from: deleting the work can then delete
+     the text it was built on, instead of leaving a document nobody can see */
+  try{if(!it.doc)it.doc=(typeof SUMDOC!=='undefined'&&SUMDOC&&SUMDOC.id)?String(SUMDOC.id):''}catch(_){}
   if(sum)it.sum=sum;
   if(sumTitle)it.sumTitle=sumTitle;
   if(exam)it.exam=exam;
@@ -7697,13 +7714,22 @@ window.XSCode=function(code,after){
   window.XSSheet.close();
  }
 
+ /* Deleting work that came from a document deletes the document too: its stored
+    text, its mentor results and every other item built on it. A delete that leaves
+    the text behind is a delete that lied. */
  function removeItem(it,row){
   var a=read(), i=idx(a,it.id);
   if(i<0)return;
   var gone=a.splice(i,1)[0];
+  var docId=gone.doc||'', sibs=[];
+  if(docId){
+   for(var k=a.length-1;k>=0;k--){if(a[k].doc===docId){sibs.unshift({it:a[k],i:k});a.splice(k,1)}}
+  }
   write(a);
-  if(curId()===it.id)setCur('');
-  undoState={it:gone,i:i};
+  if(curId()===it.id||sibs.some(function(x){return curId()===x.it.id}))setCur('');
+  var docEntry=docId?docsDelete(docId):null;
+  var mentorRec=docId?mentorDeleteFor(docId):null;
+  undoState={it:gone,i:i,sibs:sibs,doc:docId,docEntry:docEntry,mentor:mentorRec};
   clearTimeout(undoTimer);
   undoTimer=setTimeout(function(){undoState=null;try{paintEntries();var u=document.getElementById('xsLibUndo');if(u)u.replaceChildren()}catch(_){}},15000);
   paintEntries();
@@ -7748,7 +7774,67 @@ window.XSCode=function(code,after){
   var count=document.createElement('b');count.className='libcount';count.id='xsLibCount';
   var undo=document.createElement('div');undo.id='xsLibUndo';
   var list=document.createElement('div');list.id='xsLibList';
-  box.appendChild(head);box.appendChild(count);box.appendChild(undo);box.appendChild(list);
+  var docsBox=document.createElement('div');docsBox.id='xsDocsBox';
+  box.appendChild(head);box.appendChild(count);box.appendChild(undo);box.appendChild(docsBox);box.appendChild(list);
+
+  /* the stored documents, listed where the student can see and remove them: an
+     orphan he cannot see is an orphan he cannot delete */
+  function paintDocs(){
+   docsBox.replaceChildren();
+   var allD=docsStore();
+   var ids=Object.keys(allD).sort(function(x,y){return (allD[y].at||0)-(allD[x].at||0)});
+   if(!ids.length)return;
+   var h=document.createElement('div');h.className='libdocs-h';
+   var t=document.createElement('b');t.textContent=T('المستندات المحفوظة','Stored documents');
+   var hint=document.createElement('span');hint.className='small';
+   hint.textContent=T('حذف المستند يحذف نصه وكل ما بُني عليه.','Deleting a document removes its text and everything built on it.');
+   h.appendChild(t);h.appendChild(hint);docsBox.appendChild(h);
+   ids.forEach(function(id){
+    var d=allD[id]||{};
+    var row=document.createElement('div');row.className='librow';
+    var main=document.createElement('div');main.className='libmain';
+    var nm=document.createElement('b');nm.textContent=String(d.title||T('بدون عنوان','Untitled')).slice(0,90);
+    var meta=document.createElement('span');meta.className='small';
+    meta.textContent=fmtNum(String(d.text||'').length)+T(' حرف · ',' characters · ')+stamp(d.at);
+    main.appendChild(nm);main.appendChild(meta);
+    var acts=document.createElement('div');acts.className='libacts';
+    var del=document.createElement('button');del.type='button';del.className='lnk';del.textContent=T('حذف','Delete');
+    del.onclick=function(){armDoc(id,d,row)};
+    acts.appendChild(del);
+    row.appendChild(main);row.appendChild(acts);
+    docsBox.appendChild(row);
+   });
+  }
+  function armDoc(id,d,row){
+   var box2=document.createElement('div');box2.className='libconfirm';
+   var q=document.createElement('b');
+   q.textContent=T('تحذف مستند «'+String(d.title||T('بدون عنوان','Untitled')).slice(0,90)+'»؟','Delete the document "'+String(d.title||'Untitled').slice(0,90)+'" ?');
+   var more=document.createElement('div');more.className='small';
+   more.textContent=T('سيُحذف نصه، وكل ملخصاته وامتحاناته ومخرجات المرشدين منه. يمكن التراجع 15 ثانية.','Its text goes, with every summary, exam and mentor result built on it. Undo lasts 15 seconds.');
+   var r=document.createElement('div');r.className='row';
+   var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent=T('احذف','Delete');
+   var no=document.createElement('button');no.type='button';no.className='btn ghost';no.textContent=T('إلغاء','Cancel');
+   yes.onclick=function(){deleteDoc(id)};
+   no.onclick=function(){render()};
+   r.appendChild(yes);r.appendChild(no);
+   box2.appendChild(q);box2.appendChild(more);box2.appendChild(r);
+   row.replaceChildren(box2);
+   try{yes.focus({preventScroll:true})}catch(_){}
+  }
+  function deleteDoc(id){
+   var a=read(),sibs=[];
+   for(var k=a.length-1;k>=0;k--){if(a[k].doc===id){sibs.unshift({it:a[k],i:k});a.splice(k,1)}}
+   write(a);
+   if(sibs.some(function(x){return curId()===x.it.id}))setCur('');
+   var docEntry=docsDelete(id);
+   var mentorRec=mentorDeleteFor(id);
+   undoState={it:null,i:0,sibs:sibs,doc:id,docEntry:docEntry,mentor:mentorRec};
+   clearTimeout(undoTimer);
+   undoTimer=setTimeout(function(){undoState=null;try{paintEntries();var u=document.getElementById('xsLibUndo');if(u)u.replaceChildren()}catch(_){}},15000);
+   paintEntries();
+   var b2=document.getElementById('xsLibList');
+   if(b2)b2.parentNode&&paintList(b2.parentNode);
+  }
 
   function rowFor(it){
    var row=document.createElement('div');row.className='librow'+(it.id===curId()?' cur':'');
@@ -7782,7 +7868,13 @@ window.XSCode=function(code,after){
    yes.onclick=function(){removeItem(it,row)};
    no.onclick=function(){render()};
    r.appendChild(yes);r.appendChild(no);
-   box2.appendChild(q);box2.appendChild(r);
+   box2.appendChild(q);
+   if(it.doc){
+    var more=document.createElement('div');more.className='small';
+    more.textContent=T('سيُحذف معه نص المستند وكل ما بُني عليه: ملخصاته وامتحاناته ومخرجات المرشدين منه.','The stored text goes with it, and everything built on it: summaries, exams and mentor results.');
+    box2.appendChild(more);
+   }
+   box2.appendChild(r);
    row.replaceChildren(box2);
    try{yes.focus({preventScroll:true})}catch(_){}
   }
@@ -7791,10 +7883,14 @@ window.XSCode=function(code,after){
    if(!undoState)return;
    var el=document.createElement('div');el.className='libundo';
    var s=document.createElement('span');
-   s.textContent=T('اتحذف «'+String(undoState.it.title||'').slice(0,60)+'»','Deleted "'+String(undoState.it.title||'').slice(0,60)+'"');
+   var what=undoState.it?String(undoState.it.title||''):docTitleOf(undoState.doc||'');
+   s.textContent=T('اتحذف «'+what.slice(0,60)+'»','Deleted "'+what.slice(0,60)+'"');
    var b=document.createElement('button');b.type='button';b.textContent=T('رجّعه','Undo');
    b.onclick=function(){
-    var a=read();a.splice(Math.min(undoState.i,a.length),0,undoState.it);write(a);
+    if(undoState.it){var a=read();a.splice(Math.min(undoState.i,a.length),0,undoState.it);write(a)}
+    (undoState.sibs||[]).forEach(function(x){var a2=read();a2.splice(Math.min(x.i,a2.length),0,x.it);write(a2)});
+    if(undoState.doc&&undoState.docEntry){try{var all=docsStore();all[undoState.doc]=undoState.docEntry;localStorage.setItem(DOCS_KEY,JSON.stringify(all))}catch(_){}}
+    if(undoState.doc&&undoState.mentor){try{var mm=mentorStore();mm[undoState.doc]=undoState.mentor;localStorage.setItem(MENTOR_KEY,JSON.stringify(mm))}catch(_){}}
     undoState=null;clearTimeout(undoTimer);paintUndo();paintEntries();render();
    };
    el.appendChild(s);el.appendChild(b);
@@ -7804,12 +7900,13 @@ window.XSCode=function(code,after){
    var q=norm(inp.value);
    var rows=sorted().filter(function(x){return !q||norm(x.it.title).indexOf(q)>=0});
    list.replaceChildren();
+   try{paintDocs()}catch(_){}
    count.textContent=q
     ?T(rows.length+' من '+all.length+' محفوظ',' '+rows.length+' of '+all.length+' saved')
     :T(all.length+' محفوظ · الأحدث الأول',' '+all.length+' saved · newest first');
    if(!all.length){
     var e=document.createElement('p');e.className='libempty';
-    e.textContent=T('لا يوجد شيء محفوظ بعد. فور إنشاء ملخص أو امتحان، يُحفظ هنا تلقائيًا.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
+    e.textContent=T('لا يوجد ملخص أو امتحان محفوظ بعد. فور إنشاء ملخص أو امتحان، يُحفظ هنا تلقائيًا.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
     list.appendChild(e);return;
    }
    if(!rows.length){
