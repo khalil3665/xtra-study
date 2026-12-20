@@ -4493,7 +4493,7 @@ function renderTiers(){
 }
 function paintNet(){
  const n=$('#netNote');if(!n)return;
- if(PAY.loaded&&PAY.sandbox){n.hidden=false;n.textContent=PT('وضع التجربة (Testnet): الدفع بـ Test-Pi وملوش قيمة حقيقية.','Test mode (Testnet): payments use Test-Pi and have no real value.')}
+ if(PAY.loaded&&PAY.sandbox){n.hidden=false;n.textContent=PT('وضع التجربة (Testnet): الدفع بـ Test-Pi وليس له قيمة حقيقية.','Test mode (Testnet): payments use Test-Pi and have no real value.')}
  else n.hidden=true;
 }
 function paintSub(){
