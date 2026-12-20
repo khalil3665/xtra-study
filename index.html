@@ -2434,6 +2434,13 @@ function paintSound(){const sw=$('#sndSw');if(sw)sw.setAttribute('aria-checked',
   if(SOUND)sndTone(780);
  });
 })();
+/* مستوى التفصيل بيتحفظ زي زرار الصوت: الطالب اللي اختار «مفصّل مع أمثلة»
+   بيلاقيه لسه مختار لما يرجع تاني، مش يرجع لمبسط من غير ما ياخد باله. */
+(function(){
+ const l=$('#lvl');if(!l)return;
+ try{const v=localStorage.getItem('xs_lvl');if(v==='simple'||v==='detailed')l.value=v}catch(_){}
+ l.addEventListener('change',()=>{try{localStorage.setItem('xs_lvl',l.value)}catch(_){}});
+})();
 /* ---------- تنبيه: الرفع خلص ---------- */
 const TOASTS=[];let toastOn=false;
 function toastGlyph(kind){
@@ -3750,9 +3757,14 @@ function paginateBlocks(blocks){
  const LIMIT=940; // px of A4 content height minus the footer band
  const heights=measureBlockHeights(blocks.map(b=>b.html));
  const pages=[];let cur=[],used=0;
+ /* a heading on its own at the foot of a page, with its list starting overleaf,
+    reads as a mistake on paper. A heading is only placed when the block after
+    it fits too. */
+ const isHead=i=>/^<(h2|h3)[\s>]/.test(blocks[i].html);
  blocks.forEach((b,i)=>{
   const h=heights[i]||60;
-  if((b.newpage&&cur.length)||(used+h>LIMIT&&cur.length)){pages.push(cur);cur=[];used=0}
+  const keep=(isHead(i)&&i+1<blocks.length&&!blocks[i+1].newpage)?(heights[i+1]||60):0;
+  if((b.newpage&&cur.length)||(used+h+keep>LIMIT&&cur.length)){pages.push(cur);cur=[];used=0}
   cur.push(b.html);used+=h;
  });
  if(cur.length)pages.push(cur);
