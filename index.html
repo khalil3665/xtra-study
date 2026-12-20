@@ -2067,6 +2067,8 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
    first screen is the one that takes the student to their material. Pi keeps
    its place in the same hero, quieter: the way in for anyone who wants the
    account, not the price of using the app. */
+:root[data-theme="dark"] .sheet-tag{color:var(--brand-lift)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .sheet-tag{color:var(--brand-lift)}}
 /* the page canvas is painted, not left transparent: in dark mode nothing white
    shows behind the first paint, and a phone's rubber-band at the top or bottom
    pulls the dark surface with it instead of a white one. */
@@ -2162,7 +2164,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 
 <section id="up">
  <div class="card">
-  <span class="eyebrow">الخطوة ١</span>
+  <span class="eyebrow">الخطوة 1</span>
   <h2>ارفع مادة المذاكرة</h2>
   <label class="drop" id="drop">
    <span class="ico" aria-hidden="true">
@@ -2240,7 +2242,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 
 <section id="exam" class="hide">
  <div class="card">
-  <span class="eyebrow">الخطوة ٣</span>
+  <span class="eyebrow">الخطوة 3</span>
   <h2>اعمل امتحان لنفسك</h2>
   <div class="row">
    <div><label class="fld" for="ntf">صح / خطأ</label><input class="num" id="ntf" type="number" min="0" max="20" value="5"></div>
@@ -3391,7 +3393,7 @@ const I18N_EN={
 /* nav */
 'الرفع':'Upload','الملخص':'Summary','الامتحان':'Exam','المرشدون':'Mentors',
 /* upload card */
-'الخطوة ١':'Step 1','الخطوة ٣':'Step 3','الخطوة 4':'Step 4','الخطوة ٢':'Step 2',
+'الخطوة 1':'Step 1','الخطوة 3':'Step 3','الخطوة 4':'Step 4','الخطوة 2':'Step 2','الخطوة ١':'Step 1','الخطوة ٢':'Step 2','الخطوة ٣':'Step 3',
 'ارفع مادة المذاكرة':'Upload your study material',
 'اضغط لرفع الملفات أو اسحبها هنا':'Tap to upload files, or drop them here',
 'أو الصق نص المنهج هنا':'Or paste your material here',
