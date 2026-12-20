@@ -1863,6 +1863,31 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 /* the close button is focused when the sheet opens; a keyboard ring still shows, a tap ring does not */
 .sheet:focus,.sheet:focus-visible{outline:none!important}
 
+
+/* ---------- the library at thirty items ----------
+   A term of use is thirty rows, not one: the list gets a search that filters as
+   you type, a count that says how many are showing, titles that may run to two
+   lines instead of vanishing at the edge, a delete that says the title out loud
+   before it goes, and an undo that stays put long enough to be used. */
+body .libsearch{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+body .libsearch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid var(--line);
+ background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:0 12px}
+body .libsearch input::placeholder{color:var(--mute)}
+body .libcount{display:block;font-size:12px;font-weight:800;color:var(--mute);margin:0 0 8px}
+body .libmain b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+ overflow:hidden;line-height:1.45;overflow-wrap:anywhere}
+body .librow{align-items:flex-start;gap:10px}
+body .libacts{flex-direction:column;align-items:stretch;gap:6px}
+body .libacts .btn,body .libacts .lnk{min-height:40px;display:flex;align-items:center;justify-content:center}
+body .libconfirm{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+body .libconfirm b{font-size:13.5px;font-weight:800;line-height:1.5}
+body .libconfirm .row{display:flex;gap:8px}
+body .libconfirm .btn{min-height:44px;flex:1;margin:0}
+body .libundo{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;
+ margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+body .libundo span{font-size:12.5px;font-weight:700;color:var(--ink2);min-width:0;overflow:hidden;text-overflow:ellipsis}
+body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);
+ background:var(--card);color:var(--brand);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 /* ---------- the hero pills, the library, and the account's security block ---------- */
 /* the three pills on the hero measured 4.28-4.37:1 with white 12px text on the
    brand gradient. The fill is now dark glass instead of light glass, which puts
@@ -6375,27 +6400,45 @@ window.XSCode=function(code,after){
  function removeItem(it,row){
   var a=read(), i=idx(a,it.id);
   if(i<0)return;
-  a.splice(i,1);write(a);
+  var gone=a.splice(i,1)[0];
+  write(a);
   if(curId()===it.id)setCur('');
-  if(row&&row.parentNode)row.parentNode.removeChild(row);
+  undoState={it:gone,i:i};
+  clearTimeout(undoTimer);
+  undoTimer=setTimeout(function(){undoState=null;try{paintEntries();var u=document.getElementById('xsLibUndo');if(u)u.replaceChildren()}catch(_){}},15000);
   paintEntries();
-  var list=document.getElementById('xsLibList');
-  if(list&&!list.children.length)paintList(list);
+  var box=document.getElementById('xsLibList');
+  if(box)box.parentNode&&paintList(box.parentNode);
  }
 
+ function norm(t){
+  return String(t||'').toLowerCase()
+   .replace(/[\u064b-\u0652\u0670\u0640]/g,'')
+   .replace(/[\u0623\u0625\u0622]/g,'\u0627')
+   .replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064a')
+   .replace(/\s+/g,' ').trim();
+ }
+ var undoState=null,undoTimer=null;
+ function sorted(){
+  var a=read();
+  return a.map(function(it,i){return {it:it,i:i}}).sort(function(x,y){return (y.it.ts||0)-(x.it.ts||0)});
+ }
  function paintList(box){
   box.replaceChildren();
-  var a=read();
+  var all=read();
+  var head=document.createElement('div');
+  head.className='libsearch';
+  var inp=document.createElement('input');
+  inp.type='search';inp.id='xsLibSearch';
+  inp.setAttribute('aria-label',T('دوّر على ملخّص بالعنوان','Search summaries by title'));
+  inp.placeholder=T('دوّر بالعنوان…','Search by title…');
+  head.appendChild(inp);
+  var count=document.createElement('b');count.className='libcount';count.id='xsLibCount';
+  var undo=document.createElement('div');undo.id='xsLibUndo';
   var list=document.createElement('div');list.id='xsLibList';
-  box.appendChild(list);
-  if(!a.length){
-   var e=document.createElement('p');e.className='libempty';
-   e.textContent=T('لسه مفيش حاجة محفوظة. أول ما تعمل ملخص أو امتحان، هيتحفظ هنا لوحده.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
-   list.appendChild(e);
-   return;
-  }
-  var cur=curId();
-  a.forEach(function(it){
+  box.appendChild(head);box.appendChild(count);box.appendChild(undo);box.appendChild(list);
+
+  function rowFor(it){
    var row=document.createElement('div');row.className='librow';
    var main=document.createElement('div');main.className='libmain';
    var t=document.createElement('b');t.textContent=it.title||T('شغل جديد','New work');
@@ -6403,24 +6446,70 @@ window.XSCode=function(code,after){
    var bits=[stamp(it.ts)];
    if(it.sum)bits.push(T('ملخص','Summary'));
    if(it.exam&&it.exam.qs)bits.push(T('امتحان','Exam')+' ('+it.exam.qs.length+')');
-   if(it.id===cur)bits.push(T('الشغل الحالي','current'));
+   if(it.id===curId())bits.push(T('الشغل الحالي','current'));
    meta.textContent=bits.join(' · ');
    main.appendChild(t);main.appendChild(meta);
    var acts=document.createElement('div');acts.className='libacts';
    var open=document.createElement('button');open.type='button';open.className='btn ghost';open.textContent=T('افتح','Open');
    open.onclick=function(){openItem(it)};
    var del=document.createElement('button');del.type='button';del.className='lnk';del.textContent=T('حذف','Delete');
-   var armed=false,timer=null;
-   del.onclick=function(){
-    if(!armed){armed=true;del.textContent=T('متأكد؟','Sure?');timer=setTimeout(function(){armed=false;del.textContent=T('حذف','Delete')},4000);return}
-    clearTimeout(timer);removeItem(it,row);
-   };
+   del.onclick=function(){arm(it,row)};
    acts.appendChild(open);acts.appendChild(del);
    row.appendChild(main);row.appendChild(acts);
-   list.appendChild(row);
-  });
+   return row;
+  }
+  /* a delete says what it is about to delete, and can be taken back */
+  function arm(it,row){
+   var box2=document.createElement('div');box2.className='libconfirm';
+   var q=document.createElement('b');
+   q.textContent=T('تحذف «'+String(it.title||T('شغل جديد','New work')).slice(0,120)+'»؟','Delete "'+String(it.title||'New work').slice(0,120)+'" ?');
+   var r=document.createElement('div');r.className='row';
+   var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent=T('احذف','Delete');
+   var no=document.createElement('button');no.type='button';no.className='btn ghost';no.textContent=T('إلغاء','Cancel');
+   yes.onclick=function(){removeItem(it,row)};
+   no.onclick=function(){render()};
+   r.appendChild(yes);r.appendChild(no);
+   box2.appendChild(q);box2.appendChild(r);
+   row.replaceChildren(box2);
+   try{yes.focus({preventScroll:true})}catch(_){}
+  }
+  function paintUndo(){
+   undo.replaceChildren();
+   if(!undoState)return;
+   var el=document.createElement('div');el.className='libundo';
+   var s=document.createElement('span');
+   s.textContent=T('اتحذف «'+String(undoState.it.title||'').slice(0,60)+'»','Deleted "'+String(undoState.it.title||'').slice(0,60)+'"');
+   var b=document.createElement('button');b.type='button';b.textContent=T('رجّعه','Undo');
+   b.onclick=function(){
+    var a=read();a.splice(Math.min(undoState.i,a.length),0,undoState.it);write(a);
+    undoState=null;clearTimeout(undoTimer);paintUndo();paintEntries();render();
+   };
+   el.appendChild(s);el.appendChild(b);
+   undo.appendChild(el);
+  }
+  function render(){
+   var q=norm(inp.value);
+   var rows=sorted().filter(function(x){return !q||norm(x.it.title).indexOf(q)>=0});
+   list.replaceChildren();
+   count.textContent=q
+    ?T(rows.length+' من '+all.length+' محفوظ',' '+rows.length+' of '+all.length+' saved')
+    :T(all.length+' محفوظ · الأحدث الأول',' '+all.length+' saved · newest first');
+   if(!all.length){
+    var e=document.createElement('p');e.className='libempty';
+    e.textContent=T('لسه مفيش حاجة محفوظة. أول ما تعمل ملخص أو امتحان، هيتحفظ هنا لوحده.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
+    list.appendChild(e);return;
+   }
+   if(!rows.length){
+    var n=document.createElement('p');n.className='libempty';
+    n.textContent=T('مفيش ملخص بالاسم ده. جرّب كلمة أقل.','No summary matches that. Try a shorter word.');
+    list.appendChild(n);return;
+   }
+   rows.forEach(function(x){list.appendChild(rowFor(x.it))});
+  }
+  inp.addEventListener('input',render);
+  inp.addEventListener('keydown',function(e){if(e.key==='Escape'){inp.value='';render()}});
+  try{render();paintUndo()}catch(err){window.__libErr=String((err&&err.stack)||err);throw err}
  }
-
  function openLib(){
   window.XSSheet.open({
    title:T('مكتبتي','My library'),
