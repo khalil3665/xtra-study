@@ -2313,7 +2313,8 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  var URLS={
   pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   docx:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
-  zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+  zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  tesseract:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
  };
  var READY={};
  window.ensureLib=function(kind){
@@ -2508,8 +2509,39 @@ async function readFile(f,onProg){
      characters */
   try{FILEPAGES[f.name]=d.numPages}catch(_){}
   let o='';
-  for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n';onProg(.2+.8*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
-  return cleanText(o)}
+  const pageTexts=[];
+  for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();const t=c.items.map(x=>x.str).join(' ');pageTexts.push(t);o+=t+'\n';onProg(.2+.5*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
+  const plain=cleanText(o);
+  /* a scan or a photo of a printed page carries no text layer at all. Rather than
+     hand the student a refusal, read the pages in the browser with tesseract: it
+     costs no model calls and nothing leaves the device. */
+  if(plain.replace(/\s+/g,'').length<200&&d.numPages){
+   onProg(.7,TX('الملف صور ممسوحة، بقرأه بالـ OCR','Image-only file, reading it with OCR'));
+   await ensureLib('tesseract');
+   if(!window.Tesseract)throw new Error('مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
+   const worker=await Tesseract.createWorker('ara',1,{logger:()=>{}});
+   const ocrPages=[],emptyPages=[];
+   try{
+    for(let i=1;i<=d.numPages;i++){
+     onProg(.7+.3*(i-1)/d.numPages,TX('بقرأ الصفحة ','reading page ')+i+' / '+d.numPages);
+     const page=await d.getPage(i);
+     const vp=page.getViewport({scale:1.7});
+     const cv=document.createElement('canvas');
+     cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+     const ctx=cv.getContext('2d');
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+     await page.render({canvasContext:ctx,viewport:vp}).promise;
+     const r=await worker.recognize(cv.toDataURL('image/png'));
+     const t=(r&&r.data&&r.data.text)?r.data.text.trim():'';
+     ocrPages.push(t);
+     if(t.replace(/\s+/g,'').length<40)emptyPages.push(i);
+    }
+   }finally{try{await worker.terminate()}catch(_){}}
+   const joined=cleanText(ocrPages.join('\n'));
+   try{OCR_FILES[f.name]={pages:d.numPages,empty:emptyPages}}catch(_){}
+   return joined;
+  }
+  return plain}
  if(ext==='docx'){
   await ensureLib('docx');
   if(!window.mammoth)throw new Error('مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
@@ -2535,7 +2567,7 @@ function addFiles(list){
  readQueue=readQueue.then(()=>readAll(files)).catch(()=>{}).then(()=>{reading--});
 }
 async function readAll(files){
- const errs=[],total=files.reduce((a,f)=>a+(f.size||1),0);
+ const errs=[],ocrReady=[],total=files.reduce((a,f)=>a+(f.size||1),0);
  const bar=progressBox('fmsg');let before=0;
  try{
  for(let i=0;i<files.length;i++){
@@ -2546,6 +2578,7 @@ async function readAll(files){
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.');
    texts[f.name]=t;
+   if(OCR_FILES[f.name])ocrReady.push(f.name);
   }catch(e){errs.push({name:f.name,msg:(e&&e.message)||String(e)})}
   before+=w;bar.set(before);
  }
@@ -2554,24 +2587,59 @@ async function readAll(files){
  if(ok)bar.done(TX('تمت قراءة الملفات: ','Files read: ')+ok+' / '+files.length);else bar.fail();
  renderFiles();
  if(errs.length)$('#fmsg').append(h('div',{class:'err'},'تعذّر: '+errs.map(e=>e.name+': '+e.msg).join(' — ')));
- uploadToast(files,errs);
+ /* a scanned file gets the review card instead of a toast: the card is the message,
+    and a toast on top of it only covers the text he is meant to read */
+ if(ocrReady.length)showOcrReview(ocrReady[0]);
+ else uploadToast(files,errs);
 }
 function FILEICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','16');d.setAttribute('height','16');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.8');d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';return d}
 const FILEPAGES={};
+const OCR_FILES={};
+function showOcrReview(name){
+ const sec=document.getElementById('up');
+ if(!sec)return;
+ const meta=OCR_FILES[name]||{pages:0,empty:[]};
+ const old=document.getElementById('ocrReview');
+ if(old)old.remove();
+ const ta=document.createElement('textarea');
+ ta.rows=8;ta.style.minHeight='150px';
+ ta.value=texts[name]||'';
+ ta.addEventListener('input',()=>{texts[name]=ta.value;try{renderFiles()}catch(_){}});
+ const note='الملف ده صور ممسوحة، فقريته في المتصفح من غير أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة غلط.'
+  +(meta.empty.length?' الصفحات دي رجعت فاضية تقريبًا: '+meta.empty.join('، ')+'.':'')
+  +' أرقام الأقسام اللي زي 1.1 بتيجي من المسح كـ 1، صحّحها لو محتاجها.';
+ const box=document.createElement('div');
+ box.className='card';box.id='ocrReview';
+ const h3=document.createElement('h3');h3.textContent='راجع النص اللي اتقرأ';
+ const msg=document.createElement('div');msg.className='msg';msg.textContent=note;
+ const done=document.createElement('button');done.className='btn';done.textContent='تمام، النص صح';
+ done.onclick=()=>{box.remove()};
+ box.append(h3,msg,ta,done);
+ sec.append(box);
+ try{box.scrollIntoView({block:'center'})}catch(_){}
+}
+window.__showOcrReview=showOcrReview;
 function fmtNum(n){return Number(n||0).toLocaleString('en-GB')}
 function wordCount(t){const x=String(t||'').replace(/\s+/g,' ').trim();return x?x.split(' ').length:0}
 /* A PDF is measured in pages, because that is the number on the file. Anything
    else has no pages, so it is measured in words rather than in characters nobody
    can feel. One unit per line, never two side by side. */
+function pagesPhrase(n){
+ const v=+n||0;
+ if(LANG==='en')return fmtNum(v)+(v===1?' page':' pages');
+ if(v===1)return 'صفحة واحدة';
+ if(v===2)return 'صفحتان';
+ return fmtNum(v)+(v<=10?' صفحات':' صفحة');
+}
 function sizeOf(name){
  const p=FILEPAGES[name];
- if(p)return fmtNum(p)+PT(' صفحة',' pages');
+ if(p)return pagesPhrase(p);
  return fmtNum(wordCount(texts[name]||''))+PT(' كلمة',' words');
 }
 function sizePhrase(names){
  const list=(names||Object.keys(texts)).filter(Boolean);
  if(!list.length)return '';
- if(list.every(n=>FILEPAGES[n]))return fmtNum(list.reduce((a,n)=>a+FILEPAGES[n],0))+PT(' صفحة',' pages');
+ if(list.every(n=>FILEPAGES[n]))return pagesPhrase(list.reduce((a,n)=>a+FILEPAGES[n],0));
  return fmtNum(list.reduce((a,n)=>a+wordCount(texts[n]||''),0))+PT(' كلمة',' words');
 }
 function renderFiles(){
