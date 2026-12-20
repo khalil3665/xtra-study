@@ -2018,6 +2018,22 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 .sheet details[open] summary::before{transform:rotate(90deg)}
 .sheet details[open] summary{margin-bottom:12px}
 
+/* ---------- the mentor cards: icon and title on one line ----------
+   The icon sat in the far corner of every card, away from the title it belongs to,
+   so each card read as two unrelated pieces. Icon and title share a line now, and
+   the line under them says what the mentor does. */
+.mbtn{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;row-gap:3px;
+ align-items:center;padding:12px}
+.mbtn .mi{grid-area:1/1;font-size:21px;line-height:1}
+.mbtn b{grid-area:1/2;font-size:14px;line-height:1.35}
+.mbtn .small{grid-area:2/1/3/3;color:var(--mute);font-size:11.5px;line-height:1.5}
+
+/* ---------- the attempt strip stops cleanly ----------
+   The oldest attempt scrolls off the left edge, and a half chip at that edge read as
+   a broken card. The strip fades where it runs out, which also says there is more. */
+.xr-hist-row{-webkit-mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 26px),transparent 100%);
+ mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 26px),transparent 100%)}
+
 /* ---------- the sheet is a panel, not a page that got cut ----------
    It ran edge to edge, so its last line of Arabic sat 16px from the screen edge and
    read as sliced off at 390 and 320. It now floats a few pixels off both sides with
