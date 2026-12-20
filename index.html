@@ -1936,6 +1936,33 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 .xr-chip.now{border-color:color-mix(in srgb,var(--brand) 45%,var(--line));background:var(--brand-soft)}
 .xr-chip.now b{color:var(--brand)}
 
+/* ---------- mentor states: nothing to work on, and a failed request ----------
+   A mentor with no material, or one whose request failed, used to say so in one
+   bare line of grey text. Now it says what the mentor does, what it needs from
+   the student, and gives them the button that takes them there. */
+.mstate{padding:22px 18px 18px;text-align:center}
+.mstate-ico{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;
+ border-radius:17px;background:var(--brand-soft);color:var(--brand);margin-bottom:10px}
+.mstate-ico svg{width:26px;height:26px}
+.mstate h3{margin:0 0 6px;font-size:17px}
+.mstate p{margin:0 auto;max-width:34ch;font-size:13.5px;color:var(--ink2);line-height:1.75}
+.mstate .mstate-need{margin:12px auto 0;max-width:36ch;font-size:12.5px;font-weight:700;color:var(--ink2);
+ background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;text-align:start;line-height:1.65}
+.mstate .mstate-need b{color:var(--brand)}
+.mstate .btn{margin-top:14px}
+.mstate .mstate-hint{margin-top:10px;font-size:11.5px;color:var(--mute)}
+.mfail{padding:20px 18px 18px;text-align:center;border-color:color-mix(in srgb,var(--bad) 26%,var(--line))}
+.mfail .mstate-ico{background:color-mix(in srgb,var(--bad) 11%,var(--card));color:var(--bad)}
+.mfail h3{margin:0 0 6px;font-size:16px;color:var(--ink)}
+.mfail .mwhy{margin:0 auto;max-width:36ch;font-size:13px;color:var(--ink2);line-height:1.75;word-break:break-word}
+.mfail .mfail-hint{margin:10px auto 0;max-width:36ch;font-size:11.5px;color:var(--mute);line-height:1.65}
+.mfail-acts{display:flex;gap:8px;margin-top:14px}
+.mfail-acts .btn{flex:1 1 0;min-width:0;margin:0}
+/* the answer that failed keeps the question, so a retry is one tap */
+.bub.err{background:color-mix(in srgb,var(--bad) 8%,var(--card));border-color:color-mix(in srgb,var(--bad) 26%,var(--line))}
+.bub-retry{margin-top:8px}
+.bub-retry .btn{width:100%;padding:9px 12px;font-size:13px}
+
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -2803,11 +2830,64 @@ function mentorMaterial(){
 }
 const LN=' وبنفس لغة المادة.';
 
+/* What each mentor does and what it needs, so an empty panel is a way in rather
+   than a dead end. */
+const MENTOR_COPY={
+ chat:{a:['بيجاوب على أي سؤال في مادتك من المنهج نفسه، ببساطة وبأمثلة.','المادة نفسها، ملف أو نص ملصوق في الخطوة الأولى.'],
+       e:['Answers any question about your material from the material itself, simply and with examples.','The material itself: a file, or text pasted in step one.']},
+ plan:{a:['بيعمل خطة مذاكرة يومية توصل لمراجعة وامتحان تجريبي قبل الامتحان.','المادة، وعدد الأيام المتاحة، وساعات المذاكرة في اليوم.'],
+       e:['Builds a day-by-day study plan that ends in revision and a mock exam.','Your material, the days you have, and the hours you can study each day.']},
+ cards:{a:['بيعمل 12 بطاقة مراجعة: سؤال قصير على الوجه وإجابة موجزة على الخلف.','المادة، عشان البطاقات تطلع منها مش من برّاها.'],
+       e:['Makes twelve revision cards: a short question on the front, a brief answer on the back.','Your material, so the cards come from it and not from anywhere else.']},
+ mem:{a:['بياخد أصعب 8 نقاط ويعمل لكل واحدة حيلة حفظ: اختصار أو تشبيه أو قصة قصيرة.','المادة اللي عايز تحفظها.'],
+       e:['Takes the eight hardest points and gives each one a memory trick: a shortcut, a comparison or a short story.','The material you want to memorise.']},
+ focus:{a:['بيحدد أهم النقاط المتوقعة في الامتحان، وليه مهمة، و6 أسئلة متوقعة.','المادة اللي الامتحان فيها.'],
+       e:['Picks the points most likely to be examined, why they matter, and six expected questions.','The material the exam covers.']}
+};
+function goUpload(){
+ try{
+  if(typeof show==='function')show('up');
+  const box=document.getElementById('paste');
+  if(box){try{box.scrollIntoView({behavior:'smooth',block:'center'})}catch(_){box.scrollIntoView()}try{box.focus({preventScroll:true})}catch(_){}}
+ }catch(_){}
+}
+function warnIcon(){
+ const d=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ d.setAttribute('viewBox','0 0 24 24');d.setAttribute('width','24');d.setAttribute('height','24');
+ d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.9');
+ d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');
+ d.innerHTML='<path d="M12 3.6 21 20H3z"/><path d="M12 9.6v4.6"/><path d="M12 17.3h.01"/>';
+ return d;
+}
+function mentorEmpty(M){
+ const c=MENTOR_COPY[M.id]||{a:['بيشتغل على المادة اللي ترفعها.','المادة.'],e:['Works on the material you upload.','Your material.']};
+ return h('div',{class:'card mstate'},
+  h('span',{class:'mstate-ico'},MICON(M.ico)),
+  h('h3',{},M.name),
+  h('p',{},PT(c.a[0],c.e[0])),
+  h('div',{class:'mstate-need'},h('b',{},PT('محتاج منك: ','What it needs: ')),PT(c.a[1],c.e[1])),
+  h('button',{class:'btn wide',onclick:goUpload},PT('ارفع المادة الأول','Upload your material first')),
+  h('div',{class:'mstate-hint'},PT('PDF أو Word أو PowerPoint، أو نص ملصوق في الخطوة الأولى.','PDF, Word or PowerPoint, or text pasted in step one.')));
+}
+function mentorFail(err,retry){
+ const why=(err&&err.message)?String(err.message):PT('حاول مرة أخرى.','Try again.');
+ return h('div',{class:'card mfail'},
+  h('span',{class:'mstate-ico'},warnIcon()),
+  h('h3',{},PT('المرشد مقدرش يجهّز الرد','The mentor could not prepare that')),
+  h('div',{class:'mwhy',dir:'auto'},why),
+  h('div',{class:'mfail-hint'},PT('لو المشكلة كررت، جرّب مادة أقل أو استنى دقيقة: الحد المجاني للذكاء الاصطناعي بيخلص بسرعة.','If it happens again, use less material or wait a minute: the free AI quota runs out quickly.')),
+  h('div',{class:'mfail-acts'},
+   h('button',{class:'btn',onclick:retry},PT('جرّب تاني','Try again')),
+   h('button',{class:'btn ghost',onclick:goUpload},PT('الرفع','Upload'))));
+}
 function runGen(title,prompt,render){
  const out=$('#mres');
- out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),'جاري التحضير...'));
- ask(prompt,6000).then(r=>out.replaceChildren(h('div',{class:'card'},h('h3',{},title),render(r))))
-  .catch(e=>out.replaceChildren(h('div',{class:'card err'},'حدث خطأ: '+(e.message||'حاول مرة أخرى'))));
+ const run=function(){
+  out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('جاري التحضير...','Preparing...')));
+  ask(prompt,6000).then(r=>out.replaceChildren(h('div',{class:'card'},h('h3',{},title),render(r))))
+   .catch(e=>out.replaceChildren(mentorFail(e,run)));
+ };
+ run();
 }
 
 /* tapping a mentor card takes you to where you write: the panel opens, it is scrolled into view, and a text box gets focus so the keyboard comes up on a phone */
@@ -2836,7 +2916,11 @@ async function openMentorView(id){
  if(!(await ensureAccess()))return false;
  $('#mres').replaceChildren();$('#mui').replaceChildren();
  if(material().length<30){
-  $('#mui').replaceChildren(h('div',{class:'card empty'},h('b',{},'محتاج مادة الأول'),'ارفع ملف أو الصق نص في الخطوة 1 عشان المرشد يشتغل عليها.'));
+  const me=MENTORS.filter(function(m){return m.id===id})[0];
+  $('#mui').replaceChildren(me?mentorEmpty(me):h('div',{class:'card mstate'},
+   h('h3',{},PT('محتاج مادة الأول','Your material comes first')),
+   h('p',{},PT('ارفع ملف أو الصق نص في الخطوة الأولى عشان المرشد يشتغل عليها.','Upload a file or paste text in step one so the mentor has something to work on.')),
+   h('button',{class:'btn wide',onclick:goUpload},PT('ارفع المادة الأول','Upload your material first'))));
   return true;
  }
  const M=mentorMaterial();
@@ -2875,14 +2959,24 @@ function chatUI(M,note){
  const speak=(el,t)=>{try{if(window.XSVoice&&XSVoice.attachSpeaker)XSVoice.attachSpeaker(el,t)}catch(_){}};
  const hi=add('bot','أنا مرشدك الدراسي. اسألني عن أي حاجة في المادة، أو قولي «اشرحلي ببساطة» لأي نقطة.');
  speak(hi,hi.textContent);
- const go=async()=>{
-  const q=inp.value.trim();if(!q)return;
-  inp.value='';add('me',q);const w=add('bot','...');send.disabled=true;
+ const askOne=async(q,w)=>{
+  w.classList.remove('err');w.textContent='...';
+  workOn(send,'بيبعت…','Sending…');
   try{
    const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500);
    w.textContent=a;speak(w,a);hist.push({r:'الطالب',t:q},{r:'المرشد',t:a});if(hist.length>12)hist.splice(0,2);
-  }catch(e){w.textContent='تعذّر الرد: '+(e.message||'')}
-  send.disabled=false;
+  }catch(e){
+   /* the question is still on screen, so one tap asks it again */
+   w.classList.add('err');
+   w.replaceChildren(document.createTextNode(PT('تعذّر الرد: ','Could not answer: ')),
+    h('span',{dir:'auto'},(e&&e.message)?String(e.message):PT('حاول تاني','Try again')),
+    h('div',{class:'bub-retry'},h('button',{class:'btn ghost',onclick:()=>askOne(q,w)},PT('جرّب تاني','Try again'))));
+  }finally{ workOff(send) }
+ };
+ const go=async()=>{
+  const q=inp.value.trim();if(!q)return;
+  inp.value='';add('me',q);const w=add('bot','...');
+  await askOne(q,w);
  };
  send.onclick=go;
  inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
@@ -3865,7 +3959,17 @@ function wipeWork(){
  var st=loadState();
  if(st&&st.exam){
   restoring=true;
-  try{renderExam(st.exam.qs,!!st.exam.sampled,st.exam.asked,st.answers||{})}catch(_){}
+  try{renderExam(st.exam.qs,!!st.exam.sampled,st.exam.asked,st.answers||{})}
+  catch(_){
+   /* a saved exam that cannot be drawn used to leave an empty screen with no way
+      out; drop it and offer a fresh one instead */
+   try{localStorage.removeItem(STATE_KEY)}catch(__){}
+   try{
+    const out=document.getElementById('examOut');
+    if(out)out.replaceChildren(mentorFail({message:PT('الامتحان المحفوظ مش متوافق مع النسخة دي. اعمله من جديد.','The saved exam does not fit this version. Make a new one.')},
+     function(){try{show('exam')}catch(___){}}));
+   }catch(__){}
+  }
   restoring=false;
  }
  try{if(summary)show('sum');else if(st&&st.exam)show('exam')}catch(_){}
