@@ -2504,6 +2504,9 @@ async function readFile(f,onProg){
   await ensureLib('pdf');
   if(!window.pdfjsLib)throw new Error('مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
   const d=await pdfjsLib.getDocument({data:await readBytes(f,x=>onProg(x*.2))}).promise;
+  /* the real page count, straight from the document: a student counts pages, not
+     characters */
+  try{FILEPAGES[f.name]=d.numPages}catch(_){}
   let o='';
   for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n';onProg(.2+.8*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
   return cleanText(o)}
@@ -2554,6 +2557,23 @@ async function readAll(files){
  uploadToast(files,errs);
 }
 function FILEICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','16');d.setAttribute('height','16');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.8');d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';return d}
+const FILEPAGES={};
+function fmtNum(n){return Number(n||0).toLocaleString('en-GB')}
+function wordCount(t){const x=String(t||'').replace(/\s+/g,' ').trim();return x?x.split(' ').length:0}
+/* A PDF is measured in pages, because that is the number on the file. Anything
+   else has no pages, so it is measured in words rather than in characters nobody
+   can feel. One unit per line, never two side by side. */
+function sizeOf(name){
+ const p=FILEPAGES[name];
+ if(p)return fmtNum(p)+PT(' صفحة',' pages');
+ return fmtNum(wordCount(texts[name]||''))+PT(' كلمة',' words');
+}
+function sizePhrase(names){
+ const list=(names||Object.keys(texts)).filter(Boolean);
+ if(!list.length)return '';
+ if(list.every(n=>FILEPAGES[n]))return fmtNum(list.reduce((a,n)=>a+FILEPAGES[n],0))+PT(' صفحة',' pages');
+ return fmtNum(list.reduce((a,n)=>a+wordCount(texts[n]||''),0))+PT(' كلمة',' words');
+}
 function renderFiles(){
  const m=$('#fmsg');
  const names=Object.keys(texts);
@@ -2567,15 +2587,14 @@ function renderFiles(){
   if(n===2)return 'ملفين';
   return n<=10?n+' ملفات':n+' ملف';
  };
- const total=names.reduce((sum,n)=>sum+((texts[n]||'').length),0);
  m.replaceChildren(h('div',{class:'files'},
   h('div',{class:'files-head'},
    h('span',{},howMany(names.length)),
-   h('span',{class:'files-total'},fmt(total)+PT(' حرف',' chars'))),
+   h('span',{class:'files-total'},sizePhrase(names))),
   names.map(n=>h('div',{class:'file'},
    FILEICON(),
    h('span',{class:'nm',title:n},n),
-   h('span',{class:'sz'},fmt((texts[n]||'').length)+PT(' حرف',' chars')),
+   h('span',{class:'sz'},sizeOf(n)),
    h('button',{class:'file-x',type:'button',title:PT('حذف','Remove'),
      'aria-label':PT('حذف '+n,'Remove '+n),
      onclick:()=>{delete texts[n];renderFiles()}},h('span',{'aria-hidden':'true'},'✕'))))));
@@ -2681,10 +2700,9 @@ function showToast(){
 function uploadToast(files,errs){
  const ok=files.length-errs.length;
  const num=n=>Number(n||0).toLocaleString('en-GB');
- const chars=files.reduce((a,f)=>a+((texts[f.name]||'').length),0);
  const iso=n=>'\u2068'+n+'\u2069';
  const failed=errs.slice(0,2).map(e=>iso(e.name)+': '+i18nText(e.msg)).join(' — ')+(errs.length>2?' …':'');
- const ready=num(chars)+' '+TX('حرف','characters');
+ const ready=files.length===1?sizeOf(files[0].name):sizePhrase(files.map(f=>f.name));
  const readyPhrase=n=>LANG==='en'?(n+' file'+(n===1?'':'s')+' '+TX('جاهزة للتلخيص','ready to summarise')):
   n===1?'ملف واحد جاهز للتلخيص':n===2?'ملفين جاهزين للتلخيص':n<=10?num(n)+' ملفات جاهزة للتلخيص':num(n)+' ملف جاهز للتلخيص';
  if(!errs.length){
@@ -3540,7 +3558,7 @@ async function openMentorView(id){
     been cut by the character cap, which reads as if nothing were missing. Say the
     share instead of the part count. */
  const note=M.truncated?h('div',{class:'msg'},M.pct<100
-   ?'المرشد شايف حوالي '+M.pct+'% من مادتك (أول '+num(M.charsShown)+' حرف من '+num(M.charsTotal)+'). اسأله عن الباقي وهو هيقولك مش في اللي شافه.'
+   ?'المرشد شايف حوالي '+M.pct+'% من مادتك. اسأله عن الباقي وهو هيقولك مش في اللي شافه.'
    :'المرشد شايف أول '+num(M.usedParts)+' من '+num(M.total)+' أجزاء من المنهج.'):'';
  if(id==='chat'){chatUI(M,note);return true}
  if(id==='plan'){
