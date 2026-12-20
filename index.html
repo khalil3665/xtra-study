@@ -1920,6 +1920,14 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .seclinks .lnk,.seclinks .btn{min-height:44px;display:inline-flex;align-items:center}
 .librow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .librow:last-child{border-bottom:0}
+/* the stored-documents block above the library list: its own block and its own
+   spacing, so a row can never sit on top of its heading */
+#xsDocsBox{margin-top:4px}
+#xsDocsBox .libdocs-h{display:block;padding:14px 0 6px;margin-top:6px;border-top:1px solid var(--line)}
+#xsDocsBox .libdocs-h b{display:block;font-size:13.5px;font-weight:800;color:var(--ink);margin:0 0 4px}
+#xsDocsBox .libdocs-hint{margin:0 0 6px;font-size:12.5px;line-height:1.7;color:var(--mute);white-space:normal;overflow:visible}
+#xsDocsBox .librow{margin:8px 0}
+#xsDocsBox .libconfirm{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 10px;margin:8px 0}
 .libmain{flex:1;min-width:0}
 .libmain b{display:block;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .libmain .small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;max-width:100%}
@@ -7786,7 +7794,7 @@ window.XSCode=function(code,after){
    if(!ids.length)return;
    var h=document.createElement('div');h.className='libdocs-h';
    var t=document.createElement('b');t.textContent=T('المستندات المحفوظة','Stored documents');
-   var hint=document.createElement('span');hint.className='small';
+   var hint=document.createElement('p');hint.className='libdocs-hint';
    hint.textContent=T('حذف المستند يحذف نصه وكل ما بُني عليه.','Deleting a document removes its text and everything built on it.');
    h.appendChild(t);h.appendChild(hint);docsBox.appendChild(h);
    ids.forEach(function(id){
