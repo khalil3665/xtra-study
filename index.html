@@ -2619,6 +2619,16 @@ async function readAll(files){
    if(!t)throw new Error('الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.');
    texts[f.name]=t;
    if(OCR_FILES[f.name]){ocrReady.push(f.name);try{(window.__ocrIds=window.__ocrIds||{})[f.name]=ocrId(f)}catch(_){}}
+   /* a file he already had stored is not a second copy of his material */
+   try{
+    const all=docsStore();
+    Object.keys(all).forEach(function(k){
+     if(all[k].text===t&&k!==docId(t)){
+      Object.keys(texts).forEach(function(nm){if(nm!=='المادة المحفوظة'&&texts[nm]===t&&nm!==f.name)delete texts[nm]});
+     }
+    });
+    if(texts['المادة المحفوظة']===t)delete texts['المادة المحفوظة'];
+   }catch(_){}
   }catch(e){errs.push({name:f.name,msg:(e&&e.message)||String(e)})}
   before+=w;bar.set(before);
  }
@@ -2963,7 +2973,9 @@ $('#goSum').addEventListener('click',async()=>{
   const style=$('#lvl').value==='simple'?'بأسلوب مبسط جدًا وجمل قصيرة وكأنك تشرح لطالب مبتدئ':'بشكل مفصل مع أمثلة توضيحية';
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('اكتمل التلخيص','Summary ready'));
-  renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} try{window.__obCollapse&&window.__obCollapse()}catch(_){} $('#smsg').textContent='';show('sum');
+  renderSummary();
+  try{saveDoc({id:docId(t),title:String(summary.title||''),text:t,at:Date.now(),pages:(Object.keys(FILEPAGES).length?FILEPAGES[Object.keys(FILEPAGES)[0]]:0),ocr:Object.keys(OCR_FILES).length>0})}catch(_){}
+  try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} try{window.__obCollapse&&window.__obCollapse()}catch(_){} $('#smsg').textContent='';show('sum');
  }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})}
  $('#goSum').disabled=false});
 
@@ -3269,6 +3281,7 @@ function renderSummary(){
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
    (S.coverage&&S.coverage.line)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},S.coverage.line):'',
+   (window.__restoredDoc&&window.__restoredDoc.title)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},'رجعنالك شغلك على «'+window.__restoredDoc.title+'»، والنص اللي الملخص ده اتبنى عليه لسه محفوظ على الجهاز.'):'',
    arr(S.sections).length>=3?h('div',{class:'card sumidx'},
      h('h3',{},PT('فهرس الملخص','In this summary')),
      h('div',{class:'idxrow'},
@@ -3365,6 +3378,39 @@ $('#goExam').addEventListener('click',async()=>{
    a short record against its document: which sections he got wrong. No model call,
    nothing sent anywhere, and nothing claimed that is not stored here. */
 const MISS_KEY='xs_miss_v1';
+/* ---------- the document, kept ----------
+   A summary without the text it came from is a dead end the next morning, and a miss
+   record keyed to a title dies the moment the student renames anything. So the text
+   and a content identity are kept together, and the misses hang off the identity. */
+const DOCS_KEY='xs_docs_v1';
+function docHash(t){
+ const s=String(t||'');
+ let h=5381;
+ const step=Math.max(1,Math.floor(s.length/4000));
+ for(let i=0;i<s.length;i+=step){h=((h<<5)+h+s.charCodeAt(i))|0}
+ return (h>>>0).toString(36);
+}
+function docId(t){
+ const s=String(t||'');
+ return 'd'+s.length+'-'+docHash(s);
+}
+function docsStore(){try{const v=JSON.parse(localStorage.getItem(DOCS_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
+function saveDoc(entry){
+ if(!entry||!entry.id||!entry.text)return;
+ if(String(entry.text).length>400000)return;
+ try{
+  const all=docsStore();
+  all[entry.id]=entry;
+  const ids=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
+  ids.slice(4).forEach(k=>{delete all[k]});
+  localStorage.setItem(DOCS_KEY,JSON.stringify(all));
+ }catch(_){}
+}
+function latestDoc(){
+ const all=docsStore();
+ const ids=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
+ return ids.length?all[ids[0]]:null;
+}
 const CARD_KEY='xs_cards_v1';
 const CLEAR_KEY='xs_clear_v1';
 function cardStore(){try{const v=JSON.parse(localStorage.getItem(CARD_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
@@ -3387,15 +3433,42 @@ function setCard(front,known){
  }catch(_){}
 }
 function docKey(){
+ const m=material();
+ if(m&&m.length>30){
+  /* the same lecture uploaded twice must not become two documents. If what he has
+     now is a stored document, or contains one whole, that document is the one his
+     misses belong to. */
+  try{
+   const all=docsStore();
+   const ids=Object.keys(all);
+   for(let i=0;i<ids.length;i++){if(all[ids[i]].text===m)return ids[i]}
+   for(let i=0;i<ids.length;i++){
+    const t=all[ids[i]].text;
+    if(t&&t.length>200&&m.length>=t.length&&m.indexOf(t)>=0)return ids[i];
+   }
+  }catch(_){}
+  return docId(m);
+ }
+ /* nothing loaded yet: fall back to the last document he worked on, so a miss
+   recorded on it is still found */
+ const d=latestDoc();
+ return d?d.id:'';
+}
+function legacyKey(){
  const t=(summary&&summary.title)?String(summary.title):material().slice(0,80);
  return t.replace(/\s+/g,' ').trim().slice(0,120);
 }
 function missStore(){
  try{const v=JSON.parse(localStorage.getItem(MISS_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}
 }
-function missedSections(){
+function missEntry(store){
  const k=docKey();
- const v=missStore()[k];
+ if(store[k])return store[k];
+ const lk=legacyKey();
+ return (lk&&store[lk])?store[lk]:null;
+}
+function missedSections(){
+ const v=missEntry(missStore());
  if(Array.isArray(v))return v.slice(0,8);
  if(v&&typeof v==='object')return Object.keys(v).sort((a,b)=>v[b]-v[a]).slice(0,8);
  return [];
@@ -3404,8 +3477,7 @@ function missedSections(){
    answered question is not in here at all, so it can never be put ahead of one he
    actually got wrong. */
 function missCounts(){
- const k=docKey();
- const v=missStore()[k];
+ const v=missEntry(missStore());
  const out={};
  if(Array.isArray(v))v.forEach(x=>{out[x]=1});
  else if(v&&typeof v==='object')Object.keys(v).forEach(x=>{out[x]=+v[x]||1});
@@ -3436,7 +3508,8 @@ function sectionOfRow(row){
 }
 function clearStore(){try{const v=JSON.parse(localStorage.getItem(CLEAR_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
 function clearedSections(){
- const v=clearStore()[docKey()];
+ const st=clearStore();
+ const v=st[docKey()]||st[legacyKey()];
  return (v&&typeof v==='object')?Object.keys(v).filter(k=>v[k]>0):[];
 }
 /* the two things a student should hear: a section he keeps missing, and a section
@@ -3458,7 +3531,7 @@ function rememberMisses(res){
   const present=[];
   (res&&res.rows||[]).forEach(function(row){const sec=sectionOfRow(row);if(sec&&present.indexOf(sec)<0)present.push(sec)});
   const clears=clearStore();
-  const cprev=(clears[k]&&typeof clears[k]==='object')?clears[k]:{};
+  const cprev=(clears[k]&&typeof clears[k]==='object')?clears[k]:((clears[legacyKey()]&&typeof clears[legacyKey()]==='object')?clears[legacyKey()]:{});
   present.forEach(function(sec){
    if(wrong.indexOf(sec)<0&&cprev[sec]!==undefined) cprev[sec]=(cprev[sec]||0)+1;
   });
@@ -3981,6 +4054,17 @@ function chatUI(M,note){
 }
 
 try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.parse(saved));renderSummary()}}catch(_){}
+/* resume the last document, so the summary he built this morning still has the text
+   it came from and his misses still point at the same document */
+(function restoreDoc(){
+ try{
+  const d=latestDoc();
+  if(!d||!d.text)return;
+  if(!Object.keys(texts).length){texts['المادة المحفوظة']=d.text}
+  window.__restoredDoc={id:d.id,title:d.title||'',at:d.at||0};
+  if(summary&&summary.sections&&summary.sections.length)try{renderSummary()}catch(_){}
+ }catch(_){}
+})();
 
 /* ---------- اشتراك Pi ---------- */
 /* sandbox defaults to true on purpose: if the config never arrives, the SDK must
