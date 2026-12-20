@@ -113,8 +113,10 @@ async function callAnthropic(apiKey, prompt, maxTokens) {
     return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
   }
   if (out.status >= 400) {
-    const message = (out.data && out.data.error && out.data.error.message) || 'فشل الطلب (' + out.status + ')';
-    return { status: out.status, body: { error: { message: message } }, retryable: out.status >= 500 };
+    /* the provider's own words never reach the page: the student gets a sentence
+       we wrote, and the raw text rides along under "التفاصيل" for whoever needs it */
+    const raw = (out.data && out.data.error && out.data.error.message) || ('HTTP ' + out.status);
+    return { status: 422, body: { error: { message: 'الخدمة رفضت الطلب ده. مادتك زي ما هي — جرّب تاني، ولو كرر جرّب مادة أقل.', detail: raw } }, retryable: false };
   }
   return { status: 200, body: out.data, retryable: false };
 }
@@ -172,8 +174,8 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
     };
   }
   if (out.status >= 400) {
-    const m = (data.error && data.error.message) || 'فشل الطلب (' + out.status + ')';
-    return { status: out.status, body: { error: { message: m } }, retryable: false };
+    const raw = (data.error && data.error.message) || ('HTTP ' + out.status);
+    return { status: 422, body: { error: { message: 'الخدمة رفضت الطلب ده. مادتك زي ما هي — جرّب تاني، ولو كرر جرّب مادة أقل.', detail: raw } }, retryable: false };
   }
 
   const cand = data.candidates && data.candidates[0];
