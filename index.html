@@ -1907,9 +1907,9 @@ body .libmain .small span{white-space:nowrap}
 body .libmain .small .libsep{color:var(--mute);opacity:.75;padding:0 3px}
 /* the row you are inside is marked on the row itself, so the marker costs the meta
    line no width and nothing has to be cut to make room for it */
-body .librow.cur{border-inline-start:3px solid var(--brand);padding-inline-start:10px;background:linear-gradient(90deg,transparent,rgba(120,80,255,.06))}
-body .librow.cur .libmain b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
- background:var(--brand);margin-inline-end:6px;vertical-align:middle}
+body .librow.cur{position:relative;background:linear-gradient(270deg,rgba(120,80,255,.07),transparent 62%)}
+body .librow.cur::after{content:"";position:absolute;inset-inline-start:-8px;top:10px;bottom:10px;width:3px;
+ border-radius:3px;background:var(--brand)}
 .libacts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .libacts .btn{min-height:44px;padding:0 14px;font-size:13px;margin:0}
 .libempty{padding:12px 0;margin:0;color:var(--mute);font-size:13px;line-height:1.8}
@@ -2802,12 +2802,61 @@ function renderSummary(){
      h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
-    h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary'))),
+    h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const ok=await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('مش متاح هنا','Not available here')}},PT('شارك الملخص','Share summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'))));
  SCREEN_LANG.sum=LANG;
 }
+
+/* ---------- sharing one summary ----------
+   A student with a good summary wants to send it to a classmate. There is no server
+   that could host a link, so the honest version is a file: one self-contained HTML
+   page that opens on any phone, keeps the Arabic, the numerals and the layout, and
+   carries nothing but the summary itself - no name, no account, no library. */
+const SHARE_CSS='*{box-sizing:border-box}html,body{margin:0;background:#f4f3fb;color:#171528}'
+ +'body{font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Amiri",system-ui,-apple-system,sans-serif;line-height:1.85}'
+ +'main{max-width:720px;margin:0 auto;padding:22px 18px 40px}'
+ +'header h1{font-size:24px;line-height:1.45;margin:0 0 6px;font-weight:900}'
+ +'.meta{font-size:12.5px;color:#6b6880;font-weight:700;margin:0 0 18px}'
+ +'.ov{font-size:16px;margin:0 0 20px}'
+ +'section{background:#fff;border:1px solid #e6e3f2;border-radius:16px;padding:14px 16px;margin:0 0 12px}'
+ +'section h2{font-size:16px;margin:0 0 8px;font-weight:900;color:#4b2fd0;display:flex;gap:8px;align-items:baseline}'
+ +'section h2 span{font-size:12px;font-weight:800;color:#8b7fc4;min-width:18px}'
+ +'ul{margin:0;padding-inline-start:20px}li{margin:0 0 8px}'
+ +'dl{margin:0}dt{font-weight:900;margin:10px 0 2px}dd{margin:0;color:#3b3852}'
+ +'footer{margin-top:18px;font-size:12px;color:#8b88a0;text-align:center;font-weight:700}'
+ +'@media print{html,body{background:#fff}section{border-color:#ddd;break-inside:avoid}}';
+function shareHtml(){
+ const S=(typeof summary!=='undefined')?summary:null;if(!S)return null;
+ const e=escHtml;
+ const secs=(S.sections||[]).map(function(x,i){
+  return '<section><h2><span>'+(i+1)+'</span>'+e(x.heading||'')+'</h2><ul>'+(x.points||[]).map(function(p){return '<li>'+e(p)+'</li>'}).join('')+'</ul></section>';
+ }).join('');
+ const terms=(S.terms||[]).length?'<section><h2>مصطلحات مهمة</h2><dl>'+S.terms.map(function(t){return '<dt>'+e(t.term||'')+'</dt><dd>'+e(t.def||'')+'</dd>'}).join('')+'</dl></section>':'';
+ const tips=(S.tips||[]).length?'<section><h2>نصائح للمذاكرة</h2><ul>'+S.tips.map(function(p){return '<li>'+e(p)+'</li>'}).join('')+'</ul></section>':'';
+ return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+  +'<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(S.title||'ملخص')+'</title>'
+  +'<style>'+SHARE_CSS+'</style></head><body><main><header><h1>'+e(S.title||'')+'</h1>'
+  +'<p class="meta">ملخص مذاكرة · '+arDate()+' · XTRA STUDY</p></header>'
+  +(S.overview?'<p class="ov">'+e(S.overview)+'</p>':'')+secs+terms+tips
+  +'<footer>اتعمل بـ XTRA STUDY</footer></main></body></html>';
+}
+async function shareSummary(){
+ const html=shareHtml();if(!html)return false;
+ const name=safeFileName(sourceBase())+'-ملخص.html';
+ const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+ const file=(typeof File==='function')?new File([blob],name,{type:'text/html'}):null;
+ try{
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:(summary&&summary.title)||''});
+   return true;
+  }
+ }catch(_){}
+ try{await saveBlob(blob,name);return true}catch(_){return false}
+}
+window.__shareHtml=shareHtml;
 
 /* ---------- الامتحان ---------- */
 let score=0,done=0,total=0,essayTotal=0,essayScore=0,essayDone=0;
