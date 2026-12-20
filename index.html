@@ -1949,6 +1949,11 @@ body.work .hero{padding-bottom:12px!important}
 body.work .hero .brandrow{margin-bottom:0!important}
 body.work .hero .mark{width:42px!important;height:42px!important}
 body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
+/* A student who has work opens on his work. The how-it-works card and the guest
+   nudge are for a first visit; on top of a summary they push his own material
+   below the fold at 320, so they step aside while he has work to come back to. */
+body.has-work #onboard,
+body.has-work #nudge{display:none!important}
 
 /* ---------- the summary index ----------
    A long summary needs a way in that is not scrolling. The chips carry the same
@@ -2367,7 +2372,17 @@ function show(t){
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
   if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
  }catch(_){}
- window.scrollTo({top:0,behavior:'smooth'});
+ /* the page has a hero above the screens, so "go to the top" is not "go to your
+    work": each screen scrolls its own top just under the sticky nav instead */
+ try{
+  if(t==='up'){window.scrollTo({top:0,behavior:'smooth'})}
+  else{
+   const sc=$('#'+t);
+   const navh=(document.querySelector('#nav')||{offsetHeight:0}).offsetHeight||0;
+   const y=sc?Math.max(0,Math.round(sc.getBoundingClientRect().top+window.scrollY-navh-10)):0;
+   window.scrollTo({top:y,behavior:'smooth'});
+  }
+ }catch(_){}
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t)show(b.dataset.t)});
 function setNavH(){const n=document.querySelector('#nav');if(n)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')}
@@ -5431,6 +5446,10 @@ function wipeWork(){
   } else if(localStorage.getItem('xs_guest')==='1'||localStorage.getItem('xs_had_session')==='1'){
    /* no session any more (expired or cleared): signed out, quietly, inside the app */
    AUTH=null; setScreen(false);
+  } else if(typeof hasWork==='function'&&hasWork()){
+   /* he has work on this device: a sign-in form in front of it is a wall, not an
+      offer. He stays in the app as a guest and signs in when he wants to. */
+   AUTH=null; setScreen(false);
   } else { AUTH=null; setScreen(true,false) }
   syncChip();
  }
@@ -7449,6 +7468,23 @@ window.XSCode=function(code,after){
 })();
 </script>
 
+<script>
+/* A student with saved work never meets the new-student screen. He opens on the
+   screen he left, the saved-work bar is painted on the first frame, and the
+   library sits on that bar. Nothing here asks him to sign in: that is an offer
+   inside the app, not the door. */
+(function bootView(){
+ try{
+  if(typeof hasWork!=='function'||!hasWork())return;
+  document.body.classList.add('has-work');
+  try{if(typeof summary!=='undefined'&&summary&&summary.sections&&summary.sections.length)show('sum')}catch(_){}
+  try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
+  try{if(typeof addChip==='function')addChip()}catch(_){}
+  var sb=document.getElementById('savedBar');
+  if(sb)sb.classList.remove('hide');
+ }catch(_){}
+})();
+</script>
 </body>
 </html>
 
