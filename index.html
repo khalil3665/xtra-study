@@ -2784,7 +2784,7 @@ function renderExam(qs,sampled,asked,restore){
  examAnswers=restore?Object.assign({},restore):{};
  score=0;done=0;total=qs.filter(q=>q.type!=='essay').length;
  essayTotal=qs.filter(q=>q.type==='essay').length;essayScore=0;essayDone=0;
- const valObj=h('span',{class:'val',dir:'ltr'},''),valEssay=h('span',{class:'val'},''),fill=h('i');
+ const valObj=h('span',{class:'val'},''),valEssay=h('span',{class:'val'},''),fill=h('i');
  const RING=scoreRing();
  const sc=h('div',{class:'score'},RING.el,valObj,valEssay,h('span',{class:'bar'},fill));
  let sparkDone=false;
@@ -2796,8 +2796,13 @@ function renderExam(qs,sampled,asked,restore){
   RING.set(total&&done===total?Math.round(score/total*100):donePct);
   sc.classList.toggle('done',!!all&&(done+essayDone)===all);
   if(total&&done===total&&donePct>=80&&!sparkDone){sparkDone=true;scoreSpark(sc)}
+  /* the row used to read "2 / 4 · 50%" next to "مقالي 8 / 10", with the same
+     percentage repeated inside the ring. The fraction now says what it counts and
+     the ring is the only place the percentage appears. */
   valObj.style.display=total?'':'none';
-  valObj.textContent=total?(score+' / '+total+(done===total?'  ·  '+Math.round(score/total*100)+'%':'')):'';
+  if(total)valObj.replaceChildren(document.createTextNode(PT('موضوعي ','Objective ')),
+   h('span',{dir:'ltr',style:'display:inline-block'},score+' / '+total));
+  else valObj.replaceChildren();
   if(total&&done===total){
    const pc=Math.round(score/total*100);
    advice.classList.remove('hide');
