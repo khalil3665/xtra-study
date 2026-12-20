@@ -2391,6 +2391,46 @@ function errText(e){
  return PT('حصلت مشكلة: ','Something went wrong: ')+(msg||PT('حاول تاني','try again'));
 }
 window.__errText=errText;
+/* After an essay is graded, the feedback can run past the fold. Bring it in by
+   the smallest amount that shows it, and only when the thumb has not moved since
+   the grade tap: moving the page under a moving thumb is worse than the scroll it
+   saves. If the box is taller than what is left of the screen, show its top (the
+   score line) rather than its bottom, so the number is never the part that goes
+   off screen. */
+window.__fbTouch=0;
+['touchstart','pointerdown','wheel','keydown'].forEach(function(ev){
+ addEventListener(ev,function(){window.__fbTouch=Date.now()},{passive:true});
+});
+function stickyBottom(){
+ var b=0;
+ [].slice.call(document.querySelectorAll('#examOut *')).forEach(function(n){
+  var cs=getComputedStyle(n);
+  if(cs.position==='sticky'){var r=n.getBoundingClientRect();if(r.height>0&&r.bottom>b&&r.top<innerHeight)b=r.bottom}
+ });
+ return b;
+}
+function revealFeedback(fb,armed){
+ if(!fb)return null;
+ var vh=innerHeight||document.documentElement.clientHeight;
+ var before=fb.getBoundingClientRect();
+ var out={fits:before.bottom<=vh-6,skipped:false,moved:0,beforeTop:Math.round(before.top),beforeBottom:Math.round(before.bottom),vh:vh};
+ if(out.fits)return out;
+ if(armed&&window.__fbTouch>armed+400){out.skipped=true;return out}
+ var strip=stickyBottom(), avail=vh-strip-16;
+ var y0=scrollY;
+ if(before.height>avail){
+  scrollBy({top:Math.round(before.top-strip-10),behavior:'auto'});
+ }else{
+  scrollBy({top:Math.round(before.bottom-vh+14),behavior:'auto'});
+ }
+ var after=fb.getBoundingClientRect();
+ out.moved=Math.round(scrollY-y0);
+ out.afterTop=Math.round(after.top);
+ out.afterBottom=Math.round(after.bottom);
+ out.scoreVisible=after.top<vh-40&&after.top>strip-2;
+ return out;
+}
+window.__revealFeedback=revealFeedback;
 function showGenError(host,e,retry){
  if(!host)return;
  const box=h('div',{class:'errbox'},h('span',{class:'err'},errText(e)));
@@ -2461,7 +2501,7 @@ async function readFile(f,onProg){
   const d=await pdfjsLib.getDocument({data:await readBytes(f,x=>onProg(x*.2))}).promise;
   let o='';
   for(let i=1;i<=d.numPages;i++){const c=await(await d.getPage(i)).getTextContent();o+=c.items.map(x=>x.str).join(' ')+'\n';onProg(.2+.8*i/d.numPages,TX('صفحة ','page ')+i+' / '+d.numPages)}
-  return o}
+  return cleanText(o)}
  if(ext==='docx'){
   await ensureLib('docx');
   if(!window.mammoth)throw new Error('مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
@@ -2719,30 +2759,173 @@ $('#goSum').addEventListener('click',async()=>{
  }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})}
  $('#goSum').disabled=false});
 
+/* Text lifted out of a PDF is not always the text a reader sees: bidi marks ride
+   along with Arabic, letters can arrive in presentation forms, and a PDF printed
+   from a browser hands back every Arabic letter as its own token. Strip the marks,
+   normalise the forms, and join letter-by-letter runs, but only when those runs
+   dominate the document so a normal file is left exactly as it came. */
+function cleanText(t){
+ let s=String(t||'');
+ s=s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
+ try{s=s.normalize('NFKC')}catch(_){}
+ const toks=s.split(' ');
+ let singles=0,ar=0;
+ for(let i=0;i<toks.length;i++){
+  if(/[\u0600-\u06ff]/.test(toks[i])){ar++;if(toks[i].length===1)singles++}
+ }
+ if(ar>60&&singles>ar*0.5){
+  const out=[];let buf='';
+  for(let i=0;i<toks.length;i++){
+   const tk=toks[i];
+   if(tk.length===1){buf+=tk;continue}
+   if(buf){out.push(buf);buf=''}
+   out.push(tk);
+  }
+  if(buf)out.push(buf);
+  s=out.join(' ');
+ }
+ return s;
+}
+/* The document's own numbered section headings, so each part can be told what it
+   holds and its answer can be checked against that instead of taken on trust. */
+function chapterHints(text){
+ const t=cleanText(text);
+ const out=[];
+ const re=/(?:^|[\s\u00a0])(\d{1,2})\s*\.\s*(\d{1,2})(?![\d])\s*([^\n]{0,70})/g;
+ let m;
+ while((m=re.exec(t))&&out.length<40){
+  let title=String(m[3]||'').split(/\s{2,}|\n/)[0].trim().replace(/[.:،؛]+$/,'').trim();
+  if(title.length>90)title=title.slice(0,90);
+  const key=m[1]+'.'+m[2];
+  if(out.some(x=>x.indexOf(key+' ')===0))continue;
+  out.push(key+(title?' '+title:''));
+ }
+ return out;
+}
+/* every chapter number that appears anywhere in the document, which is what the
+   coverage line is measured against when the headings themselves cannot be read */
+function docChapters(text){
+ const t=cleanText(text);
+ const seen=[];
+ const re=/(^|[^\d.])(\d{1,2})\s*\.\s*\d{1,2}(?![\d])/g;
+ let m;
+ while((m=re.exec(t))){
+  const c=+m[2];
+  if(c>=1&&c<=60&&seen.indexOf(c)<0)seen.push(c);
+ }
+ return seen.sort((a,b)=>a-b);
+}
+const ARORD={'الأول':1,'الاول':1,'الثاني':2,'الثالث':3,'الرابع':4,'الخامس':5,'السادس':6,'السابع':7,'الثامن':8,'التاسع':9,'العاشر':10,'الحادي عشر':11,'الثاني عشر':12};
+function chapterOf(heading){
+ const s=String(heading||'');
+ let m=s.match(/(\d{1,2})\s*[\.\-]\s*\d{1,2}/);if(m)return +m[1];
+ m=s.match(/الفصل\s+(\d{1,2})/);if(m)return +m[1];
+ m=s.match(/الفصل\s+([^\s،:]+(?:\s+عشر)?)/);if(m&&ARORD[m[1]])return ARORD[m[1]];
+ return null;
+}
+/* how many of a part's sections actually belong to that part: either they carry a
+   chapter number inside the part's own range, or they name something from its
+   headings. Words like «الفصل» do not count, or every heading would pass. */
+const ANCHOR_STOP={'الفصل':1,'الباب':1,'الوحدة':1,'الجزء':1,'القسم':1,'الدرس':1,'المادة':1,'part':1,'chapter':1,'unit':1,'section':1};
+function anchorStats(headings,hints){
+ const partNums=[];
+ hints.forEach(x=>{const c=+String(x).split('.')[0];if(c&&partNums.indexOf(c)<0)partNums.push(c)});
+ const words=hints.map(x=>String(x).replace(/^\d+\.\d+\s*/,'').split(/[\s،,.:;()«»"'\-]+/)
+   .filter(w=>w.length>3&&!ANCHOR_STOP[w]&&!/^\d+$/.test(w)));
+ let ok=0;
+ (headings||[]).forEach(h=>{
+  const s=String(h||'');if(!s)return;
+  const c=chapterOf(s);
+  if(c&&partNums.indexOf(c)>=0){ok++;return}
+  if(words.some(ws=>ws.some(w=>s.indexOf(w)>=0)))ok++;
+ });
+ return {ok:ok,total:(headings||[]).length};
+}
+function numRanges(list){
+ const a=[].slice.call(list).sort((x,y)=>x-y);if(!a.length)return '';
+ const out=[];let st=a[0],pr=a[0];
+ for(let i=1;i<=a.length;i++){
+  const v=a[i];
+  if(v===pr+1){pr=v;continue}
+  out.push(st===pr?String(st):st+'–'+pr);
+  st=pr=v;
+ }
+ return out.join('، ');
+}
 async function summarize(t,style,onProgress){
  const {parts,sampled}=plan(t);
- const out={title:'',overview:'',sections:[],terms:[],tips:[]};
+ const out={title:'',overview:'',sections:[],terms:[],tips:[],coverage:null};
  const seenTerm=new Set(),seenTip=new Set(),seenSec=new Set();
+ const hintsAll=chapterHints(t);
+ const partLog=[];
  for(let i=0;i<parts.length;i++){
-  onProgress('جاري التلخيص'+(parts.length>1?' — جزء '+(i+1)+' من '+parts.length:'')+'...',i,parts.length);
-  const partNote=parts.length>1?' دي جزء '+(i+1)+' من '+parts.length+' من المنهج، فلخّص اللي فيها بس.':'';
-  const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
-  if(!out.title&&r.title)out.title=r.title;
+  const n=parts.length;
+  const hints=chapterHints(parts[i]);
+  const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فلخّص اللي فيها بس.':'';
+  const rangeNote=hints.length>=2
+   ?' الأقسام اللي في الجزء ده بالترتيب: '+hints.slice(0,20).join(' · ')+'. لازم عنوان كل قسم في ملخصك يبدأ برقم القسم واسمه من القائمة دي زي ما هما مكتوبين، وما تلخّصش أقسام مش موجودة فيها.'
+   :'';
+  const retryNote=hints.length>=2
+   ?' المراجعة اللي فاتت رجعت أقسام عامة مش مربوطة بأقسام الجزء. المطلوب دلوقتي أقسام مربوطة بالأرقام والأسماء دي بالظبط: '+hints.slice(0,20).join(' · ')
+   :'';
+  const askOne=async(extra)=>{
+   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+extra+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
+   const secs=arr(r.sections).filter(s=>s&&typeof s==='object'&&(s.heading||arr(s.points).length))
+    .map(s=>({heading:String(s.heading||''),points:arr(s.points).map(String)}));
+   return {r:r,secs:secs};
+  };
+  onProgress('جاري التلخيص'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...',i,n);
+  let got=await askOne(rangeNote);
+  let st=anchorStats(got.secs.map(s=>s.heading),hints);
+  let retried=false;
+  /* a part that comes back as generic buckets is retried once with its own section
+     list spelled out. One retry, never a loop. */
+  if(hints.length>=2&&st.total&&st.ok<Math.ceil(st.total*0.5)){
+   retried=true;
+   onProgress('بربط الجزء '+(i+1)+' بأقسامه...',i,n);
+   try{
+    const again=await askOne(rangeNote+retryNote);
+    const st2=anchorStats(again.secs.map(s=>s.heading),hints);
+    if(st2.ok>=st.ok){got=again;st=st2}
+   }catch(_){}
+  }
+  partLog.push({part:i+1,hints:hints.length,anchored:st.ok,total:st.total,retried:retried});
+  const r=got.r;
+  if(!out.title&&r.title)out.title=String(r.title).trim();
   if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
-  arr(r.sections).forEach(s=>{
-   if(!s||typeof s!=='object'||!(s.heading||arr(s.points).length))return;
-   /* a long source is summarized in parts, and a model that opens each part with the
-      same heading would show the student «الخلاصة» twice. Terms and tips were already
-      deduped; sections are deduped the same way, by heading plus the first point. */
+  got.secs.forEach(s=>{
    const pts=arr(s.points);
    const k=(String(s.heading||'').trim()+'|'+String(pts[0]||'').trim()).toLowerCase();
    if(seenSec.has(k))return;
    seenSec.add(k);
-   out.sections.push(Object.assign({},s,{points:pts}));
+   out.sections.push({heading:s.heading,points:pts});
   });
   arr(r.terms).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
   arr(r.tips).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
  }
+ /* a long source is summarized in parts, and the model tends to title its answer
+  «… (الجزء الأول)». That title then sits on top of a summary of the whole document,
+  which reads as if the rest were missing. Drop the part marker when there is more
+  than one part. */
+ if(parts.length>1){
+  out.title=String(out.title||'')
+   .replace(/\s*[\-–—:،]?\s*[\(\[\{]?\s*(الجزء|part)\s*(الأول|الثاني|الثالث|الرابع|الخامس|الأخير|[0-9]+|[ivx]+)\s*[\)\]\}]?\s*$/i,'')
+   .replace(/^\s*[\(\[\{]?\s*(الجزء|part)\s*(الأول|الثاني|الثالث|الرابع|الخامس|الأخير|[0-9]+|[ivx]+)\s*[\)\]\}]?\s*[\-–—:،]?\s*/i,'')
+   .trim();
+ }
+ /* What the summary actually covers, worked out from the section headings that
+  came back, not from what the model says about itself. If the document's own
+  chapters are not all here, the screen says which ones are missing. */
+ const expected=docChapters(t);
+ const covered=[];
+ out.sections.forEach(s=>{const c=chapterOf(s.heading);if(c&&covered.indexOf(c)<0)covered.push(c)});
+ if(expected.length>=2&&covered.length){
+  const missing=expected.filter(c=>covered.indexOf(c)<0);
+  if(missing.length)out.coverage={covered:covered.slice().sort((a,b)=>a-b),missing:missing,
+   line:'الملخص ده بيغطي الفصول '+numRanges(covered)+' من مادتك. الفصول '+numRanges(missing)+' لسه مش متلخّصة هنا، ارجع للملف فيها.'};
+  else out.coverage={covered:covered.slice().sort((a,b)=>a-b),missing:[],line:''};
+ }
+ out.parts=partLog;
  if(sampled)out.tips.push('المنهج أطول من إنه يتلخص كله في طلب واحد، فالملخص ده مبني على '+MAXCHUNKS+' أجزاء موزعة على المنهج كله.');
  return out}
 
@@ -2858,6 +3041,7 @@ function renderSummary(){
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
+   (S.coverage&&S.coverage.line)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},S.coverage.line):'',
    arr(S.sections).length>=3?h('div',{class:'card sumidx'},
      h('h3',{},PT('فهرس الملخص','In this summary')),
      h('div',{class:'idxrow'},
@@ -2869,7 +3053,7 @@ function renderSummary(){
      h('h4',{},h('span',{class:'idx'},String(i+1)),s.heading||'جزء '+(i+1)),
      h('ul',{class:'pts'},arr(s.points).map(p=>h('li',{},p))))),
    arr(S.terms).length?h('div',{class:'card',id:'sumterms'},h('h3',{style:'margin-top:0'},'مصطلحات مهمة'),
-     h('div',{class:'terms'},arr(S.terms).map(x=>h('div',{class:'term'},h('b',{},x.term||''),x.def||'')))):'',
+     h('div',{class:'terms'},arr(S.terms).map(x=>h('div',{class:'term'},h('b',{},x.term||''),x.def||'',x.chapter?h('span',{class:'small',style:'opacity:.75'},' — '+x.chapter):'')))):'',
    arr(S.tips).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
      h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
@@ -3101,12 +3285,14 @@ function renderExam(qs,sampled,asked,restore){
     fb.classList.remove('hide');
     if(a.length<5){fb.textContent='اكتب إجابتك الأول.';return}
     gb.disabled=true;fb.textContent='جاري التصحيح...';
+    const armedAt=Date.now();
     try{
      const r=await ask('صحّح إجابة الطالب مقارنة بالإجابة النموذجية. أعد JSON فقط: {"score":0,"feedback":"ملاحظات قصيرة","missing":["نقاط ناقصة"]} حيث score من 0 إلى 10.\nالسؤال: '+q.q+'\nالإجابة النموذجية: '+(q.answer||'')+'\nإجابة الطالب: '+a,1500);
      const got=Math.max(0,Math.min(10,Math.round(+r.score||0)));
      if(!graded){essayScore+=got;essayDone++;graded=true}
      fb.textContent='الدرجة: '+got+' / 10 — '+(r.feedback||'')+((r.missing||[]).length?' | ناقص: '+r.missing.join('، '):'');
      paint();gb.textContent='أعد التصحيح';
+     revealFeedback(fb,armedAt);
      examAnswers[i]={text:a,graded:true,score:got,feedback:fb.textContent};saveState();
     }catch(e){fb.textContent='تعذّر التصحيح: '+(e.message||'حاول تاني')}
     gb.disabled=false;
@@ -3207,7 +3393,11 @@ function mentorMaterial(){
  const {parts}=plan(material());
  const used=parts.slice(0,2);
  const all=used.join('\n\n');
- return{text:all.slice(0,170000),truncated:parts.length>2||all.length>170000,total:parts.length};
+ const text=all.slice(0,170000);
+ const totalChars=parts.join('\n\n').length;
+ return{text:text,truncated:parts.length>2||all.length>170000,total:parts.length,
+  usedParts:used.length,charsShown:text.length,charsTotal:totalChars,
+  pct:totalChars?Math.max(1,Math.round(text.length/totalChars*100)):100};
 }
 const LN=' وبنفس لغة المادة.';
 
@@ -3322,7 +3512,12 @@ async function openMentorView(id){
   return true;
  }
  const M=mentorMaterial();
- const note=M.truncated?h('div',{class:'msg'},'المرشد شايف أول جزأين من المنهج ('+M.total+' أجزاء في الإجمالي).'):'';
+ /* the old note said «أول جزأين من جزأين» on a document whose last quarter had
+    been cut by the character cap, which reads as if nothing were missing. Say the
+    share instead of the part count. */
+ const note=M.truncated?h('div',{class:'msg'},M.pct<100
+   ?'المرشد شايف حوالي '+M.pct+'% من مادتك (أول '+num(M.charsShown)+' حرف من '+num(M.charsTotal)+'). اسأله عن الباقي وهو هيقولك مش في اللي شافه.'
+   :'المرشد شايف أول '+num(M.usedParts)+' من '+num(M.total)+' أجزاء من المنهج.'):'';
  if(id==='chat'){chatUI(M,note);return true}
  if(id==='plan'){
   const d=h('input',{type:'number',class:'num',value:'7',min:'1',max:'60'});
