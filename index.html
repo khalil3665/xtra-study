@@ -2374,7 +2374,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
   pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   docx:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
   zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
-  tesseract:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+  tesseract:'/vendor/tesseract-5/tesseract.min.js'
  };
  var READY={};
  window.ensureLib=function(kind){
@@ -2579,17 +2579,82 @@ const SUPPORTED=['pdf','docx','pptx','txt','md','csv','json','html','htm'];
 const IMG_EXT=['jpg','jpeg','png','webp','bmp','gif'];
 /* a photo of a page goes through the same reader as a scanned PDF: OCR in the
    browser, then the student sees the text and fixes it before anything is used. */
+/* Android hands a file over with no extension more often than a desktop does: the
+   gallery and the camera can deliver a name like «image» with the format only in
+   the MIME type field, and a student then got «صيغة غير مدعومة» for a perfectly
+   good JPEG. The format is decided from the name first, then the MIME type, then
+   the first bytes of the file, so a missing dot cannot cost him the upload. */
+const IMG_MAX=30*1024*1024;
+const MIME_KIND={
+ 'image/jpeg':'jpg','image/jpg':'jpg','image/pjpeg':'jpg','image/png':'png','image/webp':'webp',
+ 'image/gif':'gif','image/bmp':'bmp','image/x-ms-bmp':'bmp',
+ 'application/pdf':'pdf',
+ 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx',
+ 'application/vnd.openxmlformats-officedocument.presentationml.presentation':'pptx',
+ 'text/plain':'txt','text/markdown':'md','text/csv':'csv','application/json':'json',
+ 'text/html':'html','application/xhtml+xml':'html'
+};
+const FILEKIND={};
+async function sniffKind(f){
+ try{
+  const b=new Uint8Array(await f.slice(0,16).arrayBuffer());
+  const at=i=>b[i]||0;
+  if(at(0)===0xFF&&at(1)===0xD8&&at(2)===0xFF)return 'jpg';
+  if(at(0)===0x89&&at(1)===0x50&&at(2)===0x4E&&at(3)===0x47)return 'png';
+  if(at(0)===0x47&&at(1)===0x49&&at(2)===0x46)return 'gif';
+  if(at(0)===0x42&&at(1)===0x4D)return 'bmp';
+  if(at(0)===0x25&&at(1)===0x50&&at(2)===0x44&&at(3)===0x46)return 'pdf';
+  if(at(0)===0x52&&at(1)===0x49&&at(2)===0x46&&at(3)===0x46&&at(8)===0x57&&at(9)===0x45&&at(10)===0x42&&at(11)===0x50)return 'webp';
+  if(at(0)===0x66&&at(1)===0x74&&at(2)===0x79&&at(3)===0x70){
+   const brand=String.fromCharCode(at(8),at(9),at(10),at(11));
+   if(/^hei|^mif1|^hevc|^hevx/.test(brand))return 'heic';
+  }
+ }catch(_){}
+ return '';
+}
+async function kindOf(f){
+ const name=String(f.name||'');
+ const ext=(name.split('.').pop()||'').toLowerCase();
+ if(name.indexOf('.')!==-1&&(IMG_EXT.includes(ext)||SUPPORTED.includes(ext)||ext==='heic'||ext==='heif'))return ext;
+ const type=String(f.type||'').toLowerCase().split(';')[0].trim();
+ if(type==='image/heic'||type==='image/heif')return 'heic';
+ if(MIME_KIND[type])return MIME_KIND[type];
+ if(type.indexOf('image/')===0)return 'jpg'; /* whatever the subtype, the image path can read the bytes */
+ return await sniffKind(f);
+}
+/* OCR runs from our own domain. The worker script, the wasm core and the Arabic
+   language data used to come from cdn.jsdelivr.net and tessdata.projectnaptha.com;
+   inside Pi Browser one of those fetches failed and the student got an English
+   «Failed to fetch» for a photo. They are served from /vendor/tesseract-5 now, so
+   the only thing the image path touches is us. */
+const OCR_BASE='/vendor/tesseract-5/';
+function ocrWorker(){
+ return Tesseract.createWorker('ara',1,{
+  workerPath:OCR_BASE+'worker.min.js',
+  corePath:OCR_BASE,
+  langPath:OCR_BASE,
+  logger:()=>{}
+ });
+}
 async function readImage(f,onProg){
  onProg(.3,TX('بقرأ الصورة','Reading the image'));
  await ensureLib('tesseract');
  if(!window.Tesseract)throw new Error('مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
- const worker=await Tesseract.createWorker('ara',1,{logger:()=>{}});
+ let worker=null;
+ try{worker=await ocrWorker()}
+ catch(e){throw new Error('مش قادر أشغّل قارئ الصور على الجهاز ده. جرّب تقفل التاب وتفتحه، أو حوّل الصورة لـ PDF وارفعها.')}
  let text='';
  try{
   onProg(.6,TX('بستخرج النص من الصورة','Extracting the text from the image'));
-  const url=URL.createObjectURL(f);
-  try{const r=await worker.recognize(url);text=(r&&r.data&&r.data.text)||''}
-  finally{try{URL.revokeObjectURL(url)}catch(_){}}
+  /* the File object goes straight to the engine: no blob URL, so nothing has to
+     fetch the student's own photo over the network to read it */
+  let r=null;
+  try{r=await worker.recognize(f)}
+  catch(e){
+   /* the library's own message is English and technical: it never reaches the page */
+   throw new Error('الصورة دي مش قابلة للقراءة — الملف تالف أو مش صورة فعلًا. جرّب صورة تانية أو سكرين شوت.');
+  }
+  text=(r&&r.data&&r.data.text)||'';
  }finally{try{await worker.terminate()}catch(_){}}
  const clean0=cleanText(text).trim();
  if(clean0.replace(/\s+/g,'').length<40)throw new Error('الصورة دي مفيهاش نص مقروء. صوّرها بإضاءة أحسن ومن غير ميل، أو ارفع الملف الأصلي.');
@@ -2599,11 +2664,16 @@ async function readImage(f,onProg){
  return rp.text;
 }
 async function readFile(f,onProg){
- const ext=(f.name.split('.').pop()||'').toLowerCase();
+ const ext=await kindOf(f);
+ try{FILEKIND[f.name]=ext}catch(_){}
  /* HEIC is what an iPhone writes and a browser usually cannot decode it. Say so
     plainly instead of accepting the file and failing halfway. */
  if(ext==='heic'||ext==='heif')throw new Error('صور الآيفون بصيغة HEIC والمتصفح مش بيفتحها. حوّلها لـ JPG من الإعدادات أو خد سكرين شوت وارفعها.');
- if(IMG_EXT.includes(ext))return readImage(f,onProg);
+ if(IMG_EXT.includes(ext)){
+  const mb=Math.round((f.size||0)/1048576);
+  if((f.size||0)>IMG_MAX)throw new Error('الصورة كبيرة قوي ('+mb+' ميجا). صغّرها أو خد سكرين شوت وارفعها بدلها.');
+  return readImage(f,onProg);
+ }
  if(!SUPPORTED.includes(ext))throw new Error('صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول');
  if(ext==='pdf'){
   await ensureLib('pdf');
@@ -2629,7 +2699,7 @@ async function readFile(f,onProg){
    onProg(.7,TX('الملف صور ممسوحة، بقرأه بالـ OCR','Image-only file, reading it with OCR'));
    await ensureLib('tesseract');
    if(!window.Tesseract)throw new Error('مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
-   const worker=await Tesseract.createWorker('ara',1,{logger:()=>{}});
+   const worker=await ocrWorker();
    const ocrPages=[],emptyPages=[];
    try{
     for(let i=1;i<=d.numPages;i++){
@@ -2706,7 +2776,7 @@ async function readAll(files){
  }catch(e){bar.fail();throw e}
  /* several photos are one document with pages in the order he picked them, not
     several separate documents */
- const imgs=files.filter(f=>IMG_EXT.includes((f.name.split('.').pop()||'').toLowerCase())&&texts[f.name]);
+ const imgs=files.filter(f=>IMG_EXT.includes(FILEKIND[f.name]||(f.name.split('.').pop()||'').toLowerCase())&&texts[f.name]);
  if(imgs.length>1){
   const merged=imgs.map(f=>texts[f.name]).join('\n\n');
   const name=imgs[0].name.replace(/\.[^.]+$/,'')+' (+'+(imgs.length-1)+')';
