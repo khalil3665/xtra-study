@@ -1100,6 +1100,13 @@ body .msg.voice.err{color:#c1272d}
 body .msg.voice.ok{color:#0f8a5f}
 body .bub .spk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-inline-start:6px;vertical-align:-7px;padding:0;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.55;cursor:pointer}
 body .bub .spk svg{width:14px;height:14px;display:block}
+/* the speaker and the voice-note dismiss stay small on the line they sit on, but the
+   thing a finger has to hit is 40px: the icon is 26px, the hit area is the icon plus 7px
+   on every side, and nothing around them moves. */
+body .bub .spk{position:relative}
+body .bub .spk::after{content:"";position:absolute;inset:-7px;border-radius:14px}
+body .vnote-x{position:relative}
+body .vnote-x::after{content:"";position:absolute;inset:-7px -6px;border-radius:14px}
 body .bub .spk.on{opacity:1;background:rgba(127,127,160,.16)}
 body .bub.bot .spk:hover{opacity:.9}
 
@@ -4262,7 +4269,7 @@ function wipeWork(){
  }
  function setMode(m){ mode=m; paint(); const e=document.getElementById('authEmail'); if(e)e.focus(); }
 
- function setScreen(on){
+ function setScreen(on,focusIt){
   const auth=document.getElementById('auth');
   if(auth)auth.classList.toggle('hide',!on);
   /* the account screen is not a working screen: the hero comes back in full so
@@ -4273,7 +4280,7 @@ function wipeWork(){
    ['up','sum','exam','mentor'].forEach(i=>{const el=document.getElementById(i); if(el)el.classList.add('hide')});
    const sb=document.getElementById('savedBar'); if(sb)sb.classList.add('hide');
    window.scrollTo({top:0,behavior:'smooth'});
-   const e=document.getElementById('authEmail'); if(e)setTimeout(()=>{try{e.focus()}catch(_){}},150);
+   const e=document.getElementById('authEmail'); if(e&&focusIt!==false)setTimeout(()=>{try{e.focus()}catch(_){}},150);
   }
  }
 
@@ -4491,7 +4498,7 @@ function wipeWork(){
   } else if(localStorage.getItem('xs_guest')==='1'||localStorage.getItem('xs_had_session')==='1'){
    /* no session any more (expired or cleared): signed out, quietly, inside the app */
    AUTH=null; setScreen(false);
-  } else { AUTH=null; setScreen(true) }
+  } else { AUTH=null; setScreen(true,false) }
   syncChip();
  }
 
