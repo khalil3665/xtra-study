@@ -3186,12 +3186,67 @@ $('#goExam').addEventListener('click',async()=>{
  $('#goExam').disabled=true;$('#emsg').textContent='';
  const bar=progressBox('emsg');
  try{
+  const focus=missedSections();
   const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('الامتحان جاهز','Exam ready'));
-  renderExam(questions,sampled,counts);$('#emsg').textContent='';
+  renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
  }catch(e){bar.fail();showGenError($('#emsg'),e,function(){$('#goExam').click()})}
  $('#goExam').disabled=false});
 
+/* ---------- what he got wrong, remembered ----------
+   The app used to forget the moment the tab closed. Every graded exam now leaves
+   a short record against its document: which sections he got wrong. No model call,
+   nothing sent anywhere, and nothing claimed that is not stored here. */
+const MISS_KEY='xs_miss_v1';
+function docKey(){
+ const t=(summary&&summary.title)?String(summary.title):material().slice(0,80);
+ return t.replace(/\s+/g,' ').trim().slice(0,120);
+}
+function missStore(){
+ try{const v=JSON.parse(localStorage.getItem(MISS_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}
+}
+function missedSections(){
+ const k=docKey();
+ const v=missStore()[k];
+ return Array.isArray(v)?v.slice(0,8):[];
+}
+/* which part of his own summary a question belongs to. The model is asked for a
+   section, but when it does not give one the question is matched against the
+   summary headings and points by shared words, so a miss is still attributable
+   and nothing is invented beyond the student's own text. */
+function bestSectionFor(text){
+ const secs=(summary&&summary.sections)||[];
+ const words=String(text||'').split(/[\s،,.:;()«»"'\-]+/).filter(w=>w.length>3);
+ let best='',bestScore=1;
+ secs.forEach(s=>{
+  const hay=String(s.heading||'')+' '+arr(s.points).join(' ');
+  let sc=0;words.forEach(w=>{if(hay.indexOf(w)>=0)sc++});
+  if(sc>bestScore){bestScore=sc;best=String(s.heading||'')}
+ });
+ return best;
+}
+function sectionOfRow(row){
+ const q=row&&row.q?row.q:{};
+ const s=q.section||q.chapter||'';
+ if(s)return String(s).slice(0,40);
+ const c=chapterOf(q.q||'');
+ if(c)return 'الفصل '+c;
+ return bestSectionFor(String(q.q||'')+' '+(q.explanation||'')).slice(0,60);
+}
+function rememberMisses(res){
+ try{
+  const k=docKey();if(!k)return;
+  const wrong=[];
+  (res&&res.rows||[]).forEach(function(row){
+   const ok=row.kind==='essay'?(row.graded?row.g>=5:null):row.ok;
+   if(ok===false){const sec=sectionOfRow(row);if(sec&&wrong.indexOf(sec)<0)wrong.push(sec)}
+  });
+  const store=missStore();
+  if(wrong.length)store[k]=wrong.slice(0,8);else delete store[k];
+  localStorage.setItem(MISS_KEY,JSON.stringify(store));
+ }catch(_){}
+}
+window.__rememberMisses=rememberMisses;
 function normQ(q){
  if(!q||!q.q)return null;
  let t=String(q.type||'').trim().toLowerCase();
@@ -3204,12 +3259,12 @@ function normQ(q){
   if(opts.length<2)return null;
   const ans=+q.answer;
   if(!(ans>=0&&ans<opts.length))return null;
-  return {type:'mcq',q:q.q,options:opts,answer:ans,explanation:q.explanation||''};
+  return {type:'mcq',q:q.q,options:opts,answer:ans,explanation:q.explanation||'',section:String(q.section||'')};
  }
- if(t==='tf')return {type:'tf',q:q.q,answer:(q.answer===true||q.answer==='true'),explanation:q.explanation||''};
- return {type:'essay',q:q.q,answer:q.answer||'',explanation:q.explanation||''};
+ if(t==='tf')return {type:'tf',q:q.q,answer:(q.answer===true||q.answer==='true'),explanation:q.explanation||'',section:String(q.section||'')};
+ return {type:'essay',q:q.q,answer:q.answer||'',explanation:q.explanation||'',section:String(q.section||'')};
 }
-async function buildExam(t,counts,diff,onProgress){
+async function buildExam(t,counts,diff,onProgress,focus){
  const {parts,sampled}=plan(t);
  const n=parts.length,all=[],seenQ=new Set();
  /* one ask per part, and the option of one top-up ask afterwards. A question that
@@ -3219,8 +3274,9 @@ async function buildExam(t,counts,diff,onProgress){
   const tf=want.tf,mc=want.mc,es=want.es;
   if(tf+mc+es<1)return 0;
   const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
+  const focusNote=(focus&&focus.length)?' ركّز أسئلة الجزء ده على الأقسام دي لأن الطالب غلط فيها قبل كده: '+focus.join(' · ')+'. خلي أغلب الأسئلة منها، وحط في كل سؤال حقل section فيه رقم القسم واسمه.':' حط في كل سؤال حقل section فيه رقم القسم واسمه من المادة.';
   const avoidNote=(avoid&&avoid.length)?' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '):'';
-  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
+  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
   let added=0;
   arr(r.questions).forEach(q=>{const nq=normQ(q);if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
   return added;
@@ -3290,7 +3346,7 @@ function scoreSpark(host){
   setTimeout(()=>sp.remove(),1200);
  }catch(_){}
 }
-function renderExam(qs,sampled,asked,restore){
+function renderExam(qs,sampled,asked,restore,focus){
  lastExam=qs;lastExamAsked=asked||null;lastExamSampled=!!sampled;
  examAnswers=restore?Object.assign({},restore):{};
  score=0;done=0;total=qs.filter(q=>q.type!=='essay').length;
@@ -3386,7 +3442,9 @@ function renderExam(qs,sampled,asked,restore){
  const askedTotal=asked?(asked.tf+asked.mc+asked.es):qs.length;
  const short=askedTotal>qs.length?h('div',{class:'msg'},'رجعت '+qs.length+' سؤال من '+askedTotal+' اللي طلبتهم. جرّب «امتحان جديد» أو قلّل العدد شوية.'):'';
  const note=sampled?h('div',{class:'msg'},'المنهج طويل، فالأسئلة دي متوزعة على أجزاء من المنهج كله مش من أوله بس.'):'';
- $('#examOut').replaceChildren(sc,advice,short,note,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
+ /* one plain sentence, so a student knows the weighting is deliberate and not random */
+ const focusLine=(focus&&focus.length)?h('div',{class:'msg'},'الامتحان ده بيركّز على الأقسام اللي غلّطت فيها قبل كده: '+focus.join(' · ')+'.'):'';
+ $('#examOut').replaceChildren(sc,advice,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
   h('button',{class:'btn ghost wide',onclick:()=>openDownloadSheet('exam')},'تنزيل الامتحان'),
@@ -5230,6 +5288,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  }
 
  function renderResult(res,mode,target){
+  try{rememberMisses(res)}catch(_){}
   var panel=h('div',{class:'card xr'});
   var head=h('div',{class:'xr-head'},
    h('div',{class:'xr-eyebrow'},mode==='exit'?T('نتيجتك قبل ما تخرج','Your result before you leave'):T('نتيجة الامتحان','Exam result')),
