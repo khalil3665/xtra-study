@@ -101,6 +101,15 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 .drop:hover,.drop.over{border-color:var(--brand);background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 12%,transparent),transparent);transform:translateY(-1px)}
 .drop .ico{width:52px;height:52px;border-radius:16px;margin:0 auto 10px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .drop b{display:block;color:var(--ink);font-size:16.5px;margin-bottom:6px}
+.dropnote{display:block;font-size:12.5px;color:var(--mute);margin:-2px 0 9px}
+/* the image path is its own control: a document tap must never land in the
+   camera, and an image tap must never be filtered down to documents */
+.dropimgs{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;transition:.2s;text-align:start}
+.dropimgs:hover{border-color:var(--brand);background:var(--brand-soft)}
+.dropimgs .ico{width:38px;height:38px;border-radius:12px;margin:0;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);border:0;box-shadow:none;flex:0 0 auto}
+.dropimgs-tx{min-width:0}
+.dropimgs-tx b{display:block;color:var(--ink);font-size:14.5px;margin:0 0 2px}
+.dropimgs-tx span{display:block;font-size:12.5px;color:var(--mute);line-height:1.5}
 .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .chip{font-size:11.5px;font-weight:700;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
 
@@ -2243,12 +2252,28 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
      <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>
     </svg>
    </span>
-   <b>اضغط لرفع الملفات أو اسحبها هنا</b>
+   <b>اضغط لرفع ملفات المنهج أو اسحبها هنا</b>
+   <span class="dropnote">PDF · Word · PowerPoint · نص</span>
    <span class="chips">
     <span class="chip">.pdf</span><span class="chip">.docx</span><span class="chip">.pptx</span>
     <span class="chip">.txt</span><span class="chip">.md</span><span class="chip">.csv</span><span class="chip">.json</span><span class="chip">.html</span>
    </span>
-   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,.jpg,.jpeg,.png,.webp" class="vhidden">
+   <!-- الملفات ليها خانة لوحدها، والـaccept بتاعها مفيهوش أي نوع صورة: الخلط بين
+        الاتنين هو اللي كان بيودّي الضغطة على أندرويد للكاميرا والمعرض بدل تطبيق
+        الملفات. الصور ليها الخانة اللي تحت. -->
+   <input id="fileDocs" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json,text/html" class="vhidden">
+  </label>
+  <label class="dropimgs" id="dropImgs">
+   <span class="ico" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+     <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>
+    </svg>
+   </span>
+   <span class="dropimgs-tx">
+    <b>صور من الكاميرا أو المعرض</b>
+    <span>صورة أو أكتر لنفس المادة، وبتتجمع في مستند واحد</span>
+   </span>
+   <input id="fileImgs" type="file" multiple accept="image/*" class="vhidden">
   </label>
   <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
@@ -2968,7 +2993,9 @@ function uploadToast(files,errs){
  if(!ok)return toast({kind:'bad',title:files.length===1?TX('مش قادر أقرأ الملف','Could not read the file'):TX('مش قادر أقرأ الملفات','Could not read the files'),sub:failed});
  toast({kind:'warn',title:TX('اتقرأ ','Read ')+num(ok)+TX(' من ',' of ')+num(files.length),sub:failed+' · '+ready});
 }
-$('#file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+/* two pickers, two handlers: the document one opens the files app, the image one
+   opens the camera and the gallery, and neither can be routed to the other */
+['#fileDocs','#fileImgs'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''})});
 ['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over')}));
 $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
