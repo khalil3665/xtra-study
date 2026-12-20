@@ -3612,6 +3612,8 @@ window.__shareHtml=shareHtml;
 
 /* ---------- الامتحان ---------- */
 let score=0,done=0,total=0,essayTotal=0,essayScore=0,essayDone=0;
+/* set by «راجع أخطاءك», so the review exam asks only about the concepts he missed */
+let REVIEW_FOCUS=null;
 $('#goExam').addEventListener('click',async()=>{
  if(!(await ensureAccess()))return;
  if(reading){$('#emsg').textContent=TX('انتظر حتى تنتهي قراءة الملفات.','Wait until the files finish reading.');return}
@@ -3625,8 +3627,9 @@ $('#goExam').addEventListener('click',async()=>{
     the jump at the end is not a surprise */
  try{const o=$('#examOut');if(o)o.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('بنجهّز الامتحان...','Building the exam...')))}catch(_){}
  try{
-  const focus=missedSections();
-  const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
+  const focus=(REVIEW_FOCUS&&REVIEW_FOCUS.length)?REVIEW_FOCUS.slice():missedSections();
+  const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20),focus);
+  REVIEW_FOCUS=null;
   bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
   setTimeout(function(){try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f)landOn(f)}catch(_){}},90);
@@ -3861,7 +3864,7 @@ function progressNote(){
  const counts=missCounts();
  const rep=Object.keys(counts).filter(k=>counts[k]>=3).sort((a,b)=>counts[b]-counts[a]);
  const cl=clearedSections().filter(k=>!(counts[k]>=3));
- return {repeat:rep,improved:cl};
+ return {repeat:rep,improved:cl,counts:counts};
 }
 function rememberMisses(res){
  try{
@@ -3888,6 +3891,15 @@ function rememberMisses(res){
   /* this exam's misses add to the record; a section he got right this time keeps
      the history but does not grow */
   wrong.forEach(x=>{counts[x]=(counts[x]||0)+1});
+  /* a concept he answered correctly this time leaves the list: the review list is
+     what he still misses, not a permanent record of every mistake he ever made */
+  const rightSecs=[];
+  (res&&res.rows||[]).forEach(function(row){
+   const ok=row.kind==='essay'?(row.graded?row.g>=5:null):row.ok;
+   const sec=sectionOfRow(row);
+   if(ok===true&&sec&&wrong.indexOf(sec)<0&&rightSecs.indexOf(sec)<0)rightSecs.push(sec);
+  });
+  rightSecs.forEach(function(sec){delete counts[sec]});
   if(Object.keys(counts).length)store[k]=counts;else delete store[k];
   localStorage.setItem(MISS_KEY,JSON.stringify(store));
  }catch(_){}
@@ -4146,12 +4158,17 @@ function renderExam(qs,sampled,asked,restore,focus){
  const note=sampled?h('div',{class:'msg'},'المنهج طويل، فهذه الأسئلة موزعة على أجزاء من المنهج كله لا من أوله فقط.'):'';
  /* one plain sentence, so a student knows the weighting is deliberate and not random */
  const focusLine=(focus&&focus.length)?h('div',{class:'msg'},'هذا الامتحان يركّز على الأقسام التي أخطأت فيها سابقًا: '+focus.join(' · ')+'.'):'';
- const prog=(typeof progressNote==='function')?progressNote():{repeat:[],improved:[]};
+ const prog=(typeof progressNote==='function')?progressNote():{repeat:[],improved:[],counts:{}};
  const progBits=[];
- if(prog.repeat.length)progBits.push('هذه ثالث مرة أو أكثر تخطئ فيها: '+prog.repeat.join(' · ')+'، فانتبه إليها.');
- if(prog.improved.length)progBits.push('و'+prog.improved.join(' · ')+' كنت بتغلط فيه وبقى تمام.');
+ if(prog.repeat.length)progBits.push(PT('أضعف نقطة عندك: '+prog.repeat[0]+' — أخطأت فيها '+(prog.counts?prog.counts[prog.repeat[0]]||3:3)+' مرات. ابدأ بها.','Your weakest point: '+prog.repeat[0]+' — missed '+(prog.counts?prog.counts[prog.repeat[0]]||3:3)+' times. Start there.'));
+ if(prog.improved.length)progBits.push(PT('و'+prog.improved.join(' · ')+' كنت تخطئ فيه وأصبح جيدًا.','And '+prog.improved.join(' · ')+' used to trip you up and is now fine.'));
  const progLine=progBits.length?h('div',{class:'msg'},progBits.join(' ')):'';
- $('#examOut').replaceChildren(sc,advice,short,note,focusLine,progLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
+ /* the review offer: questions on exactly the concepts he missed, not a new exam
+    on the whole document */
+ const misses=(typeof missedSections==='function')?missedSections():[];
+ const reviewBtn=misses.length?h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();try{$('#goExam').click()}catch(_){}}},PT('راجع أخطاءك ('+misses.length+')','Review your mistakes ('+misses.length+')')):'';
+ const reviewLine=misses.length?h('div',{class:'small',style:'margin:2px 0 8px'},PT('أسئلة على ما أخطأت فيه فقط: '+misses.join(' · '),'Questions on exactly what you missed: '+misses.join(' · '))):'';
+ $('#examOut').replaceChildren(sc,advice,progLine,reviewBtn,reviewLine,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
   h('button',{class:'btn ghost wide',onclick:()=>openDownloadSheet('exam')},'تنزيل الامتحان'),
@@ -6156,6 +6173,17 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    head.append(h('div',{class:'xr-note'},T('المقالي الذي لم يُصحَّح يُحسب صفرًا في هذه الدرجة. صحّحه لتظهر الدرجة كاملة.','Essays that are not graded count as zero in this score. Grade them for the full score.')));
   }
   panel.append(head);
+
+  /* what he missed, named, with one action that asks about exactly those concepts */
+  try{
+   var misses=(typeof missedSections==='function')?missedSections():[];
+   if(misses.length){
+    var rv=h('div',{class:'xr-review'});
+    rv.append(h('div',{class:'xr-note'},T('راجع أخطاءك: أسئلة على ما أخطأت فيه فقط — '+misses.join(' · '),'Review your mistakes: questions on exactly what you missed — '+misses.join(' · '))));
+    rv.append(h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();var b=document.getElementById('goExam');if(b)b.click()}},T('راجع أخطاءك ('+misses.length+')','Review your mistakes ('+misses.length+')')));
+    panel.append(rv);
+   }
+  }catch(_){}
 
   /* the last few attempts, the one on screen marked, so progress is visible */
   try{
