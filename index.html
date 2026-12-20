@@ -479,6 +479,10 @@ button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop{touch-action:manipulation}
 .chatlog{max-height:52vh;max-height:52dvh}
 /* keep a focused field clear of the sticky action bar and the keyboard */
 textarea#paste,textarea.ans,.chatrow input,input[type=text],input[type=password],input[type=email]{scroll-margin-bottom:150px}
+/* an anchored question card used to land 39px under the sticky score strip, so the
+   first line of the question was hidden after a jump to it. 132px clears the stuck
+   steps bar (56) plus the score strip (64) plus a little air, measured at 320 and 390. */
+#examOut .qcard{scroll-margin-top:132px}
 /* the sticky rails respect the notch and the home indicator in an installed app */
 nav.steps{top:calc(env(safe-area-inset-top,0px) + 4px)}
 @media(max-width:560px){
