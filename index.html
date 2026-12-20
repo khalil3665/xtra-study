@@ -2987,7 +2987,7 @@ async function rawCall(prompt,maxTokens){
   break;
  }
  const d=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;throw e}
+ if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;e.detail=(d.error&&d.error.detail)||'';throw e}
  if(d.stop_reason==='max_tokens')throw new Error('الرد اتقطع قبل ما يخلص. قلّل عدد الأسئلة أو المادة وجرّب تاني');
  return (d.content||[]).map(x=>x.text||'').join('');
 }
@@ -4019,7 +4019,7 @@ function rawDetails(raw,cls){
   h('div',{class:cls==='bub-more'?'bub-raw':'mfail-raw',dir:'auto'},raw));
 }
 function mentorFail(err,retry){
- const raw=(err&&err.message)?String(err.message):'';
+ const raw=(err&&(err.detail||err.message))?String(err.detail||err.message):'';
  return h('div',{class:'card mfail'},
   h('span',{class:'mstate-ico'},warnIcon()),
   h('h3',{},PT('المرشد مقدرش يجهّز الرد','The mentor could not prepare that')),
@@ -4301,7 +4301,7 @@ async function ensureAuth(needPayments){
 async function postJson(url,body){
  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;throw e}
+ if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;e.detail=(d.error&&d.error.detail)||'';throw e}
  return d;
 }
 /* a payment Pi found unfinished: complete it if it has a transaction, cancel it if it never got one */
