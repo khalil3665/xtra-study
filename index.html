@@ -1964,6 +1964,12 @@ body.has-work #heroGo{display:none!important}
 /* a sticky line that covers a card's button is a bug even when it looks tidy:
    every jump lands clear of the bar, and the bar itself never grows over a card */
 html{scroll-padding-top:calc(var(--navh,56px) + 84px)}
+/* the full-bleed backdrop behind the step bar is 100vw wide, and 100vw counts the
+   scrollbar, so on a desktop it stuck out about 8px past the layout viewport and
+   gave every Windows window a horizontal scrollbar. clip removes the sideways
+   scroll without creating a scroll container, so both sticky bars keep sticking
+   (overflow-x:hidden would have made html a scroll container and broken them) */
+html{overflow-x:clip}
 /* one line at 320: the status, the library and clear, nothing that wraps */
 body.has-work .savedbar{flex-wrap:nowrap}
 body.has-work .savedbar .dot{display:none}
