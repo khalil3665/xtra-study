@@ -2067,6 +2067,13 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
    first screen is the one that takes the student to their material. Pi keeps
    its place in the same hero, quieter: the way in for anyone who wants the
    account, not the price of using the app. */
+/* the page canvas is painted, not left transparent: in dark mode nothing white
+   shows behind the first paint, and a phone's rubber-band at the top or bottom
+   pulls the dark surface with it instead of a white one. */
+:root[data-theme="dark"],:root[data-theme="dark"] body{background-color:#0f0e18}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]),:root:not([data-theme="light"]) body{background-color:#0f0e18}
+}
 body #heroGo{width:100%;min-height:56px;font-size:17px;font-weight:900;border-radius:16px;
  background:linear-gradient(180deg,#ffffff,#efe9ff)!important;color:#3a1d8a!important;
  border:1px solid rgba(255,255,255,.92)!important;
