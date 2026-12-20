@@ -2375,7 +2375,7 @@ function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return arNu
 function errText(e){
  const st=(e&&typeof e.status==='number')?e.status:null;
  const msg=String((e&&e.message)||'');
- if(e&&e.aborted)return PT('السيرفر اتأخر أكتر من دقيقة ونص، فوقفنا الطلب. مادتك زي ما هي، جرّب تاني.',
+ if(e&&e.timedOut)return PT('السيرفر اتأخر أكتر من دقيقة ونص، فوقفنا الطلب. مادتك زي ما هي، جرّب تاني.',
   'The server took more than ninety seconds, so we stopped the request. Your material is still here, try again.');
  if(st===429||/quota|rate.?limit|RESOURCE_EXHAUSTED|too many requests/i.test(msg))
   return PT('الخدمة مشغولة دلوقتي أو الحد المجاني خلص. مادتك محفوظة زي ما هي، جرّب تاني بعد شوية.',
@@ -2386,6 +2386,7 @@ function errText(e){
  if(st!==null&&st>=500)return PT('السيرفر وقع وهو بيشتغل. مادتك محفوظة، جرّب تاني.','The server failed while working. Your material is saved, try again.');
  return PT('حصلت مشكلة: ','Something went wrong: ')+(msg||PT('حاول تاني','try again'));
 }
+window.__errText=errText;
 function showGenError(host,e,retry){
  if(!host)return;
  const box=h('div',{class:'errbox'},h('span',{class:'err'},errText(e)));
@@ -2717,14 +2718,24 @@ $('#goSum').addEventListener('click',async()=>{
 async function summarize(t,style,onProgress){
  const {parts,sampled}=plan(t);
  const out={title:'',overview:'',sections:[],terms:[],tips:[]};
- const seenTerm=new Set(),seenTip=new Set();
+ const seenTerm=new Set(),seenTip=new Set(),seenSec=new Set();
  for(let i=0;i<parts.length;i++){
   onProgress('جاري التلخيص'+(parts.length>1?' — جزء '+(i+1)+' من '+parts.length:'')+'...',i,parts.length);
   const partNote=parts.length>1?' دي جزء '+(i+1)+' من '+parts.length+' من المنهج، فلخّص اللي فيها بس.':'';
   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
   if(!out.title&&r.title)out.title=r.title;
   if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
-  arr(r.sections).forEach(s=>{if(s&&typeof s==='object'&&(s.heading||arr(s.points).length))out.sections.push(Object.assign({},s,{points:arr(s.points)}))});
+  arr(r.sections).forEach(s=>{
+   if(!s||typeof s!=='object'||!(s.heading||arr(s.points).length))return;
+   /* a long source is summarized in parts, and a model that opens each part with the
+      same heading would show the student «الخلاصة» twice. Terms and tips were already
+      deduped; sections are deduped the same way, by heading plus the first point. */
+   const pts=arr(s.points);
+   const k=(String(s.heading||'').trim()+'|'+String(pts[0]||'').trim()).toLowerCase();
+   if(seenSec.has(k))return;
+   seenSec.add(k);
+   out.sections.push(Object.assign({},s,{points:pts}));
+  });
   arr(r.terms).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
   arr(r.tips).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
  }
