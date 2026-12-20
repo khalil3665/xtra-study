@@ -2218,6 +2218,9 @@ const $=s=>document.querySelector(s);
 const MAXCHARS=120000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
 function letters(){return LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D']}
 let texts={},summary=null;
+/* a summary saved before the text polisher learned a rule would keep the old text
+   forever, so restored work is polished on the way back in as well. */
+function polished(o){try{return (typeof polishDeep==='function')?polishDeep(o):o}catch(_){return o}}
 
 function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if(a==='class')e.className=p[a];else if(a.startsWith('on'))e.addEventListener(a.slice(2),p[a]);else e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c??'')));return e}
 function show(t){
@@ -3116,7 +3119,7 @@ function chatUI(M,note){
  $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد الأسئلة'),note,log,h('div',{class:'chatrow'},inp,mic,send)));
 }
 
-try{const saved=localStorage.getItem('xs_sum');if(saved){summary=JSON.parse(saved);renderSummary()}}catch(_){}
+try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.parse(saved));renderSummary()}}catch(_){}
 
 /* ---------- اشتراك Pi ---------- */
 /* sandbox defaults to true on purpose: if the config never arrives, the SDK must
@@ -6211,11 +6214,11 @@ window.XSCode=function(code,after){
   var ok=true;
   try{
    restoring=true;
-   summary=it.sum||null;
+   summary=it.sum?polished(it.sum):null;
    var so=document.getElementById('sumOut');
    if(summary){renderSummary();try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){}}
    else{summary=null;if(so)so.replaceChildren();try{localStorage.removeItem('xs_sum')}catch(_){}}
-   lastExam=(it.exam&&it.exam.qs&&it.exam.qs.length)?it.exam.qs:null;
+   lastExam=(it.exam&&it.exam.qs&&it.exam.qs.length)?polished(it.exam.qs):null;
    lastExamAsked=it.exam?(it.exam.asked||null):null;
    lastExamSampled=!!(it.exam&&it.exam.sampled);
    examAnswers=it.answers||{};
