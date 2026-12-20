@@ -3759,6 +3759,18 @@ function mentorDeleteFor(id){
 function docTitleOf(id){
  try{const d=docsStore()[id];return (d&&d.title)?String(d.title):''}catch(_){return ''}
 }
+/* the mistake record belongs to its document: deleting the document deletes it too,
+   so nothing about a student's work outlives the work he removed */
+function missDeleteFor(id){
+ if(!id)return null;
+ try{
+  const st=missStore();const gone=(id in st)?st[id]:null;
+  if(id in st){delete st[id];localStorage.setItem(MISS_KEY,JSON.stringify(st))}
+  const cl=clearStore();const goneC=(id in cl)?cl[id]:null;
+  if(id in cl){delete cl[id];localStorage.setItem(CLEAR_KEY,JSON.stringify(cl))}
+  return {miss:gone,clear:goneC};
+ }catch(_){return null}
+}
 const CARD_KEY='xs_cards_v1';
 const CLEAR_KEY='xs_clear_v1';
 function cardStore(){try{const v=JSON.parse(localStorage.getItem(CARD_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
@@ -7767,7 +7779,8 @@ window.XSCode=function(code,after){
   if(curId()===it.id||sibs.some(function(x){return curId()===x.it.id}))setCur('');
   var docEntry=docId?docsDelete(docId):null;
   var mentorRec=docId?mentorDeleteFor(docId):null;
-  undoState={it:gone,i:i,sibs:sibs,doc:docId,docEntry:docEntry,mentor:mentorRec};
+  var missRec=docId?missDeleteFor(docId):null;
+  undoState={it:gone,i:i,sibs:sibs,doc:docId,docEntry:docEntry,mentor:mentorRec,missRec:missRec};
   clearTimeout(undoTimer);
   undoTimer=setTimeout(function(){undoState=null;try{paintEntries();var u=document.getElementById('xsLibUndo');if(u)u.replaceChildren()}catch(_){}},15000);
   paintEntries();
@@ -7866,7 +7879,8 @@ window.XSCode=function(code,after){
    if(sibs.some(function(x){return curId()===x.it.id}))setCur('');
    var docEntry=docsDelete(id);
    var mentorRec=mentorDeleteFor(id);
-   undoState={it:null,i:0,sibs:sibs,doc:id,docEntry:docEntry,mentor:mentorRec};
+   var missRec=missDeleteFor(id);
+   undoState={it:null,i:0,sibs:sibs,doc:id,docEntry:docEntry,mentor:mentorRec,missRec:missRec};
    clearTimeout(undoTimer);
    undoTimer=setTimeout(function(){undoState=null;try{paintEntries();var u=document.getElementById('xsLibUndo');if(u)u.replaceChildren()}catch(_){}},15000);
    paintEntries();
@@ -7929,6 +7943,7 @@ window.XSCode=function(code,after){
     (undoState.sibs||[]).forEach(function(x){var a2=read();a2.splice(Math.min(x.i,a2.length),0,x.it);write(a2)});
     if(undoState.doc&&undoState.docEntry){try{var all=docsStore();all[undoState.doc]=undoState.docEntry;localStorage.setItem(DOCS_KEY,JSON.stringify(all))}catch(_){}}
     if(undoState.doc&&undoState.mentor){try{var mm=mentorStore();mm[undoState.doc]=undoState.mentor;localStorage.setItem(MENTOR_KEY,JSON.stringify(mm))}catch(_){}}
+    if(undoState.doc&&undoState.missRec){try{var mr=undoState.missRec;if(mr.miss){var ms=missStore();ms[undoState.doc]=mr.miss;localStorage.setItem(MISS_KEY,JSON.stringify(ms))}if(mr.clear){var cs=clearStore();cs[undoState.doc]=mr.clear;localStorage.setItem(CLEAR_KEY,JSON.stringify(cs))}}catch(_){}}
     undoState=null;clearTimeout(undoTimer);paintUndo();paintEntries();render();
    };
    el.appendChild(s);el.appendChild(b);
