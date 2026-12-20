@@ -25,7 +25,7 @@ const SWEEP_MAX = 60;      // how many sheets one cleanup pass will look at
 const SWEEP_ON_START = 12; // and how many an exam start will look at, to stay quick
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GRADE_TIMEOUT_MS = 18000;
 
 function uidOf(sess) {
