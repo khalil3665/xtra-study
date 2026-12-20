@@ -7731,6 +7731,245 @@ window.XSCode=function(code,after){
  }catch(_){}
 })();
 </script>
+<script>
+/* جلسة التركيز — أداة مذاكرة بدون موديل ولا إنترنت.
+   Focus session: a study timer that runs on the clock, not on the tab. The end
+   time is stored as a timestamp, so a locked phone, a throttled background tab or
+   a reload cannot make it drift or lose it. It keeps a daily goal, a streak and a
+   week strip in localStorage, and when the student missed a section in the exam it
+   suggests spending the next session there. Nothing leaves the device. */
+(function(){
+ var KEY_STATE='xs_focus_state',KEY_LOG='xs_focus_log',KEY_GOAL='xs_focus_goal';
+ var PRESETS=[{f:25,b:5},{f:50,b:10},{f:15,b:3}];
+ var host=document.getElementById('mentor');
+ if(!host||document.getElementById('focusCard'))return;
+ var L=function(ar,en){try{return typeof PT==='function'?PT(ar,en):ar}catch(_){return ar}};
+ var N=function(v){try{return (typeof LANG!=='undefined'&&LANG==='ar'&&typeof arNum==='function')?arNum(v):String(v)}catch(_){return String(v)}};
+ var jget=function(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}};
+ var jset=function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+
+ /* ---- style, scoped to the card; colours come from the app's own variables ---- */
+ var st=document.createElement('style');
+ st.textContent=
+ '#focusCard .fc-modes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}'+
+ '#focusCard .fc-modes button{flex:1 1 0;min-width:84px;font:inherit;font-weight:700;font-size:13.5px;color:var(--ink2);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:8px 6px;cursor:pointer;transition:.15s}'+
+ '#focusCard .fc-modes button[aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:var(--brand-soft)}'+
+ '#focusCard .fc-modes button:disabled{opacity:.5;cursor:not-allowed}'+
+ '#focusCard .fc-dial{position:relative;width:min(220px,64vw);aspect-ratio:1;margin:14px auto 6px}'+
+ '#focusCard .fc-dial svg{width:100%;height:100%;transform:rotate(-90deg)}'+
+ '#focusCard .fc-trk{stroke:var(--line)}#focusCard .fc-bar{stroke:var(--brand);transition:stroke-dashoffset .4s linear}'+
+ '#focusCard[data-mode=break] .fc-bar{stroke:#18a572}'+
+ '#focusCard .fc-mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}'+
+ '#focusCard .fc-time{font-size:44px;font-weight:800;color:var(--ink);line-height:1.1;font-variant-numeric:tabular-nums;direction:ltr}'+
+ '#focusCard .fc-lbl{font-size:13px;font-weight:700;color:var(--mute)}'+
+ '#focusCard .fc-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}'+
+ '#focusCard .fc-tip{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--brand-soft);color:var(--ink2);font-size:13.5px;line-height:1.7}'+
+ '#focusCard .fc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}'+
+ '#focusCard .fc-stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}'+
+ '#focusCard .fc-stat b{display:block;font-size:20px;color:var(--ink);line-height:1.3}'+
+ '#focusCard .fc-stat span{font-size:12px;color:var(--mute);font-weight:700}'+
+ '#focusCard .fc-goal{display:inline-flex;align-items:center;gap:6px}'+
+ '#focusCard .fc-goal button{width:22px;height:22px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--brand);font:inherit;font-weight:800;line-height:1;cursor:pointer;padding:0}'+
+ '#focusCard .fc-week{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;height:64px;margin-top:14px}'+
+ '#focusCard .fc-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}'+
+ '#focusCard .fc-day i{display:block;width:100%;max-width:26px;min-height:4px;border-radius:6px;background:var(--line)}'+
+ '#focusCard .fc-day.hit i{background:var(--brand)}#focusCard .fc-day.today span{color:var(--brand);font-weight:800}'+
+ '#focusCard .fc-day span{font-size:11px;color:var(--mute);font-weight:600}'+
+ '@media (prefers-reduced-motion:reduce){#focusCard .fc-bar{transition:none}}';
+ document.head.appendChild(st);
+
+ /* ---- state ---- */
+ var S=jget(KEY_STATE,null);
+ if(!S||typeof S!=='object')S={};
+ S.preset=(S.preset>=0&&S.preset<PRESETS.length)?S.preset:0;
+ S.mode=S.mode==='break'?'break':'focus';
+ S.running=!!S.running&&+S.endAt>0;
+ S.endAt=+S.endAt||0;
+ S.left=+S.left||0; /* ms left while paused */
+ var tickTimer=null,baseTitle=document.title;
+ function total(){var p=PRESETS[S.preset];return (S.mode==='focus'?p.f:p.b)*60000}
+ function save(){jset(KEY_STATE,{preset:S.preset,mode:S.mode,running:S.running,endAt:S.endAt,left:S.left})}
+ function remain(){return S.running?Math.max(0,S.endAt-Date.now()):(S.left>0?S.left:total())}
+
+ /* ---- log: { 'YYYY-MM-DD': {s:sessions, m:minutes} }, 60 days ---- */
+ function dayKey(d){d=d||new Date();var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
+ function readLog(){var v=jget(KEY_LOG,{});return (v&&typeof v==='object')?v:{}}
+ function addSession(mins){
+  var lg=readLog(),k=dayKey(),e=lg[k]||{s:0,m:0};
+  e.s=(+e.s||0)+1;e.m=(+e.m||0)+mins;lg[k]=e;
+  var keys=Object.keys(lg).sort();
+  while(keys.length>60)delete lg[keys.shift()];
+  jset(KEY_LOG,lg);
+ }
+ function goal(){var g=+jget(KEY_GOAL,4);return g>=1&&g<=12?Math.round(g):4}
+ function streak(){
+  var lg=readLog(),d=new Date(),n=0,today=dayKey(new Date());
+  /* a log entry dated after today is not evidence of anything: the phone clock can
+     be moved forward, so future days are ignored rather than counted */
+  Object.keys(lg).forEach(function(k){if(k>today)delete lg[k]});
+  if(!(lg[dayKey(d)]&&lg[dayKey(d)].s>0))d.setDate(d.getDate()-1); /* today not started yet does not break it */
+  while(lg[dayKey(d)]&&lg[dayKey(d)].s>0){n++;d.setDate(d.getDate()-1)}
+  return n;
+ }
+
+ /* ---- finish: sound, vibration, toast; a break follows a focus automatically ---- */
+ function chime(){
+  try{if(typeof sndTone==='function'){sndTone(660);setTimeout(function(){sndTone(880)},220);setTimeout(function(){sndTone(1040)},440)}}catch(_){}
+  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(_){}
+ }
+ function say(kind,title){try{if(typeof toast==='function')toast({kind:kind,title:title})}catch(_){}}
+ function finish(late){
+  var p=PRESETS[S.preset];
+  if(S.mode==='focus'){
+   addSession(p.f);
+   S.mode='break';S.left=0;S.running=!late;S.endAt=late?0:Date.now()+total();
+   if(!late){chime();say('ok',L('خلّصت جلسة تركيز! خد راحة '+N(p.b)+' دقايق.','Focus session done! Take a '+p.b+'-minute break.'))}
+  }else{
+   S.mode='focus';S.left=0;S.running=false;S.endAt=0;
+   if(!late){chime();say('ok',L('الراحة خلصت. جاهز لجلسة تانية؟','Break over. Ready for another session?'))}
+  }
+  save();
+ }
+ function tick(){
+  if(S.running&&Date.now()>=S.endAt)finish(false);
+  paint();
+  if(!S.running)stopTick();
+ }
+ function startTick(){if(!tickTimer)tickTimer=setInterval(tick,500)}
+ function stopTick(){if(tickTimer){clearInterval(tickTimer);tickTimer=null}document.title=baseTitle}
+
+ /* a session that ended while the app was closed still counts, if it ended recently */
+ if(S.running&&Date.now()>=S.endAt){
+  var ago=Date.now()-S.endAt;
+  if(S.mode==='focus'&&ago<6*3600000)finish(true);
+  else{S.running=false;S.endAt=0;S.left=0;if(S.mode==='break')S.mode='focus';save()}
+ }
+
+ /* ---- UI ---- */
+ var card=document.createElement('div');
+ card.className='card';card.id='focusCard';
+ /* a plan is what a timer serves, so it lives in the plan mentor's own panel: the
+    student meets it where he is already deciding what to study, not at the foot of
+    a page he would have to scroll to the end of. */
+ function mount(){
+  try{
+   var mentor=document.getElementById('mentor');
+   var mui=document.getElementById('mui');
+   var planOpen=mentor&&!mentor.classList.contains('hide')&&mui&&/مرشد التنظيم/.test(mui.textContent||'');
+   if(planOpen){mui.appendChild(card);return}
+   if(!card.parentNode)host.appendChild(card);
+  }catch(_){if(!card.parentNode)host.appendChild(card)}
+ }
+ window.__mountFocus=mount;
+ /* the plan panel is rebuilt every time the mentor opens, so the card is put back
+    into it each time rather than lost with the old panel */
+ try{
+  var __orig=window.openMentorView;
+  if(typeof __orig==='function'){
+   window.openMentorView=function(id){var p=__orig.apply(this,arguments);Promise.resolve(p).then(function(){if(id==='plan')setTimeout(mount,80)});return p};
+  }
+ }catch(_){}
+ mount();
+ var R=2*Math.PI*52;
+ function mmss(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60),x=s%60;return (m<10?'0':'')+m+':'+(x<10?'0':'')+x}
+ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+ var refs={};
+ function build(){
+  card.replaceChildren();
+  var eb=el('span','eyebrow',L('أداة إضافية','Bonus tool'));
+  var h2=el('h2',null,L('جلسة تركيز','Focus session'));
+  var msg=el('div','msg',L('وقت مذاكرة بدون تشتيت وبعده راحة قصيرة. التوقيت بيمشي بالساعة مش بالتبويب، فمش هيتأخر لو قفلت الشاشة.','Study without distraction, then a short break. The timer follows the clock, not the tab, so a locked screen will not slow it down.'));
+  var modes=el('div','fc-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label',L('مدة الجلسة','Session length'));
+  PRESETS.forEach(function(p,i){
+   var b=el('button',null,L(N(p.f)+' / '+N(p.b)+' دقيقة',p.f+' / '+p.b+' min'));
+   b.type='button';b.setAttribute('aria-pressed',S.preset===i?'true':'false');
+   b.onclick=function(){if(S.running)return;S.preset=i;S.left=0;S.mode='focus';save();build();paint()};
+   b.dataset.i=i;modes.appendChild(b);
+  });
+  refs.modes=modes;
+  var dial=el('div','fc-dial');
+  dial.innerHTML='<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="fc-trk" cx="60" cy="60" r="52" fill="none" stroke-width="9"/><circle class="fc-bar" cx="60" cy="60" r="52" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+R.toFixed(2)+'" stroke-dashoffset="0"/></svg>';
+  var mid=el('div','fc-mid');refs.time=el('div','fc-time','25:00');refs.lbl=el('div','fc-lbl','');
+  mid.setAttribute('role','timer');mid.append(refs.time,refs.lbl);dial.appendChild(mid);refs.bar=dial.querySelector('.fc-bar');
+  var acts=el('div','fc-acts');
+  refs.go=el('button','btn','');refs.go.type='button';
+  refs.reset=el('button','btn ghost',L('إعادة','Reset'));refs.reset.type='button';
+  refs.skip=el('button','btn ghost',L('تخطّي الراحة','Skip break'));refs.skip.type='button';
+  acts.append(refs.go,refs.reset,refs.skip);
+  refs.go.onclick=toggle;refs.reset.onclick=reset;refs.skip.onclick=function(){S.mode='focus';S.running=false;S.endAt=0;S.left=0;save();stopTick();paint()};
+  refs.tip=el('div','fc-tip');
+  var stats=el('div','fc-stats');
+  refs.sToday=el('b');refs.sMin=el('b');refs.sStreak=el('b');
+  var s1=el('div','fc-stat');var g=el('span','fc-goal');
+  var minus=el('button',null,'−'),plus=el('button',null,'+');minus.type=plus.type='button';
+  minus.setAttribute('aria-label',L('قلّل الهدف','Lower goal'));plus.setAttribute('aria-label',L('زوّد الهدف','Raise goal'));
+  refs.goalLbl=el('span');g.append(minus,refs.goalLbl,plus);
+  minus.onclick=function(){jset(KEY_GOAL,Math.max(1,goal()-1));paint()};plus.onclick=function(){jset(KEY_GOAL,Math.min(12,goal()+1));paint()};
+  s1.append(refs.sToday,g);
+  var s2=el('div','fc-stat');s2.append(refs.sMin,el('span',null,L('دقيقة تركيز النهارده','focused minutes today')));
+  var s3=el('div','fc-stat');s3.append(refs.sStreak,el('span',null,L('يوم ورا بعض','day streak')));
+  stats.append(s1,s2,s3);
+  refs.week=el('div','fc-week');refs.week.setAttribute('aria-hidden','true');
+  card.append(eb,h2,msg,modes,dial,acts,refs.tip,stats,refs.week);
+  try{if(typeof i18nTree==='function')i18nTree(card)}catch(_){}
+ }
+ function toggle(){
+  try{if(typeof armAudio==='function')armAudio()}catch(_){}
+  if(S.running){S.left=remain();S.running=false;S.endAt=0;save();stopTick();paint();return}
+  var left=remain();S.running=true;S.endAt=Date.now()+left;S.left=0;save();startTick();paint();
+ }
+ function reset(){S.running=false;S.endAt=0;S.left=0;S.mode='focus';save();stopTick();paint()}
+ var DAYS_AR=['ح','ن','ث','ر','خ','ج','س'],DAYS_EN=['S','M','T','W','T','F','S'];
+ function paint(){
+  if(!refs.time)return;
+  var rem=remain(),tot=total(),isF=S.mode==='focus';
+  card.dataset.mode=S.mode;
+  refs.time.textContent=mmss(rem);
+  refs.lbl.textContent=isF?(S.running?L('ركّز','Focus'):L('جاهز','Ready')):L('راحة','Break');
+  refs.bar.style.strokeDashoffset=(R*(1-Math.min(1,Math.max(0,rem/tot)))).toFixed(2);
+  refs.go.textContent=S.running?L('إيقاف مؤقت','Pause'):((S.left>0&&S.left<tot)?L('كمّل','Resume'):(isF?L('ابدأ التركيز','Start focus'):L('ابدأ الراحة','Start break')));
+  refs.reset.hidden=!(S.running||S.left>0||!isF);
+  refs.skip.hidden=isF;
+  Array.prototype.forEach.call(refs.modes.children,function(b){b.disabled=S.running;b.setAttribute('aria-pressed',(+b.dataset.i===S.preset)?'true':'false')});
+  if(S.running)document.title=(isF?'⏱ ':'☕ ')+mmss(rem)+' — XTRA STUDY';
+  var lg=readLog(),t=lg[dayKey()]||{s:0,m:0},g=goal();
+  refs.sToday.textContent=String(+t.s||0)+' / '+String(+g||0);
+  refs.goalLbl.textContent=L('جلسات','sessions');
+  refs.sMin.textContent=String(Math.max(0,Math.round(+t.m||0)));refs.sStreak.textContent=String(streak());
+  /* a suggestion drawn only from what the student actually got wrong */
+  var tip='';
+  try{
+   var miss=(typeof missedSections==='function')?missedSections():[];
+   if(isF&&miss&&miss.length)tip=L('اقتراح: خلّي الجلسة الجاية على «'+miss[0]+'» لأنك غلطت فيه في الامتحان.','Suggestion: spend the next session on “'+miss[0]+'”: you missed it in the exam.');
+  }catch(_){}
+  if(!tip&&t.s>=g)tip=L('وصلت لهدف النهارده. أي جلسة زيادة مكسب.','You hit today’s goal. Any extra session is a bonus.');
+  if(!tip&&isF&&!S.running)tip=L('اقفل الإشعارات ورجّع الموبايل على الوضع الصامت قبل ما تبدأ.','Silence your notifications before you start.');
+  refs.tip.textContent=tip;refs.tip.hidden=!tip;
+  /* last seven days */
+  var wk=refs.week;wk.replaceChildren();
+  var max=1,days=[],d0=new Date();
+  for(var i=6;i>=0;i--){var d=new Date(d0);d.setDate(d0.getDate()-i);var e=lg[dayKey(d)]||{s:0,m:0};days.push({d:d,m:+e.m||0,s:+e.s||0});if(+e.m>max)max=+e.m}
+  days.forEach(function(x,i){
+   var c=el('div','fc-day'+(x.s>0?' hit':'')+(i===6?' today':''));
+   var bar=el('i');bar.style.height=Math.max(4,Math.round(x.m/max*40))+'px';
+   c.title=x.m+' '+L('دقيقة','min');
+   var lab=el('span',null,(typeof LANG!=='undefined'&&LANG==='en'?DAYS_EN:DAYS_AR)[x.d.getDay()]);
+   c.append(bar,lab);wk.appendChild(c);
+  });
+ }
+ build();paint();if(S.running)startTick();
+ /* a tab that was asleep catches up the moment it is looked at again */
+ document.addEventListener('visibilitychange',function(){if(!document.hidden){if(S.running)startTick();tick()}});
+ /* redraw in the other language when the page language changes */
+ try{new MutationObserver(function(){build();paint()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})}catch(_){}
+ /* another tab or window of the app changed the state: follow it */
+ window.addEventListener('storage',function(e){
+  if(e.key!==KEY_STATE&&e.key!==KEY_LOG&&e.key!==KEY_GOAL)return;
+  var n=jget(KEY_STATE,null);if(n&&typeof n==='object'){S.preset=n.preset|0;S.mode=n.mode==='break'?'break':'focus';S.running=!!n.running;S.endAt=+n.endAt||0;S.left=+n.left||0}
+  if(S.running)startTick();build();paint();
+ });
+})();
+</script>
 </body>
 </html>
 
