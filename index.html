@@ -1550,6 +1550,54 @@ body #authPi[disabled]{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.14)!important;
 }
 
+/* ---------- Pi sign-in: the working state ----------
+   Tapping Pi opens a native Pi dialog, and the SDK is asked a second time with
+   narrower permissions when the wider ask is refused, so the wait can run for
+   seconds. Until it answers the button must look busy, never off: the pi badge
+   becomes a turning ring, the label says it is signing in, a light crosses the
+   face and the button breathes. The quiet dark glass a plain [disabled] paints
+   is the one look it must not have here: that reads as switched off. */
+.pi-ring{display:inline-block;flex:0 0 auto;width:1.62em;height:1.62em;border-radius:50%;
+ box-sizing:border-box;border:2px solid color-mix(in srgb,currentColor 26%,transparent);
+ border-top-color:currentColor;opacity:.95;
+ animation:piRing .85s linear infinite}
+@keyframes piRing{to{transform:rotate(360deg)}}
+.pi-ring[hidden],.pi-sheen[hidden],.pimark[hidden]{display:none!important}
+.pi-sheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:-1}
+.pi-sheen::after{content:"";position:absolute;top:-40%;bottom:-40%;width:40%;left:-50%;
+ background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);
+ transform:skewX(-14deg);animation:piSheen 1.45s ease-in-out infinite}
+@keyframes piSheen{0%{left:-50%}62%,100%{left:112%}}
+body #piHero.is-busy,body #piHero.pigold.is-busy,body #authPi.is-busy{cursor:progress;opacity:1!important;pointer-events:none}
+body #piHero.is-busy,body #piHero.pigold.is-busy{
+ color:var(--gold-ink)!important;text-shadow:none!important;
+ background:linear-gradient(180deg,var(--gold-1) 0%,#ffcf6b 46%,var(--gold-2) 100%)!important;
+ border:1px solid rgba(120,70,0,.16)!important;
+ animation:piBreathe 1.8s ease-in-out infinite}
+body #authPi.is-busy{
+ color:#ffd08a!important;text-shadow:0 1px 0 rgba(40,6,44,.45)!important;
+ background:linear-gradient(180deg,#9b3ca1 0%,#722a7a 46%,#4a1954 100%)!important;
+ border:1px solid rgba(255,208,138,.36)!important;
+ animation:piBreatheDeep 1.8s ease-in-out infinite}
+@keyframes piBreathe{
+ 0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -3px 0 rgba(120,70,0,.2),0 12px 26px -14px rgba(90,50,0,.55),0 0 0 0 rgba(255,206,96,.5)}
+ 50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -3px 0 rgba(120,70,0,.16),0 14px 30px -14px rgba(90,50,0,.6),0 0 0 7px rgba(255,206,96,.16)}}
+@keyframes piBreatheDeep{
+ 0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -6px 10px -8px rgba(138,52,142,.55),0 11px 18px -17px rgba(138,52,142,.75),0 0 0 0 rgba(206,120,224,.42)}
+ 50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -6px 10px -8px rgba(138,52,142,.6),0 11px 18px -17px rgba(138,52,142,.85),0 0 0 7px rgba(206,120,224,.15)}}
+/* any other button that starts a wait gets the same ring and sheen */
+body .btn.is-busy,body .hbtn.is-busy{cursor:progress;opacity:1!important;filter:none!important;pointer-events:none}
+body .btn.is-busy{animation:btnBreathe 1.8s ease-in-out infinite}
+@keyframes btnBreathe{0%,100%{transform:none}50%{transform:translateY(-1px)}}
+body #piHeroStatus{margin:9px 0 0;font-size:12.5px;font-weight:700;letter-spacing:.2px;
+ color:#fff;text-align:center;text-shadow:0 1px 2px rgba(20,6,60,.5)}
+body #piHeroStatus[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){
+ .pi-ring{animation-duration:1.8s}
+ .pi-sheen{display:none}
+ body #piHero.is-busy,body #piHero.pigold.is-busy,body #authPi.is-busy{animation:none!important}
+}
+
 /* (b) the step rail is a real app bar now: pinned to the very top and full bleed, with a
    frosted band behind it that fades out 12px below its edge, so nothing shows above it,
    beside it, or gets chopped mid-element in a gap. */
@@ -2773,7 +2821,7 @@ function renderTiers(){
  row.replaceChildren();
  const names={day:'يوم',week:'أسبوع',month:'شهر'};
  (PAY.tiers||[]).forEach(t=>{
-  row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:()=>subscribe(t.key)},(names[t.key]||t.key)+' · '+t.amount+(PAY.sandbox?' Test-Pi':' Pi')));
+  row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:(e)=>subscribe(t.key,e.currentTarget)},(names[t.key]||t.key)+' · '+t.amount+(PAY.sandbox?' Test-Pi':' Pi')));
  });
 }
 function paintNet(){
@@ -2857,10 +2905,12 @@ async function subscribe(tierKey){
  const t=(PAY.tiers||[]).find(x=>x.key===tierKey);
  if(!t){subMsg('الباقة دي مش متاحة.');return}
  if(!PAY.paymentsReady){subMsg('الدفع مش متاح دلوقتي.');return}
- const a=await ensureAuth(true);
- if(!a){subMsg('الدفع بيشتغل جوه متصفح Pi بس. افتح التطبيق من Pi Browser وجرّب تاني.');return}
- subMsg('بنفتح صفحة الدفع...');
+ workOn(btn,'بنجهّز…','Opening…');
  try{
+  const a=await ensureAuth(true);
+  if(!a){subMsg('الدفع بيشتغل جوه متصفح Pi بس. افتح التطبيق من Pi Browser وجرّب تاني.');return}
+  subMsg('بنفتح صفحة الدفع...');
+  try{
   await new Promise((resolve,reject)=>{
    try{
     Pi.createPayment({amount:t.amount,memo:t.memo,metadata:{tier:t.key}},{
@@ -2876,9 +2926,10 @@ async function subscribe(tierKey){
   ENT=me.entitlement||{active:false};
   paintSub();
   subMsg(ENT.active?'تم التفعيل. بالتوفيق في المذاكرة.':'الدفعة تمت، بس التفعيل محتاج لحظة. حدّث الصفحة.');
- }catch(e){
-  subMsg(e&&e.message==='cancel'?'الدفعة اتلغت.':(e&&e.message)||'حصلت مشكلة في الدفع. جرّب تاني.');
- }
+  }catch(e){
+   subMsg(e&&e.message==='cancel'?'الدفعة اتلغت.':(e&&e.message)||'حصلت مشكلة في الدفع. جرّب تاني.');
+  }
+ }finally{ workOff(btn) }
 }
 async function entitlement(){
  if(ENT)return ENT;
@@ -3734,6 +3785,7 @@ function wipeWork(){
   LBL.forEach(function(r){r[0].textContent=en?r[2]:r[1]});
   const n=document.getElementById('authNote');
   if(n&&n.dataset){const sp=n.querySelector('span'); if(sp&&n.dataset.ar)sp.textContent=en?n.dataset.en:n.dataset.ar}
+  piBusyLabel(); piPaint();
  }
 
  function msg(text,err){
@@ -3804,8 +3856,8 @@ function wipeWork(){
   const pib=document.getElementById('authPi'), pip=document.getElementById('authPiNote');
   if(pib){
    /* the SDK's sign-in only exists inside Pi Browser, so outside it the button says so instead of pretending */
-   pib.disabled=!PI_CAN;
-   pib.setAttribute('aria-disabled',PI_CAN?'false':'true');
+   pib.disabled=piBusy||!PI_CAN;
+   pib.setAttribute('aria-disabled',(piBusy||!PI_CAN)?'true':'false');
    if(pip)pip.textContent=PI_CAN
     ?T('هيطلب منك Pi توافق على اسم المستخدم وعنوان المحفظة بتاعك، وبعدها الحساب بيتأكد على السيرفر.','Pi will ask you to share your username and wallet address, then the account is verified on the server.')
     :T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
@@ -3866,7 +3918,8 @@ function wipeWork(){
   const pw=(document.getElementById('authPass')||{}).value||'';
   if(!e.trim()||!pw){ msg(reason(400),true); return }
   busyAuth=true;
-  const go=document.getElementById('authGo'); if(go)go.disabled=true;
+  const go=document.getElementById('authGo');
+  workOn(go,mode==='up'?'بنعمل الحساب…':'بندخّل…','Signing in…');
   msg(T('لحظة...','One moment...'));
   try{
    const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
@@ -3879,15 +3932,80 @@ function wipeWork(){
    note('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.');
    try{if(window.__xsAfterAuth)window.__xsAfterAuth(r.data||{})}catch(_){}
   }catch(_){ msg(reason(0),true) }
-  finally{ busyAuth=false; if(go)go.disabled=false }
+  finally{ busyAuth=false; workOff(go) }
  }
 
- let busyPi=false;
+ /* ---------- a button that is working ----------
+    Pi sign-in opens a native Pi dialog, and the SDK is asked a second time with
+    narrower permissions when the wider ask is refused, so the wait can run for
+    seconds. Until it answers the button must look busy, never off: the pi badge
+    turns into a ring, the label says what is happening, a light crosses the face
+    and the button breathes. The quiet dark glass a plain [disabled] paints reads
+    as switched off, which is the one thing it must not do here. The same pair
+    carries the app's other waits (the email form, the payment tiers), so a tap
+    never feels dead. */
+ var piBusy=false, piBusyAt=0, piTick=null;
+ function piBtns(){return [document.getElementById('authPi'),document.getElementById('piHero')].filter(Boolean)}
+ function workOn(b,ar,en){
+  if(!b||b.dataset.work==='1')return;
+  b.dataset.work='1';
+  const sheen=document.createElement('span'); sheen.className='pi-sheen'; sheen.setAttribute('aria-hidden','true');
+  const ring=document.createElement('span'); ring.className='pi-ring'; ring.setAttribute('aria-hidden','true');
+  const label=document.createElement('span'); label.className='pitext'; label.textContent=T(ar,en);
+  b.__work=Array.prototype.slice.call(b.childNodes);
+  b.replaceChildren(sheen,ring,label);
+  b.classList.add('is-busy');
+  b.setAttribute('aria-busy','true');
+  b.disabled=true;
+ }
+ function workOff(b){
+  if(!b||b.dataset.work!=='1')return;
+  delete b.dataset.work;
+  b.classList.remove('is-busy');
+  b.setAttribute('aria-busy','false');
+  b.disabled=false;
+  if(b.__work&&b.__work.length)b.replaceChildren.apply(b,b.__work);
+  b.__work=null;
+ }
+ function piWorkLine(){
+  const en=(typeof LANG!=='undefined'&&LANG==='en');
+  const secs=Math.max(1,Math.floor((Date.now()-piBusyAt)/1000));
+  return T('لسه بنستنى Pi…','Waiting for Pi…')+' · '+secs.toLocaleString(en?'en-GB':'ar-EG')+(en?'s':' ث');
+ }
+ function piBusyLabel(){
+  if(!piBusy)return;
+  piBtns().forEach(function(b){const t=b.querySelector('.pitext'); if(t)t.textContent=T('بنسجّل الدخول…','Signing in…')});
+ }
+ function piPaint(){
+  if(!piBusy)return;
+  const line=piWorkLine();
+  const st=document.getElementById('piHeroStatus'); if(st){st.hidden=false;st.textContent=line}
+  const m=document.getElementById('authMsg'); if(m)m.textContent=line;
+ }
+ function piBusyBtn(b,on){
+  if(!b)return;
+  if(on)workOn(b,'بنسجّل الدخول…','Signing in…');
+  else{ workOff(b); b.disabled=!PI_CAN }
+ }
+ function piStart(){
+  piBusy=true; piBusyAt=Date.now();
+  piBtns().forEach(function(b){piBusyBtn(b,true)});
+  piPaint();
+  if(piTick)clearInterval(piTick);
+  piTick=setInterval(piPaint,1000);
+ }
+ function piStop(){
+  piBusy=false;
+  if(piTick){clearInterval(piTick);piTick=null}
+  const st=document.getElementById('piHeroStatus'); if(st){st.hidden=true;st.textContent=''}
+  piBtns().forEach(function(b){piBusyBtn(b,false)});
+  /* the language may have changed while Pi was working: take the labels back
+     from the one table every label on the card is painted from */
+  relabel();
+ }
  async function piSignIn(){
-  if(busyPi)return;
-  busyPi=true;
-  const b=document.getElementById('authPi'); if(b)b.disabled=true;
-  msg(T('بفتح حساب Pi...','Opening your Pi account...'));
+  if(piBusy)return;
+  piStart();
   try{
    if(!(await ensurePi())){ msg(T('مش قادر أوصل لـ Pi SDK. افتح التطبيق جوه متصفح Pi وجرّب تاني.','Could not reach the Pi SDK. Open the app inside Pi Browser and try again.'),true); return }
    const a=await piAuthenticate(PI_SCOPES,PI_SCOPES_MIN);
@@ -3904,10 +4022,7 @@ function wipeWork(){
    note('أهلًا بيك. دخلت بحساب Pi بتاعك'+(d.username?' (@'+d.username+')':'')+'.','Welcome. You are signed in with your Pi account'+(d.username?' (@'+d.username+')':'')+'.');
   }catch(e){
    msg(T('ما قدرتش أدخل بحساب Pi. جرّب تاني.','Could not sign in with Pi. Try again.'),true);
-  }finally{
-   busyPi=false;
-   const b2=document.getElementById('authPi'); if(b2)b2.disabled=!PI_CAN;
-  }
+  }finally{ piStop() }
  }
 
  function asGuest(){
@@ -3950,13 +4065,15 @@ function wipeWork(){
    const b=document.createElement('button'); b.type='button'; b.id='piHero'; b.className='btn wide pigold';
    labPi(b,'الدخول بحساب Pi','Sign in with Pi');
    const note=document.createElement('div'); note.id='piHeroNote';
-   wrap.appendChild(b); wrap.appendChild(note);
+   const status=document.createElement('div'); status.id='piHeroStatus';
+   status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); status.hidden=true;
+   wrap.appendChild(b); wrap.appendChild(note); wrap.appendChild(status);
    const row=document.querySelector('.hrow');
    if(row&&row.parentNode===hero)hero.insertBefore(wrap,row); else hero.appendChild(wrap);
    b.onclick=piSignIn;
   }
   const b=document.getElementById('piHero'), note=document.getElementById('piHeroNote');
-  if(b){ b.disabled=!PI_CAN; b.setAttribute('aria-disabled',PI_CAN?'false':'true') }
+  if(b){ b.disabled=piBusy||!PI_CAN; b.setAttribute('aria-disabled',(piBusy||!PI_CAN)?'true':'false') }
   if(note){
    note.textContent=PI_CAN?'':T('الدخول بحساب Pi شغّال جوه متصفح Pi بس. افتح التطبيق من هناك وهتلاقي الزرار شغّال.','Signing in with Pi works inside Pi Browser only. Open the app there and this button will work.');
    note.style.display=PI_CAN?'none':'';
