@@ -2366,7 +2366,7 @@ const $=s=>document.querySelector(s);
    stopped, twice, even when asked for the rest by name. 60,000 keeps a part inside
    what one answer actually covers, and a 129,000-character document still costs
    three calls instead of two. */
-const MAXCHARS=60000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
+const MAXCHARS=60000, MAXCHUNKS=10, MODEL='claude-sonnet-5-5';
 function letters(){return LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D']}
 let texts={},summary=null;
 /* a summary saved before the text polisher learned a rule would keep the old text
@@ -3504,6 +3504,38 @@ function latestDoc(){
  const ids=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
  return ids.length?all[ids[0]]:null;
 }
+/* ---------- what the mentors made ----------
+   A plan, a set of cards, a memory sheet: he made them, so they stay. They hang
+   off the document by the same content identity the misses use, so the plan for
+   tomorrow morning is still there when he opens the app tomorrow morning. */
+const MENTOR_KEY='xs_mentor_v1';
+function mentorStore(){try{const v=JSON.parse(localStorage.getItem(MENTOR_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
+function mentorDocKey(){try{return docId(material())}catch(_){return 'd0'}}
+function mentorNewest(d){let n=0;Object.keys(d||{}).forEach(function(k){const a=+((d[k]||{}).at)||0;if(a>n)n=a});return n}
+function mentorSave(kind,r){
+ if(!kind||!r)return;
+ try{
+  const json=JSON.stringify(r);
+  if(json.length>150000)return;
+  const all=mentorStore(),k=mentorDocKey();
+  const doc=all[k]||{};
+  doc[kind]={at:Date.now(),r:r};
+  all[k]=doc;
+  /* newest six documents only, and nothing that would crowd out the summaries */
+  const keys=Object.keys(all).sort(function(a,b){return mentorNewest(all[b])-mentorNewest(all[a])});
+  keys.slice(6).forEach(function(x){delete all[x]});
+  const payload=JSON.stringify(all);
+  if(payload.length>700000)return;
+  localStorage.setItem(MENTOR_KEY,payload);
+ }catch(_){}
+}
+function mentorLoad(kind){
+ if(!kind)return null;
+ try{const doc=mentorStore()[mentorDocKey()];const rec=doc&&doc[kind];return (rec&&rec.r)?rec:null}catch(_){return null}
+}
+function mentorWhen(at){
+ try{const d=new Date(at);return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long'})}catch(_){return ''}
+}
 const CARD_KEY='xs_cards_v1';
 const CLEAR_KEY='xs_clear_v1';
 function cardStore(){try{const v=JSON.parse(localStorage.getItem(CARD_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
@@ -3998,13 +4030,23 @@ function mentorFail(err,retry){
    h('button',{class:'btn',onclick:retry},PT('جرّب تاني','Try again')),
    h('button',{class:'btn ghost',onclick:goUpload},PT('الرفع','Upload'))));
 }
-function runGen(title,prompt,render){
+function runGen(title,prompt,render,kind){
  const out=$('#mres');
+ const draw=function(r,when){
+  const head=h('div',{class:'msg'},
+   when?PT('ده اللي عملته قبل كده، محفوظ من '+mentorWhen(when)+'.','What you made before, saved '+mentorWhen(when)+'.')
+      :PT('اتحفظ على الجهاز، وهتلاقيه هنا لما ترجع.','Saved on this device, so it is here when you come back.'));
+  const again=h('button',{class:'btn ghost',type:'button',style:'margin-top:6px',onclick:function(){run()}},
+   PT('اعمل واحد جديد','Make a new one'));
+  out.replaceChildren(h('div',{class:'card'},h('h3',{},title),head,when?again:null,render(r)));
+ };
  const run=function(){
   out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('جاري التحضير...','Preparing...')));
-  ask(prompt,6000).then(r=>out.replaceChildren(h('div',{class:'card'},h('h3',{},title),render(r))))
+  ask(prompt,6000).then(r=>{mentorSave(kind,r);draw(r,null)})
    .catch(e=>out.replaceChildren(mentorFail(e,run)));
  };
+ const saved=mentorLoad(kind);
+ if(saved){draw(saved.r,saved.at);return}
  run();
 }
 
@@ -4064,12 +4106,16 @@ async function openMentorView(id){
   const counts=missCounts();
   const reason=x=>counts[x]?('غلطت في '+fmtNum(counts[x])+' سؤال هنا'):'';
   const focusLine=focus.length?h('div',{class:'msg'},'الخطة دي بتبدأ بالأقسام اللي غلّطت فيها قبل كده: '+focus.map(x=>x+(reason(x)?' ('+reason(x)+')':'')).join(' · ')+'.'):'';
+  const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,focusLine,h('div',{class:'row'},
    h('div',{},h('label',{class:'fld'},'عدد الأيام المتاحة'),d),
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
     'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
-    r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t))))},'أنشئ الخطة'))));
+    planRender,'plan')},'أنشئ الخطة'))));
+  /* his plan is his work: it is on the screen the moment he opens the mentor,
+     not one tap away behind a button that would rebuild it */
+  try{if(mentorLoad('plan'))runGen('خطة المذاكرة','',planRender,'plan')}catch(_){}
   return true;
  }
  const G={
@@ -4112,7 +4158,8 @@ async function openMentorView(id){
    r=>h('div',{},arr(r.points).map(x=>h('div',{class:'sec'},h('h4',{},x.point||''),h('div',{style:'font-size:14px;color:var(--ink2)'},x.why||''))),h('h3',{style:'margin-top:14px'},'أسئلة متوقعة'),h('ul',{},arr(r.expected).map(q=>h('li',{},q))))]};
  const g=G[id];if(!g)return false;
  $('#mui').replaceChildren(note);
- runGen(g[0],g[1]+'\n\nالمادة:\n'+M.text,g[2]);
+ if(mentorLoad(id))runGen(g[0],'',g[2],id);
+ else runGen(g[0],g[1]+'\n\nالمادة:\n'+M.text,g[2],id);
  return true;
 }
 
