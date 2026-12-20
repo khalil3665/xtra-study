@@ -2662,9 +2662,11 @@ async function rawCall(prompt,maxTokens){
  /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
  for(let attempt=0;attempt<2;attempt++){
   const AC=(typeof AbortController==='function')?new AbortController():null;
-  const TO=AC?setTimeout(function(){try{AC.abort()}catch(_){}},90000):null;
+  let timedOut=false;
+  const TO=AC?setTimeout(function(){timedOut=true;try{AC.abort()}catch(_){}},90000):null;
   r=await fetch('/api/messages',{method:'POST',headers:hdrs,body:JSON.stringify(payload),signal:AC?AC.signal:undefined})
-   .catch(err=>{clearTimeout(TO);const e=new Error('NET');e.status=0;e.aborted=!!(err&&err.name==='AbortError');throw e});
+   .catch(err=>{clearTimeout(TO);const e=new Error(timedOut?'TIMEOUT':'NET');e.status=0;
+    e.timedOut=timedOut;e.aborted=timedOut||!!(err&&err.name==='AbortError');throw e});
   clearTimeout(TO);
 
   if(r.status>=500){await new Promise(s=>setTimeout(s,900));continue}
