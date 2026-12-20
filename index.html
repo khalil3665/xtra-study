@@ -2422,6 +2422,9 @@ function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return arNu
 function errText(e){
  const st=(e&&typeof e.status==='number')?e.status:null;
  const msg=String((e&&e.message)||'');
+ /* a part that did not come back says so with its number and what to do next */
+ if(e&&e.part&&e.parts>1)return PT('الجزء '+e.part+' من '+e.parts+' مش رجع من الخدمة، فالملخص ده وقف عنده. مادتك زي ما هي — جرّب تاني، ولو وقف عند نفس الجزء تاني جرّب ملف أصغر أو أجزاء أقل.',
+   'Part '+e.part+' of '+e.parts+' did not come back, so the summary stopped there. Your material is untouched — try again, and if it stops at the same part, try a smaller file.')
  if(e&&e.timedOut)return PT('السيرفر اتأخر أكتر من دقيقة ونص، فوقفنا الطلب. مادتك زي ما هي، جرّب تاني.',
   'The server took more than ninety seconds, so we stopped the request. Your material is still here, try again.');
  if(st===429||/quota|rate.?limit|RESOURCE_EXHAUSTED|too many requests/i.test(msg))
@@ -2933,7 +2936,19 @@ function uploadToast(files,errs){
  const readyPhrase=n=>LANG==='en'?(n+' file'+(n===1?'':'s')+' '+TX('جاهزة للتلخيص','ready to summarise')):
   n===1?'ملف واحد جاهز للتلخيص':n===2?'ملفين جاهزين للتلخيص':n<=10?num(n)+' ملفات جاهزة للتلخيص':num(n)+' ملف جاهز للتلخيص';
  if(!errs.length){
-  if(files.length===1)toast({kind:'ok',title:TX('الملف اترفع','File uploaded'),sub:'«'+iso(files[0].name)+'» '+TX('اتقرأ بالكامل وجاهز للتلخيص','read in full and ready to summarise')+' · '+ready});
+  if(files.length===1){
+   /* every page was read, but a long book is summarised from parts spread across
+      it, so the toast says what he is about to get instead of implying the whole
+      book is in the summary */
+   let planNote='';
+   try{
+    const __pl=plan(texts[files[0].name]||'');
+    if(__pl.parts.length>1)planNote=__pl.sampled
+     ? TX('، هيتلخص على '+__pl.parts.length+' أجزاء موزعة على المنهج كله','، summarised in '+__pl.parts.length+' parts spread across the syllabus')
+     : TX('، هيتلخص على '+__pl.parts.length+' أجزاء','، summarised in '+__pl.parts.length+' parts');
+   }catch(_){}
+   toast({kind:'ok',title:TX('الملف اترفع','File uploaded'),sub:'«'+iso(files[0].name)+'» '+TX('اتقرأ وجاهز للتلخيص','read and ready to summarise')+planNote+' · '+ready});
+  }
   else toast({kind:'ok',title:TX('الملفات اترفعت','Files uploaded'),sub:readyPhrase(files.length)+' · '+ready});
   return;
  }
@@ -3134,7 +3149,11 @@ async function summarize(t,style,onProgress){
    return {r:r,secs:secs};
   };
   onProgress('جاري التلخيص'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...',i,n);
-  let got=await askOne(rangeNote);
+  /* when a part fails, the message has to say which part: a counter that stops
+     without a number tells him nothing about how much of his book was read */
+  let got;
+  try{got=await askOne(rangeNote)}
+  catch(e){const err=new Error(String((e&&e.message)||e));err.status=e&&e.status;err.timedOut=e&&e.timedOut;err.part=i+1;err.parts=n;throw err}
   let st=anchorStats(got.secs.map(s=>s.heading),hints);
   let retried=false;
   const resps=[got.r];
