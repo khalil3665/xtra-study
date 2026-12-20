@@ -241,17 +241,17 @@ async function finishPaper(req, res, uid, body) {
 // ---- handlers --------------------------------------------------------------
 async function startPaper(req, res, uid, body) {
   if (limiterHit('exam-start', uid, HOUR_MS) > STARTS_PER_HOUR) {
-    return send(res, 429, { error: { message: 'فتحت امتحانات كتير في ساعة. استنى شوية وجرّب تاني.' } }, { 'retry-after': '600' });
+    return send(res, 429, { error: { message: 'فتحت امتحانات كتير في ساعة. انتظر قليلًا وأعد المحاولة.' } }, { 'retry-after': '600' });
   }
   try { await sweepExpiredPapers(SWEEP_ON_START); } catch (e) { /* the cron covers it */ }
   const list = Array.isArray(body.questions) ? body.questions.slice(0, MAX_QUESTIONS) : [];
   const questions = list.map(cleanQuestion).filter(Boolean);
-  if (!questions.length) return send(res, 400, { error: { message: 'مفيش أسئلة تتحفظ.' } });
+  if (!questions.length) return send(res, 400, { error: { message: 'لا أسئلة للحفظ.' } });
   const id = crypto.randomBytes(12).toString('hex');
   const made = await recordCreate('papers', id, {
     uid: uid, at: new Date().toISOString(), questions: questions,
   }, Math.ceil(PAPER_TTL_MS / 1000));
-  if (made !== 'created') return send(res, 502, { error: { message: 'مش قادر أفتح ورقة الامتحان دلوقتي. جرّب تاني.' } });
+  if (made !== 'created') return send(res, 502, { error: { message: 'تعذّر فتح ورقة الامتحان الآن. أعد المحاولة.' } });
   return send(res, 200, { examId: id, count: questions.length });
 }
 
@@ -263,19 +263,19 @@ async function startPaper(req, res, uid, body) {
 // so asking again never pays for a model call it already paid for.
 async function finishPaperNow(req, res, uid, body) {
   if (limiterHit('exam-finish', uid, 10 * 60 * 1000) > FINISHES_PER_10MIN) {
-    return send(res, 429, { error: { message: 'طلبات كتير. استنى شوية وجرّب تاني.' } }, { 'retry-after': '120' });
+    return send(res, 429, { error: { message: 'طلبات كتير. انتظر قليلًا وأعد المحاولة.' } }, { 'retry-after': '120' });
   }
   const examId = str(body.examId, 64);
-  if (!/^[a-f0-9]{24}$/.test(examId)) return send(res, 400, { error: { message: 'الورقة دي مش معروفة. اعمل امتحان جديد.' } });
+  if (!/^[a-f0-9]{24}$/.test(examId)) return send(res, 400, { error: { message: 'هذه الورقة غير معروفة. أنشئ امتحانًا جديدًا.' } });
 
   const paper = await recordGet('papers', examId);
   if (!paper || !Array.isArray(paper.questions) || !paper.questions.length) {
-    return send(res, 404, { error: { message: 'الورقة دي مش معروفة. اعمل امتحان جديد.' } });
+    return send(res, 404, { error: { message: 'هذه الورقة غير معروفة. أنشئ امتحانًا جديدًا.' } });
   }
-  if (String(paper.uid) !== String(uid)) return send(res, 403, { error: { message: 'الورقة دي مش بتاعة الحساب ده.' } });
+  if (String(paper.uid) !== String(uid)) return send(res, 403, { error: { message: 'هذه الورقة ليست لحسابك.' } });
   const age = paper.at ? Date.now() - Date.parse(paper.at) : 0;
   if (paper.at && age > PAPER_TTL_MS) {
-    return send(res, 410, { error: { message: 'الورقة دي قديمة. اعمل امتحان جديد.' } });
+    return send(res, 410, { error: { message: 'هذه الورقة قديمة. أنشئ امتحانًا جديدًا.' } });
   }
 
   const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
@@ -326,14 +326,14 @@ async function finishPaperNow(req, res, uid, body) {
   let out;
   if (!rec) {
     const made = await recordCreate('exams', uid, { uid: uid, last: last, best: last, count: 1, updatedAt: last.at });
-    if (made === 'error') return send(res, 502, { error: { message: 'مش قادر أحفظ النتيجة دلوقتي.' } });
+    if (made === 'error') return send(res, 502, { error: { message: 'تعذّر حفظ النتيجة الآن.' } });
     out = { result: last, best: last, count: 1 };
   } else {
     const count = (Number(rec.count) || 0) + (firstFinish ? 1 : 0);
     const best = (!rec.best || last.score10 > Number(rec.best.score10 || 0)) ? last : rec.best;
     const next = Object.assign({}, rec, { last: last, best: best, count: count, updatedAt: last.at });
     const ok = await recordSave('exams', uid, next);
-    if (!ok) return send(res, 502, { error: { message: 'مش قادر أحفظ النتيجة دلوقتي.' } });
+    if (!ok) return send(res, 502, { error: { message: 'تعذّر حفظ النتيجة الآن.' } });
     out = { result: last, best: best, count: count };
   }
 
@@ -353,8 +353,8 @@ async function finishPaperNow(req, res, uid, body) {
 async function cleanup(req, res) {
   const secret = process.env.CRON_SECRET || '';
   const given = String((req.headers && req.headers.authorization) || '');
-  if (!secret) return send(res, 503, { error: { message: 'التنظيف مش متظبط على السيرفر.' } });
-  if (given !== 'Bearer ' + secret) return send(res, 401, { error: { message: 'مش مسموح.' } });
+  if (!secret) return send(res, 503, { error: { message: 'التنظيف غير مُهيَّأ على الخادم.' } });
+  if (given !== 'Bearer ' + secret) return send(res, 401, { error: { message: 'غير مسموح.' } });
   const out = await sweepExpiredPapers(SWEEP_MAX);
   return send(res, 200, { ok: true, scanned: out.scanned, deleted: out.deleted });
 }
@@ -366,10 +366,10 @@ function wantsCleanup(req) {
 
 async function main(req, res) {
   if (wantsCleanup(req)) return cleanup(req, res);
-  if (!auth.ready()) return send(res, 503, { error: { message: 'الحساب مش متظبط على السيرفر لسه.' } });
+  if (!auth.ready()) return send(res, 503, { error: { message: 'الحساب غير مُهيَّأ على الخادم بعد.' } });
 
   const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 401, { error: { message: 'محتاج تسجيل دخول عشان النتيجة تتحفظ مع حسابك.' } });
+  if (!sess) return send(res, 401, { error: { message: 'تحتاج تسجيل الدخول ليُحفظ النتيجة مع حسابك.' } });
   const id = uidOf(sess);
   if (!id) return send(res, 401, { error: { message: 'محتاج تسجيل دخول.' } });
 
@@ -391,7 +391,7 @@ async function main(req, res) {
 
   // The old shape (a score the browser worked out) is not accepted any more: a
   // page that sends one is out of date, and taking it would defeat the point.
-  return send(res, 400, { error: { message: 'حدّث الصفحة وجرّب تاني.' } });
+  return send(res, 400, { error: { message: 'حدّث الصفحة وأعد المحاولة.' } });
 }
 
 module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

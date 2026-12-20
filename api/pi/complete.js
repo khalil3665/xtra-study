@@ -9,32 +9,32 @@ const readPayment = (id) => piFetch('/payments/' + encodeURIComponent(id));
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!serverKey()) return send(res, 503, { error: { message: 'الدفع مش متظبط على السيرفر لسه.' } });
+  if (!serverKey()) return send(res, 503, { error: { message: 'الدفع غير مُهيَّأ على الخادم بعد.' } });
 
   const body = readBody(req);
   if (!body || !body.paymentId) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
 
   const user = await verifyUser(body.accessToken);
-  if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
+  if (!user) return send(res, 401, { error: { message: 'تعذّر التحقق من حساب Pi.' } });
 
   let got = await readPayment(body.paymentId);
-  if (got.status !== 200 || !got.data) return send(res, 502, { error: { message: 'مش قادر أقرأ بيانات الدفعة من Pi.' } });
+  if (got.status !== 200 || !got.data) return send(res, 502, { error: { message: 'تعذّرت قراءة بيانات الدفعة من Pi.' } });
   let p = got.data;
-  if (p.user_uid !== user.uid) return send(res, 403, { error: { message: 'الدفعة دي مش بتاعة الحساب ده.' } });
+  if (p.user_uid !== user.uid) return send(res, 403, { error: { message: 'هذه الدفعة ليست لحسابك.' } });
 
   if (body.cancel) {
     const s = p.status || {};
     if (s.developer_completed || (p.transaction && p.transaction.txid)) {
-      return send(res, 400, { error: { message: 'الدفعة دي فيها عملية على الشبكة، مينفعش تتلغي.' } });
+      return send(res, 400, { error: { message: 'لهذه الدفعة عملية على الشبكة، ولا يمكن إلغاؤها.' } });
     }
     const c = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/cancel', { method: 'POST' });
-    if (c.status !== 200) return send(res, 502, { error: { message: 'مش قادر ألغي الدفعة العالقة. جرّب تاني.' } });
+    if (c.status !== 200) return send(res, 502, { error: { message: 'تعذّر إلغاء الدفعة العالقة. أعد المحاولة.' } });
     return send(res, 200, { cancelled: true });
   }
 
   if (!body.txid) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
   const tier = tierFor(p.amount);
-  if (!tier) return send(res, 400, { error: { message: 'قيمة الدفعة مش مطابقة لأي باقة.' } });
+  if (!tier) return send(res, 400, { error: { message: 'قيمة الدفعة لا تطابق أي باقة.' } });
 
   // Pi can take a moment to mark the transaction verified: look a few times before refusing.
   for (let i = 0; i < 4; i++) {
@@ -46,12 +46,12 @@ async function main(req, res) {
   }
   const st = p.status || {};
   if (p.transaction && p.transaction.txid && p.transaction.txid !== body.txid) {
-    return send(res, 400, { error: { message: 'رقم العملية مش مطابق.' } });
+    return send(res, 400, { error: { message: 'رقم العملية غير مطابق.' } });
   }
   if (!st.transaction_verified || st.cancelled || st.user_cancelled || !p.transaction || p.transaction.txid !== body.txid) {
-    return send(res, 400, { error: { message: 'العملية لسه ما اتأكدتش على شبكة Pi. جرّب تاني بعد شوية.' } });
+    return send(res, 400, { error: { message: 'لم تتأكد العملية على شبكة Pi بعد. أعد المحاولة بعد قليل.' } });
   }
-  if (storeMode() === 'none') return send(res, 503, { error: { message: 'مخزن الاشتراكات مش متظبط. كلّم الدعم.' } });
+  if (storeMode() === 'none') return send(res, 503, { error: { message: 'مخزن الاشتراكات غير مُهيَّأ. تواصل مع الدعم.' } });
 
   // Grant first, then tell Pi. The payment id lives inside the grant record, so
   // calling extendEntitlement again for the same payment returns the grant that is

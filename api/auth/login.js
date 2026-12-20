@@ -13,11 +13,11 @@ const IP_WINDOW_MS = 10 * 60 * 1000;
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول غير مُهيَّأ على الخادم بعد.' } });
 
   const ip = clientIp(req);
   if (limiterCount('login', ip, IP_WINDOW_MS) >= FAILS_PER_IP) {
-    return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } }, { 'retry-after': '600' });
+    return send(res, 429, { error: { message: 'محاولات خاطئة كثيرة. انتظر عشر دقائق وأعد المحاولة.' } }, { 'retry-after': '600' });
   }
 
   const body = readBody(req);
@@ -26,9 +26,9 @@ async function main(req, res) {
   if (!auth.validEmail(email) || !password) return send(res, 400, { error: { message: 'اكتب الإيميل وكلمة السر.' } });
 
   const rec = await auth.findAccount(email);
-  const wrong = { error: { message: 'الإيميل أو كلمة السر مش صح.' } };
+  const wrong = { error: { message: 'البريد الإلكتروني أو كلمة السر غير صحيحة.' } };
   if (!rec) { auth.dummyCheck(password); limiterHit('login', ip, IP_WINDOW_MS); return send(res, 401, wrong); }
-  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
+  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات خاطئة كثيرة. انتظر عشر دقائق وأعد المحاولة.' } });
   if (!auth.checkPassword(password, rec)) {
     limiterHit('login', ip, IP_WINDOW_MS);
     await auth.noteFailure(rec);
@@ -37,7 +37,7 @@ async function main(req, res) {
 
   await auth.clearFailures(rec);
   const sess = await auth.startSession(rec);
-  if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. جرّب تاني.' } });
+  if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. أعد المحاولة.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   return send(res, 200, { signedIn: true, email: rec.email });
 };

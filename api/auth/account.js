@@ -18,13 +18,13 @@ const TRIES_PER_IP = 20;
 const WINDOW_MS = 60 * 60 * 1000;
 
 function notReady(res) {
-  return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+  return send(res, 503, { error: { message: 'تسجيل الدخول غير مُهيَّأ على الخادم بعد.' } });
 }
 
 async function recover(req, res, body) {
   const ip = clientIp(req);
   if (limiterCount('recover', ip, WINDOW_MS) >= TRIES_PER_IP) {
-    return send(res, 429, { error: { message: 'محاولات كتير. استنى شوية وجرّب تاني.' } }, { 'retry-after': '900' });
+    return send(res, 429, { error: { message: 'محاولات كتير. انتظر قليلًا وأعد المحاولة.' } }, { 'retry-after': '900' });
   }
 
   const email = auth.normalizeEmail(body && body.email);
@@ -37,15 +37,15 @@ async function recover(req, res, body) {
   }
 
   const rec = await auth.findAccount(email);
-  const wrong = { error: { message: 'الإيميل أو كود الاسترجاع مش صح.' } };
+  const wrong = { error: { message: 'البريد أو رمز الاسترجاع غير صحيح.' } };
   if (!rec) {
     auth.dummyCheck(code);
     limiterHit('recover', ip, WINDOW_MS);
     return send(res, 401, wrong);
   }
-  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
+  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات خاطئة كثيرة. انتظر عشر دقائق وأعد المحاولة.' } });
   if (!rec.recHash) {
-    return send(res, 409, { error: { message: 'الحساب ده اتعمل قبل ما كودات الاسترجاع توجد. ادخل بكلمة السر بتاعتك، وبعدها اعمل كود من الإعدادات.' } });
+    return send(res, 409, { error: { message: 'أُنشئ هذا الحساب قبل وجود رموز الاسترجاع. سجّل الدخول بكلمة السر، ثم أنشئ رمزًا من الإعدادات.' } });
   }
   if (!auth.checkRecovery(code, rec)) {
     limiterHit('recover', ip, WINDOW_MS);
@@ -54,13 +54,13 @@ async function recover(req, res, body) {
   }
 
   const saved = await auth.setPassword(rec, password);
-  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. أعد المحاولة.' } });
   const fresh = await auth.issueRecovery(saved);
   /* whoever held the old password (or an old session) is signed out now */
   try { await auth.revokeSessions(saved.id, null); } catch (e) { /* best effort: the new password already works */ }
 
   const sess = await auth.startSession(saved);
-  if (!sess) return send(res, 502, { error: { message: 'كلمة السر اتغيرت، بس الجلسة مش اتفتحت. سجّل الدخول.' } });
+  if (!sess) return send(res, 502, { error: { message: 'تغيّرت كلمة السر، لكن الجلسة لم تُفتح. سجّل الدخول.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   return send(res, 200, { signedIn: true, email: saved.email, recovery: fresh || null });
 }
@@ -80,15 +80,15 @@ async function password(req, res, body) {
   }
 
   const rec = await auth.findAccount(sess.email || '');
-  if (!rec) return send(res, 401, { error: { message: 'الحساب مش موجود.' } });
-  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
+  if (!rec) return send(res, 401, { error: { message: 'الحساب غير موجود.' } });
+  if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات خاطئة كثيرة. انتظر عشر دقائق وأعد المحاولة.' } });
   if (!auth.checkPassword(current, rec)) {
     await auth.noteFailure(rec);
-    return send(res, 401, { error: { message: 'كلمة السر الحالية مش صح.' } });
+    return send(res, 401, { error: { message: 'كلمة السر الحالية غير صحيحة.' } });
   }
 
   const saved = await auth.setPassword(rec, next);
-  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. أعد المحاولة.' } });
   /* every other device is signed out; this one stays */
   let others = 0;
   try { others = await auth.revokeSessions(saved.id, sess.id); } catch (e) { /* best effort */ }
@@ -99,12 +99,12 @@ async function recovery(req, res) {
   const sess = await auth.currentSession(req);
   if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
   if ((sess.kind || 'email') !== 'email') {
-    return send(res, 400, { error: { message: 'حساب Pi بيرجع من Pi نفسه، مش بكود.' } });
+    return send(res, 400, { error: { message: 'حساب Pi يُستعاد من Pi نفسه، لا برمز.' } });
   }
   const rec = await auth.findAccount(sess.email || '');
-  if (!rec) return send(res, 401, { error: { message: 'الحساب مش موجود.' } });
+  if (!rec) return send(res, 401, { error: { message: 'الحساب غير موجود.' } });
   const code = await auth.issueRecovery(rec);
-  if (!code) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
+  if (!code) return send(res, 502, { error: { message: 'مشكلة مؤقتة. أعد المحاولة.' } });
   return send(res, 200, { recovery: code });
 }
 
@@ -127,7 +127,7 @@ async function main(req, res) {
   if (action === 'recover') return recover(req, res, body);
   if (action === 'password') return password(req, res, body);
   if (action === 'recovery') return recovery(req, res);
-  return send(res, 400, { error: { message: 'action مش معروف.' } });
+  return send(res, 400, { error: { message: 'إجراء غير معروف.' } });
 }
 
 module.exports = function handler(req, res) { return run(res, () => main(req, res)); };

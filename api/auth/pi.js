@@ -13,14 +13,14 @@ const visits = require('../../lib/visits');
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول غير مُهيَّأ على الخادم بعد.' } });
 
   const body = readBody(req);
   const token = body && body.accessToken;
-  if (!token || typeof token !== 'string') return send(res, 400, { error: { message: 'مفيش توكن من Pi.' } });
+  if (!token || typeof token !== 'string') return send(res, 400, { error: { message: 'لا رمز من Pi.' } });
 
   const user = await verifyUser(token);
-  if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
+  if (!user) return send(res, 401, { error: { message: 'تعذّر التحقق من حساب Pi.' } });
 
   const id = 'pi_' + user.uid;
   let rec = await recordGet('accounts', id);
@@ -34,7 +34,7 @@ async function main(req, res) {
       created: new Date().toISOString(),
     };
     const out = await recordCreate('accounts', id, fresh);
-    if (out === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الحساب. جرّب تاني.' } });
+    if (out === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الحساب. أعد المحاولة.' } });
     rec = (await recordGet('accounts', id)) || fresh;
   } else {
     /* Keep the record pointing at the Pi uid the entitlement is keyed on, even
@@ -56,7 +56,7 @@ async function main(req, res) {
   try { await visits.recordSignIn(user.uid, user.username || rec.username || null); } catch (e) { /* the dashboard is not the sign-in */ }
 
   const sess = await auth.startSession(rec);
-  if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. جرّب تاني.' } });
+  if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. أعد المحاولة.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
 
   let ent = { active: false, expiresAt: null, configured: false };

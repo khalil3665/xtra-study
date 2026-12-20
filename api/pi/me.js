@@ -8,7 +8,7 @@ async function main(req, res) {
   if (!body) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
 
   const user = await verifyUser(body.accessToken);
-  if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
+  if (!user) return send(res, 401, { error: { message: 'تعذّر التحقق من حساب Pi.' } });
 
   const ent = await getEntitlement(user.uid);
   return send(res, 200, {

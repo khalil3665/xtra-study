@@ -12,12 +12,12 @@ const HOUR_MS = 60 * 60 * 1000;
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول مش متظبط على السيرفر لسه.' } });
+  if (!auth.ready()) return send(res, 503, { error: { message: 'تسجيل الدخول غير مُهيَّأ على الخادم بعد.' } });
 
   const ip = clientIp(req);
   const used = limiterHit('signup', ip, HOUR_MS);
   if (used > SIGNUPS_PER_HOUR) {
-    return send(res, 429, { error: { message: 'محاولات كتير من نفس الجهاز. استنى شوية وجرّب تاني.' } }, { 'retry-after': '900' });
+    return send(res, 429, { error: { message: 'محاولات كتير من نفس الجهاز. انتظر قليلًا وأعد المحاولة.' } }, { 'retry-after': '900' });
   }
 
   const body = readBody(req);
@@ -28,12 +28,12 @@ async function main(req, res) {
 
   const made = await auth.createAccount(email, password);
   const out = made && made.out;
-  if (out === 'exists') return send(res, 409, { error: { message: 'الإيميل ده معمول له حساب بالفعل. سجّل الدخول بدل ما تعمل حساب جديد.' } });
-  if (out !== 'created') return send(res, 502, { error: { message: 'مشكلة مؤقتة في إنشاء الحساب. جرّب تاني.' } });
+  if (out === 'exists') return send(res, 409, { error: { message: 'هذا البريد له حساب بالفعل. سجّل الدخول بدل إنشاء حساب جديد.' } });
+  if (out !== 'created') return send(res, 502, { error: { message: 'مشكلة مؤقتة في إنشاء الحساب. أعد المحاولة.' } });
 
   const rec = await auth.findAccount(email);
   const sess = rec ? await auth.startSession(rec) : null;
-  if (!sess) return send(res, 502, { error: { message: 'الحساب اتعمل، بس الجلسة مش اتفتحت. سجّل الدخول.' } });
+  if (!sess) return send(res, 502, { error: { message: 'أُنشئ الحساب، لكن الجلسة لم تُفتح. سجّل الدخول.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   /* the recovery code is shown once, here, and never again: the app tells the
      student to keep it, because without an email there is no other way back */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>XTRA STUDY — لخّص منهجك وامتحن نفسك</title>
-<meta name="description" content="ارفع المحاضرات أو الكتاب (PDF أو Word أو PowerPoint أو نص)، خد ملخص مرتب بالمصطلحات، وامتحن نفسك بأسئلة على مقاس المنهج بدرجة من 10 وشرح لكل سؤال.">
+<meta name="description" content="ارفع المحاضرات أو الكتاب (PDF أو Word أو PowerPoint أو نص)، واحصل على ملخص مرتب بالمصطلحات، واختبر نفسك بأسئلة على مقاس المنهج بدرجة من 10 وشرح لكل سؤال.">
 <meta name="theme-color" content="#f4f3fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f0e18" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -2234,7 +2234,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 
 <div class="savedbar hide" id="savedBar" role="status">
  <span class="dot" aria-hidden="true"></span>
- <span id="savedTxt">شغلك محفوظ على هذا الجهاز</span>
+ <span id="savedTxt">عملك محفوظ على هذا الجهاز</span>
  <span class="when" id="savedWhen"></span>
  <button class="lnk" id="wipeBtn" type="button">مسح</button>
 </div>
@@ -2704,7 +2704,7 @@ async function readFile(f,onProg){
  if(ext==='heic'||ext==='heif')throw new Error('صور الآيفون بصيغة HEIC لا يفتحها المتصفح. حوّلها إلى JPG من الإعدادات أو التقط لقطة شاشة وارفعها.');
  if(IMG_EXT.includes(ext)){
   const mb=Math.round((f.size||0)/1048576);
-  if((f.size||0)>IMG_MAX)throw new Error('الصورة كبيرة جدًا ('+mb+' ميجا). صغّرها أو خد سكرين شوت وارفعها بدلها.');
+  if((f.size||0)>IMG_MAX)throw new Error('الصورة كبيرة جدًا ('+mb+' ميجا). صغّرها أو التقط لقطة شاشة وارفعها بدلًا منها.');
   return readImage(f,onProg);
  }
  if(!SUPPORTED.includes(ext))throw new Error('صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول');
@@ -2787,7 +2787,7 @@ function addFiles(list){
    summary=null;SUMDOC=null;
    try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
    try{const o=$('#sumOut');if(o)o.replaceChildren()}catch(_){}
-   try{toast({kind:'ok',title:TX('مادة جديدة','New material'),sub:TX('بدأنا مادة جديدة بـ«'+files[0].name+'». الملف القديم لسه في المكتبة.','Started a new document with «'+files[0].name+'». The old file is still in your library.')})}catch(_){}
+   try{toast({kind:'ok',title:TX('مادة جديدة','New material'),sub:TX('بدأنا مادة جديدة بـ«'+files[0].name+'». الملف القديم لا يزال في المكتبة.','Started a new document with «'+files[0].name+'». The old file is still in your library.')})}catch(_){}
   }
  }catch(_){}
  reading++;
@@ -2907,7 +2907,7 @@ function showOcrReview(name){
   ? ' وصلّحت '+fmtNum(meta.numFixed)+' رقم قسم كان ملتصقًا بما قبله (كما في «2» تظهر «12»)، راجع الأرقام أولًا.'
   : ' أرقام المسح تكون غالبًا خاطئة: «1.1» تظهر «1» و«2» تظهر «12». راجع الأرقام أولًا وصحّحها قبل التلخيص.';
  const note='هذا الملف صور ممسوحة، فقُرئ في المتصفح دون أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة خاطئة. وعند الانتهاء، اضغط «لخّص المحتوى» أدناه.'
-  +(meta.empty.length?' الصفحات دي رجعت فاضية تقريبًا: '+meta.empty.join('، ')+'.':'')
+  +(meta.empty.length?' الصفحات التالية رجعت شبه فارغة: '+meta.empty.join('، ')+'.':'')
   +numLine;
  const box=document.createElement('div');
  box.className='card';box.id='ocrReview';
@@ -3114,7 +3114,7 @@ function uploadToast(files,errs){
   else toast({kind:'ok',title:TX('الملفات اترفعت','Files uploaded'),sub:readyPhrase(files.length)+' · '+ready});
   return;
  }
- if(!ok)return toast({kind:'bad',title:files.length===1?TX('مش قادر أقرأ الملف','Could not read the file'):TX('مش قادر أقرأ الملفات','Could not read the files'),sub:failed});
+ if(!ok)return toast({kind:'bad',title:files.length===1?TX('تعذّرت قراءة الملف','Could not read the file'):TX('تعذّرت قراءة الملفات','Could not read the files'),sub:failed});
  toast({kind:'warn',title:TX('اتقرأ ','Read ')+num(ok)+TX(' من ',' of ')+num(files.length),sub:failed+' · '+ready});
 }
 /* two pickers, two handlers: the document one opens the files app, the image one
@@ -3198,7 +3198,7 @@ $('#goSum').addEventListener('click',async()=>{
      before he starts wondering whether it froze */
   try{
    var __parts=plan(t);
-   if(__parts.parts.length>1)$('#smsg').textContent=TX('المنهج طويل، فبنلخصه على '+__parts.parts.length+' أجزاء. الكتاب الكبير بياخد شوية دقايق — سيبه مفتوح.','The material is long, so it is summarised in '+__parts.parts.length+' parts. A big book takes a few minutes — leave it open.');
+   if(__parts.parts.length>1)$('#smsg').textContent=TX('المنهج طويل، فبنلخصه على '+__parts.parts.length+' أجزاء. الكتاب الكبير يستغرق بضع دقائق — اتركه مفتوحًا.','The material is long, so it is summarised in '+__parts.parts.length+' parts. A big book takes a few minutes — leave it open.');
   }catch(_){}
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   SUMDOC={id:docId(t),names:currentNames(),at:Date.now()};saveSumDoc(SUMDOC);
@@ -4126,7 +4126,7 @@ function renderExam(qs,sampled,asked,restore,focus){
  const focusLine=(focus&&focus.length)?h('div',{class:'msg'},'هذا الامتحان يركّز على الأقسام التي أخطأت فيها سابقًا: '+focus.join(' · ')+'.'):'';
  const prog=(typeof progressNote==='function')?progressNote():{repeat:[],improved:[]};
  const progBits=[];
- if(prog.repeat.length)progBits.push('ده تالت مرة أو أكتر تغلط في: '+prog.repeat.join(' · ')+'، خد بالك منها.');
+ if(prog.repeat.length)progBits.push('هذه ثالث مرة أو أكثر تخطئ فيها: '+prog.repeat.join(' · ')+'، فانتبه إليها.');
  if(prog.improved.length)progBits.push('و'+prog.improved.join(' · ')+' كنت بتغلط فيه وبقى تمام.');
  const progLine=progBits.length?h('div',{class:'msg'},progBits.join(' ')):'';
  $('#examOut').replaceChildren(sc,advice,short,note,focusLine,progLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
@@ -4344,7 +4344,7 @@ async function openMentorView(id){
     been cut by the character cap, which reads as if nothing were missing. Say the
     share instead of the part count. */
  const note=M.truncated?h('div',{class:'msg'},M.pct<100
-   ?'المرشد شايف حوالي '+M.pct+'% من مادتك. اسأله عن الباقي وهو هيقولك مش في اللي شافه.'
+   ?'المرشد شايف حوالي '+M.pct+'% من مادتك. اسأله عن الباقي وسيخبرك أنه خارج ما اطّلع عليه.'
    :'المرشد شايف أول '+num(M.usedParts)+' من '+num(M.total)+' أجزاء من المنهج.'):'';
  if(id==='chat'){chatUI(M,note);return true}
  if(id==='plan'){
@@ -4397,7 +4397,7 @@ async function openMentorView(id){
      const b=h('button',{class:'fcard',onclick:()=>{b.querySelector('.back').hidden=!b.querySelector('.back').hidden}},
       h('b',{},x.c.front||''),h('span',{class:'back',hidden:''},x.c.back||''));
      const known=h('button',{class:'btn ghost',type:'button',style:'font-size:12px;padding:6px 10px;min-height:36px',onclick:e=>{e.stopPropagation();setCard(x.c.front,true);e.currentTarget.textContent='بعيدة ✓';e.currentTarget.disabled=true}},PT('عرفت','I know it'));
-     const later=h('button',{class:'btn ghost',type:'button',style:'font-size:12px;padding:6px 10px;min-height:36px',onclick:e=>{e.stopPropagation();setCard(x.c.front,false);e.currentTarget.textContent='بكرة';e.currentTarget.disabled=true}},PT('لسه','Not yet'));
+     const later=h('button',{class:'btn ghost',type:'button',style:'font-size:12px;padding:6px 10px;min-height:36px',onclick:e=>{e.stopPropagation();setCard(x.c.front,false);e.currentTarget.textContent='لاحقًا';e.currentTarget.disabled=true}},PT('ليس بعد','Not yet'));
      return h('div',{class:'card',style:'padding:8px'},b,h('div',{class:'row',style:'margin-top:6px;gap:8px'},known,later));
     });
     return h('div',{},head,...cards);
@@ -4643,7 +4643,7 @@ async function ensureAccess(){
  if(e&&e.active)return true;
  try{if(window.__openSheet)window.__openSheet('sub')}catch(_){}
  const card=$('#subCard');if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
- subMsg('محتاج اشتراك نشط. اختار باقة تحت.');
+ subMsg('تحتاج اشتراكًا نشطًا. اختر باقة أدناه.');
  return false;
 }
 async function loadConfig(){
@@ -4695,7 +4695,7 @@ const I18N_EN={
 'الدفعة اتلغت.':'Payment cancelled.',
 'تمت الدفعة، لكن التفعيل يحتاج لحظة. حدّث الصفحة.':'Payment went through, activation needs a moment. Refresh the page.',
 'تم التفعيل. بالتوفيق في المذاكرة.':'Activated. Good luck with your studying.',
-'محتاج اشتراك نشط. اختار باقة تحت.':'You need an active subscription. Pick a plan below.',
+'تحتاج اشتراكًا نشطًا. اختر باقة أدناه.':'You need an active subscription. Pick a plan below.',
 /* summary + empty states */
 'لا يوجد ملخص بعد':'No summary yet',
 'ارفع ملف أو الصق نص في الخطوة الأولى، واضغط «لخّص المحتوى».':'Upload a file or paste text in step one, then tap "Summarise".',
@@ -4797,15 +4797,15 @@ document.addEventListener('DOMContentLoaded',function(){
 /* patterns for sentences with numbers inside */
 const I18N_PATTERNS=[
  [/^صفحة (\d+) من (\d+)$/,'Page $1 of $2'],
- [/^رجعت (\d+) سؤال من (\d+) اللي طلبتهم\. جرّب «امتحان جديد» أو قلّل العدد شوية\.$/,'$1 of the $2 questions came back. Try "New exam" or ask for fewer.'],
- [/^المرشد شايف أول جزأين من المنهج \((\d+) أجزاء في الإجمالي\)\.$/,'The mentor sees the first two parts of your material ($1 parts in total).'],
+ [/^عادت (\d+) سؤال من (\d+) التي طلبتها\. جرّب «امتحان جديد» أو قلّل العدد قليلًا\.$/,'$1 of the $2 questions came back. Try "New exam" or ask for fewer.'],
+ [/^المرشد يرى أول جزأين من المنهج \((\d+) أجزاء في الإجمالي\)\.$/,'The mentor sees the first two parts of your material ($1 parts in total).'],
  [/^المنهج أطول من أن يُلخَّص كله في طلب واحد، فهذا الملخص مبني على (\d+) أجزاء موزعة على المنهج كله\.$/,'The material is too long to summarise in one request, so this summary is built from $1 parts spread across the whole syllabus.'],
- [/^الأسئلة دي متوزعة على (\d+) أجزاء من المنهج كله مش من أوله بس\.$/,'These questions are spread across $1 parts of the whole syllabus, not just the start.'],
+ [/^هذه الأسئلة موزعة على (\d+) أجزاء من المنهج كله لا من أوله فقط\.$/,'These questions are spread across $1 parts of the whole syllabus, not just the start.'],
  [/^(\d+) يوم بمعدل /,'$1 days at '],
  [/^(يوم|أسبوع|شهر) · /,function(m,a){return ({'يوم':'Day','أسبوع':'Week','شهر':'Month'})[a]+' · '}],
  [/^اشتراكك سارٍ حتى (.+)$/,'Your subscription is active until $1.'],
- [/^اشتراكك خلص في (.+)$/,'Your subscription ended on $1. Renew from the plans below.'],
- [/^اختار باقة عشان تفعّل الاشتراك\. الدفع بيتم بـ Pi جوه متصفح Pi\.$/,'Pick a plan to turn the subscription on. Payment happens in Pi inside the Pi Browser.'],
+ [/^انتهى اشتراكك في (.+)$/,'Your subscription ended on $1. Renew from the plans below.'],
+ [/^اختر باقة لتفعيل الاشتراك\. يتم الدفع بـ Pi داخل متصفح Pi\.$/,'Pick a plan to turn the subscription on. Payment happens in Pi inside the Pi Browser.'],
  [/^من (\d+) سؤال$/,'of $1 questions'],
  [/^حدث خطأ: (.+)$/,'Something went wrong: $1'],
  [/^تعذّر التصحيح: (.+)$/,'Could not mark it: $1'],
@@ -5447,7 +5447,7 @@ function paintSavedBar(){
  var t=savedStamp(),when='';
  if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
  var txt=document.getElementById('savedTxt'),wn=document.getElementById('savedWhen'),wb=document.getElementById('wipeBtn');
- if(txt)txt.textContent=PT('محفوظ على الجهاز ده','Saved on this device');
+ if(txt)txt.textContent=PT('محفوظ على هذا الجهاز','Saved on this device');
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
 }
@@ -5583,7 +5583,7 @@ function wipeWork(){
   p.textContent=T('الحساب يربط اشتراكك وعملك بك. لا رسالة تأكيد على البريد: كلمة السر وحدها.','An account ties your subscription and your work to you. No emailed code: just a password.');
   go.textContent=creating?T('إنشاء الحساب','Create account'):T('تسجيل الدخول','Sign in');
   sw.textContent=creating?T('عندي حساب بالفعل','I already have an account'):T('حساب جديد','New account');
-  gp.textContent=T('الضيف بيستخدم كل حاجة عادي، وشغله بيتحفظ على الجهاز ده زي ما هو دلوقتي. يقدر يدخل بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
+  gp.textContent=T('الضيف يستخدم كل شيء عاديًا، وعمله يُحفظ على هذا الجهاز كما هو الآن. ويمكنه تسجيل الدخول بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
   const pib=document.getElementById('authPi'), pip=document.getElementById('authPiNote');
   if(pib){
    /* the SDK's sign-in only exists inside Pi Browser, so outside it the button says so instead of pretending */
@@ -5649,11 +5649,11 @@ function wipeWork(){
   card.append(
    h('div',{class:'nd-top'},
     h('h2',null,T('الحساب بيعمل إيه؟','What an account does'))),
-   h('p',null,T('بيربط اشتراكك بيك، وبيفتحلك حسابك من أي متصفح. شغلك نفسه — الملخصات والامتحانات — بيفضل على الجهاز ده، ولو مسحت بيانات المتصفح بيروح معاها.',
+   h('p',null,T('يربط اشتراكك بك، ويفتح لك حسابك من أي متصفح. أما عملك نفسه — الملخصات والامتحانات — فيبقى على هذا الجهاز، وإن حذفت بيانات المتصفح ذهب معها.',
                 'It ties your subscription to you and opens your account from any browser. The work itself — summaries and exams — stays on this device, and clearing the browser takes it with it.')),
    h('div',{class:'nd-acts'},
     h('button',{class:'btn',type:'button',onclick:function(){try{openAuth()}catch(_){}}},T('إنشاء حساب','Create an account')),
-    h('button',{class:'btn ghost',type:'button',onclick:function(){try{localStorage.setItem('xs_offer_off','1')}catch(_){};card.remove();try{paintWorkOffer()}catch(_){}}},T('مش دلوقتي','Not now'))));
+    h('button',{class:'btn ghost',type:'button',onclick:function(){try{localStorage.setItem('xs_offer_off','1')}catch(_){};card.remove();try{paintWorkOffer()}catch(_){}}},T('ليس الآن','Not now'))));
   var out=document.getElementById('sumOut');
   if(out&&out.parentNode===host)host.insertBefore(card,out);else host.appendChild(card);
   /* the card lands at the top of the summary, which is exactly where the sticky
@@ -5680,7 +5680,7 @@ function wipeWork(){
   if(status===401)return T('البريد الإلكتروني أو كلمة السر غير صحيحة.','Wrong email or password.');
   if(status===409)return T('هذا البريد له حساب بالفعل. سجّل الدخول.','That email already has an account. Sign in instead.');
   if(status===429)return T('محاولات كتير غلط. استنى عشر دقايق وأعد المحاولة.','Too many wrong attempts. Wait ten minutes.');
-  if(status===503)return T('تسجيل الدخول مش متظبط على السيرفر لسه.','Sign-in is not set up on the server yet.');
+  if(status===503)return T('تسجيل الدخول غير مُهيَّأ على الخادم بعد.','Sign-in is not set up on the server yet.');
   return T('حصلت مشكلة. أعد المحاولة.','Something went wrong. Try again.');
  }
 
@@ -5707,7 +5707,7 @@ function wipeWork(){
    setScreen(false); syncChip(); show('up');
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
    msg('');
-   note('أهلًا بيك. شغلك على الجهاز زي ما هو.','Welcome. Your work on this device stays as it is.');
+   note('أهلًا بك. عملك على الجهاز كما هو.','Welcome. Your work on this device stays as it is.');
    try{if(window.__xsAfterAuth)window.__xsAfterAuth(r.data||{})}catch(_){}
   }catch(_){ msg(reason(0),true) }
   finally{ busyAuth=false; workOff(go) }
@@ -6109,12 +6109,12 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    box.append(line(T('إجابتك: ','Your answer: '),row.text||T('ما كتبتش إجابة.','Nothing written.')));
    box.append(line(T('الإجابة النموذجية: ','Model answer: '),row.q.answer||T('غير موجودة.','Not provided.')));
    box.append(line(T('الدرجة: ','Score: '),row.graded?(fmt10(row.g)+' / 10'):T('لم يُصحَّح بعد.','Not graded yet.')));
-   if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
+   if(row.q.explanation)box.append(line(T('السبب: ','Why: '),row.q.explanation,'why'));
    return box;
   }
   box.append(line(T('إجابتك: ','Your answer: '),row.picked!=null?row.chosen:T('ما جاوبتش.','Left unanswered.'),'',row.ok===true?'good':(row.picked!=null?'wrong':'none')));
   box.append(line(T('الصح: ','Correct: '),row.correct,'','good'));
-  if(row.q.explanation)box.append(line(T('ليه: ','Why: '),row.q.explanation,'why'));
+  if(row.q.explanation)box.append(line(T('السبب: ','Why: '),row.q.explanation,'why'));
   return box;
  }
 
@@ -6400,7 +6400,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
 
   function start(){
    if(rec)return;
-   if(!canRecord()){status(T('المتصفح ده ما بيسجلش صوت. اكتب سؤالك عادي.','This browser cannot record audio. Type your question instead.'),'err');return}
+   if(!canRecord()){status(T('هذا المتصفح لا يسجّل صوتًا. اكتب سؤالك عاديًا.','This browser cannot record audio. Type your question instead.'),'err');return}
    status(T('بفتح المايك…','Opening the mic…'),'live');
    var mime=pickMime();
    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
@@ -6422,16 +6422,16 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
     };
     rec.start();
     setRecUI(true);
-    status(T('بسجّل… 0 ث · دوس عشان توقف','Recording… 0s · tap to stop'),'live');
+    status(T('بسجّل… 0 ث · اضغط للإيقاف','Recording… 0s · tap to stop'),'live');
     timer=setInterval(function(){
      var s=Math.floor((Date.now()-started)/1000);
-     status(T('بسجّل… '+s+' ث · دوس عشان توقف','Recording… '+s+'s · tap to stop'),'live');
+     status(T('بسجّل… '+s+' ث · اضغط للإيقاف','Recording… '+s+'s · tap to stop'),'live');
      if(Date.now()-started>MAX_MS)stop();
     },500);
    }).catch(function(e){
     var n=String((e&&e.name)||'');
-    if(/NotAllowed|Security|Permission/i.test(n))status(T('المتصفح رفض المايك. اسمح بالميكروفون للموقع ده وأعد المحاولة.','The browser blocked the mic. Allow the microphone for this site and try again.'),'err');
-    else if(/NotFound|Devices|Overconstrained/i.test(n))status(T('مفيش مايك على الجهاز ده.','There is no microphone on this device.'),'err');
+    if(/NotAllowed|Security|Permission/i.test(n))status(T('رفض المتصفح الميكروفون. اسمح بالميكروفون لهذا الموقع وأعد المحاولة.','The browser blocked the mic. Allow the microphone for this site and try again.'),'err');
+    else if(/NotFound|Devices|Overconstrained/i.test(n))status(T('لا يوجد ميكروفون على هذا الجهاز.','There is no microphone on this device.'),'err');
     else status(T('ما قدرتش أفتح المايك: ','Could not open the mic: ')+((e&&e.message)||n||''),'err');
    });
   }
@@ -6459,7 +6459,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
       try{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}catch(_){}
       status(T('التسجيل اتفّرغ. راجعه وبعدين ابعته.','Transcribed. Check it, then send.'),'ok');
      })
-     .catch(function(){status(T('مفيش اتصال بالسيرفر. أعد المحاولة.','Cannot reach the server. Try again.'),'err')});
+     .catch(function(){status(T('لا اتصال بالخادم. أعد المحاولة.','Cannot reach the server. Try again.'),'err')});
    };
    fr.onerror=function(){status(T('ما قدرتش أقرا التسجيل. أعد المحاولة.','Could not read the recording. Try again.'),'err')};
    fr.readAsDataURL(blob);
@@ -6525,9 +6525,9 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  var OB_STEPS=[
   {n:'1',
    t:['ارفع مادتك','Upload your material'],
-   d:['الصق نص المحاضرة في الخانة اللي تحت، أو اسحب ملف PDF أو Word أو PowerPoint‏، والتطبيق بيقراه لوحده.','Paste your lecture text in the box below, or drop a PDF, Word or PowerPoint file and let the app read it.']},
+   d:['الصق نص المحاضرة في الخانة أدناه، أو اسحب ملف PDF أو Word أو PowerPoint، ويقرأه التطبيق وحده.','Paste your lecture text in the box below, or drop a PDF, Word or PowerPoint file and let the app read it.']},
   {n:'2',
-   t:['خد ملخص','Get a summary'],
+   t:['احصل على ملخص','Get a summary'],
    d:['ملخص مرتب بالمصطلحات وأهم النقاط، تقدر تنسخه أو تطبعه أو تحفظه للطباعة.','A tidy summary with key terms and the main points, ready to copy or print.']},
   {n:'3',
    t:['امتحن نفسك','Sit an exam'],
@@ -6647,7 +6647,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   var scoreLine=(l.score==null)?''
    :(isEN()? 'You scored '+l.score+(l.total?' / '+l.total:'')+'. '
            : 'درجتك كانت '+l.score+(l.total?' من '+l.total:'')+'. ');
-  var sentence=T('امتحان جديد على نفس المادة بيوريك إيه اللي ثبت وإيه اللي محتاج مراجعة.',
+  var sentence=T('امتحان جديد على المادة نفسها يبيّن ما ثبت وما يحتاج مراجعة.',
                  'A new exam on the same material shows what stuck and what still needs a pass.');
   var body=h('p',null,agoDays(l.at)+T('، ',' — '),scoreLine,sentence);
 
@@ -6852,7 +6852,7 @@ function dlName(kind,fmt){
 async function dlGo(kind,fmt,withKey){
  if(fmt==='pdf'){return dlPdfGo(kind,withKey)}
  const doc=dlLines(kind,withKey);
- if(!doc){toast({kind:'warn',title:PT('مفيش حاجة جاهزة للتنزيل لسه.','Nothing is ready to download yet.')});return}
+ if(!doc){toast({kind:'warn',title:PT('لا يوجد ما هو جاهز للتنزيل بعد.','Nothing is ready to download yet.')});return}
  try{
   let blob=null;
   if(fmt==='docx')blob=await dlDocxBlob(doc);
@@ -6862,7 +6862,7 @@ async function dlGo(kind,fmt,withKey){
   if(!ok)throw new Error('save');
   toast({kind:'ok',title:PT('تم التنزيل ✓','Downloaded ✓'),sub:dlName(kind,fmt)});
  }catch(e){
-  toast({kind:'warn',title:PT('التنزيل غير متاح هنا.','Downloading is not available here.'),sub:PT('جرّب صيغة تانية أو انسخ الملخص.','Try another format or copy the summary.')});
+  toast({kind:'warn',title:PT('التنزيل غير متاح هنا.','Downloading is not available here.'),sub:PT('جرّب صيغة أخرى أو انسخ الملخص.','Try another format or copy the summary.')});
  }
 }
 let DL_KEY=false;
@@ -6889,7 +6889,7 @@ function openDownloadSheet(kind){
   ['pdf','PDF',PT('ملف PDF جاهز بينزل على جهازك على طول','A ready PDF file that downloads straight to your phone')],
   ['docx',PT('Word (.docx)','Word (.docx)'),PT('بيتفتح في Word أو Google Docs','Opens in Word or Google Docs')],
   ['txt',PT('نص (.txt)','Text (.txt)'),PT('نص عادي من غير تنسيق','Plain text, no formatting')],
-  ['md',PT('Markdown (.md)','Markdown (.md)'),PT('للمحررات زي Obsidian وNotion','For editors like Obsidian or Notion')]
+  ['md',PT('Markdown (.md)','Markdown (.md)'),PT('للمحررات مثل Obsidian وNotion','For editors like Obsidian or Notion')]
  ];
  rows.forEach(function(r){
   const b=h('button',{class:'dlrow',type:'button'},
@@ -7268,7 +7268,7 @@ async function dlPdfGo(kind,withKey){
   toast({kind:'ok',title:PT('تم تنزيل الـ PDF ✓','PDF downloaded ✓'),sub:name});
   return true;
  }catch(e){
-  toast({kind:'warn',title:PT('ملف الـ PDF مش اتجهّز.','The PDF did not come out.'),sub:PT('جرّب Word أو النص، أو أعد المحاولة.','Try Word or text, or try again.')});
+  toast({kind:'warn',title:PT('لم يُجهَّز ملف PDF.','The PDF did not come out.'),sub:PT('جرّب Word أو النص، أو أعد المحاولة.','Try Word or text, or try again.')});
   return false;
  }
 }
@@ -7423,7 +7423,7 @@ window.XSCode=function(code,after){
  var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
  window.XSSheet.open({
   title:T('كود استرجاع حسابك','Your account recovery code'),
-  sub:T('ده الكود اللي بيرجّعك لحسابك لو نسيت كلمة السر.','This is the code that gets you back in if you forget your password.'),
+  sub:T('هذا الرمز يعيدك إلى حسابك إن نسيت كلمة السر.','This is the code that gets you back in if you forget your password.'),
   build:function(b){
    var box=E('div','codebox');box.textContent=code;box.dir='ltr';
    b.appendChild(box);
@@ -7477,7 +7477,7 @@ window.XSCode=function(code,after){
   E=window.XSSheet.el;
   window.XSSheet.open({
    title:T('نسيت كلمة السر','Forgot your password'),
-   sub:T('مفيش إيميلات في التطبيق، فالرجوع بكود الاسترجاع اللي ظهر لك وقت ما عملت الحساب.','This app sends no email, so the way back is the recovery code you were shown when you made the account.'),
+   sub:T('لا رسائل بريد في التطبيق، فالرجوع برمز الاسترجاع الذي ظهر لك عند إنشاء الحساب.','This app sends no email, so the way back is the recovery code you were shown when you made the account.'),
    build:function(b){
     b.appendChild(field(T('البريد','Email'),'email','xsRecEmail','name@example.com'));
     b.appendChild(field(T('كود الاسترجاع','Recovery code'),'text','xsRecCode','XXXX-XXXX-XXXX-XXXX'));
@@ -7489,7 +7489,7 @@ window.XSCode=function(code,after){
     b.appendChild(go);
     var lost=E('p','small');
     lost.style.marginTop='10px';
-    lost.textContent=T('الكود مش معاك؟ مفيش طريقة تانية ترجع بيها الحساب من غير كلمة السر، لأن مفيش إيميل. تقدر تعمل حساب جديد بنفس البريد؟ لأ — البريد محجوز. كلّم الدعم من الإعدادات.','No code? There is no other way back without the password, because there is no email. Support is in the settings.');
+    lost.textContent=T('لا تملك الرمز؟ لا توجد طريقة أخرى لاستعادة الحساب بدون كلمة السر، لأنه لا بريد. هل يمكنك إنشاء حساب جديد بالبريد نفسه؟ لا — البريد محجوز. تواصل مع الدعم من الإعدادات.','No code? There is no other way back without the password, because there is no email. Support is in the settings.');
     b.appendChild(lost);
     go.onclick=async function(){
      var email=(document.getElementById('xsRecEmail')||{}).value||'';
@@ -7499,7 +7499,7 @@ window.XSCode=function(code,after){
      go.disabled=true;message(m,T('بنجرب...','Checking...'));
      var r=await post('/api/auth/account',{action:'recover',email:email,code:code,password:pass});
      go.disabled=false;
-     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّر كلمة السر دلوقتي. أعد المحاولة.','Could not change the password now. Try again.'),true);return}
+     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('تعذّر تغيير كلمة السر الآن. أعد المحاولة.','Could not change the password now. Try again.'),true);return}
      window.XSSheet.close();
      window.XSCode(r.data.recovery||'',function(){location.reload()});
     };
@@ -7564,7 +7564,7 @@ window.XSCode=function(code,after){
   E=window.XSSheet.el;
   window.XSSheet.open({
    title:T('تغيير كلمة السر','Change the password'),
-   sub:T('كلمة السر الحالية مطلوبة، عشان اللي سايبه مفتوح على المكتب ميقدرش يغيّرها.','The current password is asked for, so a phone left open on a desk cannot change it.'),
+   sub:T('كلمة السر الحالية مطلوبة، حتى لا يغيّرها من ترك الجهاز مفتوحًا على المكتب.','The current password is asked for, so a phone left open on a desk cannot change it.'),
    build:function(b){
     b.appendChild(field(T('كلمة السر الحالية','Current password'),'password','xsPwCur',''));
     b.appendChild(field(T('كلمة السر الجديدة','New password'),'password','xsPwNew',''));
@@ -7579,7 +7579,7 @@ window.XSCode=function(code,after){
      go.disabled=true;message(m,T('بغيّر...','Changing...'));
      var r=await post('/api/auth/account',{action:'password',current:cur,next:nxt});
      go.disabled=false;
-     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('مش عارف أغيّرها دلوقتي. أعد المحاولة.','Could not change it now. Try again.'),true);return}
+     if(!r.ok){message(m,(r.data&&r.data.error&&r.data.error.message)||T('تعذّر تغييرها الآن. أعد المحاولة.','Could not change it now. Try again.'),true);return}
      message(m,T('تم التغيير ✓ كلمة السر الجديدة صالحة من الآن.','Changed ✓ The new password works from now on.'));
      document.getElementById('xsPwCur').value='';document.getElementById('xsPwNew').value='';
     };
@@ -7606,7 +7606,7 @@ window.XSCode=function(code,after){
      go.disabled=true;message(m,T('بجهّز الكود...','Making the code...'));
      var res=await post('/api/auth/account',{action:'recovery'});
      go.disabled=false;
-     if(!res.ok){message(m,(res.data&&res.data.error&&res.data.error.message)||T('مش عارف أعمل الكود دلوقتي. أعد المحاولة.','Could not make the code now. Try again.'),true);return}
+     if(!res.ok){message(m,(res.data&&res.data.error&&res.data.error.message)||T('تعذّر إنشاء الرمز الآن. أعد المحاولة.','Could not make the code now. Try again.'),true);return}
      window.XSSheet.close();
      window.XSCode(res.data.recovery||'',null);
     };
@@ -7809,12 +7809,12 @@ window.XSCode=function(code,after){
     :T(all.length+' محفوظ · الأحدث الأول',' '+all.length+' saved · newest first');
    if(!all.length){
     var e=document.createElement('p');e.className='libempty';
-    e.textContent=T('لسه مفيش حاجة محفوظة. أول ما تعمل ملخص أو امتحان، هيتحفظ هنا لوحده.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
+    e.textContent=T('لا يوجد شيء محفوظ بعد. فور إنشاء ملخص أو امتحان، يُحفظ هنا تلقائيًا.','Nothing saved yet. The first summary or exam you make is saved here by itself.');
     list.appendChild(e);return;
    }
    if(!rows.length){
     var n=document.createElement('p');n.className='libempty';
-    n.textContent=T('مفيش ملخص بالاسم ده. جرّب كلمة أقل.','No summary matches that. Try a shorter word.');
+    n.textContent=T('لا يوجد ملخص بهذا الاسم. جرّب كلمة أقل.','No summary matches that. Try a shorter word.');
     list.appendChild(n);return;
    }
    rows.forEach(function(x){var row=rowFor(x.it);list.appendChild(row);var mm=row.querySelector('.small');if(mm&&mm.__bits)fitMeta(mm,mm.__bits)});
@@ -7833,7 +7833,7 @@ window.XSCode=function(code,after){
  function openLib(){
   window.XSSheet.open({
    title:T('مكتبتي','My library'),
-   sub:T('كل ملخص وامتحان عملته محفوظ هنا على الجهاز ده. افتح أي واحد تكمل عليه.','Every summary and exam you made is kept here on this device. Open any of them to carry on.'),
+   sub:T('كل ملخص وامتحان أنشأته محفوظ هنا على هذا الجهاز. افتح أي واحد لتكمل عليه.','Every summary and exam you made is kept here on this device. Open any of them to carry on.'),
    build:paintList
   });
  }
@@ -7865,9 +7865,9 @@ window.XSCode=function(code,after){
   var card=lvl.closest?lvl.closest('.card'):null;if(!card)return;
   if(document.getElementById('libLink'))return;
   var box=document.createElement('div');box.className='secblock';box.id='libBlock';
-  var b=document.createElement('b');b.textContent=T('شغلك المحفوظ','Saved work');
+  var b=document.createElement('b');b.textContent=T('عملك المحفوظ','Saved work');
   var p=document.createElement('p');p.className='small';p.style.margin='4px 0 0';
-  p.textContent=T('كل ملخص وامتحان عملته على الجهاز ده، تقدر ترجع لأي واحد فيهم.','Every summary and exam made on this device, ready to open again.');
+  p.textContent=T('كل ملخص وامتحان أنشأته على هذا الجهاز، يمكنك الرجوع إلى أي منها.','Every summary and exam made on this device, ready to open again.');
   var links=document.createElement('div');links.className='seclinks';
   var a=document.createElement('button');a.type='button';a.className='linkbtn';a.id='libLink';a.onclick=openLib;
   links.appendChild(a);

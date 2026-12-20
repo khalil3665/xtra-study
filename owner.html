@@ -132,7 +132,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   var list=$('list'); list.replaceChildren();
   if(!users.length){
    var e=document.createElement('div'); e.className='empty';
-   e.textContent='لسه محدش دخل بحساب Pi. أول ما حد يدخل من جوه Pi Browser هيتسجل هنا لوحده.';
+   e.textContent='لم يسجّل أحد الدخول بحساب Pi بعد. وفور دخول أحد من داخل Pi Browser يُسجَّل هنا تلقائيًا.';
    list.appendChild(e);
   } else {
    users.forEach(function(u){list.appendChild(row(u))});
@@ -148,9 +148,9 @@ button{font:inherit;font-weight:700;cursor:pointer}
  async function load(){
   var r;
   try{ r=await fetch('/api/owner/visits',{headers:{accept:'application/json'},cache:'no-store'}) }
-  catch(_){ showGate(); say('مش قادر أوصل للسيرفر.'); return }
+  catch(_){ showGate(); say('تعذّر الوصول إلى الخادم.'); return }
   if(r.status===401){ showGate(); return }
-  if(!r.ok){ showGate(); say('حصلت مشكلة في القراءة. جرّب تاني.'); return }
+  if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return }
   var d={}; try{ d=await r.json() }catch(_){}
   showPanel(); render(d);
  }
@@ -161,17 +161,17 @@ button{font:inherit;font-weight:700;cursor:pointer}
   var b=$('go'); b.disabled=true; say('بيفتح...');
   try{
    var r=await fetch('/api/owner/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:v})});
-   if(r.status===401){ say('المفتاح مش صح.'); return }
+   if(r.status===401){ say('المفتاح غير صحيح.'); return }
    if(r.status===429){ say('محاولات كتير غلط. استنى عشر دقايق.'); return }
-   if(!r.ok){ say('مش قادر أفتح الصفحة دلوقتي.'); return }
+   if(!r.ok){ say('تعذّر فتح الصفحة الآن.'); return }
    $('key').value=''; say(''); await load();
-  }catch(_){ say('مش قادر أوصل للسيرفر.') }
+  }catch(_){ say('تعذّر الوصول إلى الخادم.') }
   finally{ b.disabled=false }
  }
 
  async function logout(){
   try{ await fetch('/api/owner/logout',{method:'POST'}) }catch(_){}
-  showGate(); say('اتقفلت. المفتاح تاني عشان تفتح.',true);
+  showGate(); say('أُغلق. أدخل المفتاح مرة أخرى للفتح.',true);
  }
 
  $('go').addEventListener('click',login);

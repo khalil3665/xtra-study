@@ -139,7 +139,7 @@ const load = (p) => require(path.join(root, p));
   r = await call(login, 'POST', { email: 'a@test.com', password: 'nope-nope' }, '', '1.1.1.3');
   ok(r.statusCode === 401, 'wrong password is refused');
   r = await call(login, 'POST', { email: 'nobody@test.com', password: 'nope-nope' }, '', '1.1.1.3');
-  ok(r.statusCode === 401 && r.json.error.message.includes('مش صح'), 'unknown email gets the same generic answer');
+  ok(r.statusCode === 401 && r.json.error.message.includes('غير صحيحة'), 'unknown email gets the same generic answer');
 
   r = await call(account, 'POST', { action: 'password', current: 'password-1', next: 'password-2' }, cookie1, '1.1.1.1');
   ok(r.statusCode === 200 && r.json.signedOutElsewhere >= 1, 'password change reports other devices signed out', r.json);

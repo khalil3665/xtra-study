@@ -6,36 +6,36 @@ const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, send, readBody } = 
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!serverKey()) return send(res, 503, { error: { message: 'الدفع مش متظبط على السيرفر لسه.' } });
+  if (!serverKey()) return send(res, 503, { error: { message: 'الدفع غير مُهيَّأ على الخادم بعد.' } });
 
   const body = readBody(req);
   if (!body || !body.paymentId) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
 
   const user = await verifyUser(body.accessToken);
-  if (!user) return send(res, 401, { error: { message: 'مش قادر أتحقق من حساب Pi.' } });
+  if (!user) return send(res, 401, { error: { message: 'تعذّر التحقق من حساب Pi.' } });
 
   const got = await piFetch('/payments/' + encodeURIComponent(body.paymentId));
   if (got.status !== 200 || !got.data) {
-    return send(res, 502, { error: { message: 'مش قادر أقرأ بيانات الدفعة من Pi.' } });
+    return send(res, 502, { error: { message: 'تعذّرت قراءة بيانات الدفعة من Pi.' } });
   }
   const p = got.data;
   if (p.user_uid !== user.uid) {
-    return send(res, 403, { error: { message: 'الدفعة دي مش بتاعة الحساب ده.' } });
+    return send(res, 403, { error: { message: 'هذه الدفعة ليست لحسابك.' } });
   }
   const tier = tierFor(p.amount);
   if (!tier) {
-    return send(res, 400, { error: { message: 'قيمة الدفعة مش مطابقة لأي باقة.' } });
+    return send(res, 400, { error: { message: 'قيمة الدفعة لا تطابق أي باقة.' } });
   }
   const claimed = p.metadata && p.metadata.tier;
   if (claimed && claimed !== tier) {
-    return send(res, 400, { error: { message: 'الباقة في الطلب مش مطابقة للمبلغ.' } });
+    return send(res, 400, { error: { message: 'الباقة في الطلب لا تطابق المبلغ.' } });
   }
 
   const approved = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/approve', {
     method: 'POST',
   });
   if (approved.status !== 200) {
-    return send(res, 502, { error: { message: 'Pi رفضت الموافقة على الدفعة. جرّب تاني.' } });
+    return send(res, 502, { error: { message: 'رفض Pi الموافقة على الدفعة. أعد المحاولة.' } });
   }
   return send(res, 200, { approved: true, tier: tier, amount: TIERS[tier].amount });
 };

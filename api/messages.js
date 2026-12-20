@@ -102,26 +102,26 @@ async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
     { model: ANTHROPIC_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }
   );
   if (out.status === 0) {
-    return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
+    return { status: 504, body: { error: { message: 'الخدمة بطيئة الآن. أعد المحاولة بعد قليل.' } }, retryable: false };
   }
   if (out.status === 401 || out.status === 403) {
     /* a visitor's own key that does not work is their problem to fix, and the
        message says so; the app's key failing is ours */
     return { status: 401, body: { error: { message: userKey
-      ? 'مفتاح Anthropic اللي حطيته مش مقبول. راجعه في «إعدادات متقدمة» أو امسحه.'
-      : 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
+      ? 'مفتاح Anthropic الذي وضعته غير مقبول. راجعه في «إعدادات متقدمة» أو احذفه.'
+      : 'مفتاح الخدمة غير مقبول على الخادم.' } }, retryable: false };
   }
   if (out.status === 429 || out.status === 529) {
-    return { status: 429, body: { error: { message: 'الخدمة مزدحمة دلوقتي. استنى نص دقيقة وجرّب تاني.' } }, retryable: false };
+    return { status: 429, body: { error: { message: 'الخدمة مزدحمة الآن. انتظر نصف دقيقة وأعد المحاولة.' } }, retryable: false };
   }
   if (out.status >= 500) {
-    return { status: 503, body: { error: { message: 'الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
+    return { status: 503, body: { error: { message: 'الخدمة مشغولة الآن. أعد المحاولة بعد قليل.' } }, retryable: false };
   }
   if (out.status >= 400) {
     /* the provider's own words never reach the page: the student gets a sentence
        we wrote, and the raw text rides along under "التفاصيل" for whoever needs it */
     const raw = (out.data && out.data.error && out.data.error.message) || ('HTTP ' + out.status);
-    return { status: 422, body: { error: { message: 'الخدمة رفضت الطلب ده. مادتك زي ما هي — جرّب تاني، ولو كرر جرّب مادة أقل.', detail: raw } }, retryable: false };
+    return { status: 422, body: { error: { message: 'رفضت الخدمة هذا الطلب. مادتك كما هي — أعد المحاولة، وإن تكرر فجرّب مادة أقل.', detail: raw } }, retryable: false };
   }
   /* Anthropic's own reply is {content:[{type:'text',text}],stop_reason}: keep only
      what the page reads, so nothing else from the provider is passed along */
@@ -158,33 +158,33 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
   if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(thinkingOff));
 
   if (out.status === 0) {
-    return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: true };
+    return { status: 504, body: { error: { message: 'الخدمة بطيئة الآن. أعد المحاولة بعد قليل.' } }, retryable: true };
   }
   const data = out.data || {};
 
   if (out.status === 429) {
     return {
       status: 429,
-      body: { error: { message: 'الخدمة مزدحمة دلوقتي (حد مجاني محدود). استنى نص دقيقة وجرّب تاني.' } },
+      body: { error: { message: 'الخدمة مزدحمة الآن (حد مجاني محدود). انتظر نصف دقيقة وأعد المحاولة.' } },
       retryable: false,
     };
   }
   if (out.status === 401 || out.status === 403) {
-    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
+    return { status: 500, body: { error: { message: 'مفتاح الخدمة غير مقبول على الخادم.' } }, retryable: false };
   }
   if (out.status === 400 && /API[_ ]key not valid|API_KEY_INVALID/i.test((data.error && data.error.message) || '')) {
-    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
+    return { status: 500, body: { error: { message: 'مفتاح الخدمة غير مقبول على الخادم.' } }, retryable: false };
   }
   if (out.status >= 500) {
     return {
       status: 503,
-      body: { error: { message: 'الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.' } },
+      body: { error: { message: 'الخدمة مشغولة الآن. أعد المحاولة بعد قليل.' } },
       retryable: true,
     };
   }
   if (out.status >= 400) {
     const raw = (data.error && data.error.message) || ('HTTP ' + out.status);
-    return { status: 422, body: { error: { message: 'الخدمة رفضت الطلب ده. مادتك زي ما هي — جرّب تاني، ولو كرر جرّب مادة أقل.', detail: raw } }, retryable: false };
+    return { status: 422, body: { error: { message: 'رفضت الخدمة هذا الطلب. مادتك كما هي — أعد المحاولة، وإن تكرر فجرّب مادة أقل.', detail: raw } }, retryable: false };
   }
 
   const cand = data.candidates && data.candidates[0];
@@ -195,8 +195,8 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
       body: {
         error: {
           message: blocked
-            ? 'المحتوى اترفض من الموديل. جرّب نص تاني أو قسّمه.'
-            : 'مفيش رد من الموديل. جرّب تاني.',
+            ? 'رفض النموذج المحتوى. جرّب نصًا آخر أو قسّمه.'
+            : 'لا رد من النموذج. أعد المحاولة.',
         },
       },
       retryable: false,
@@ -245,17 +245,17 @@ async function transcribeAudio(apiKey, mime, data) {
   // one bounded retry on a transport failure or a 5xx, same body as the first try
   if (out.status === 0 || out.status >= 500) out = await postJson(url, headers, body(thinkingOff));
   if (out.status === 0) {
-    return { status: 504, body: { error: { message: 'التفريغ خد وقت أطول من المسموح. جرّب تسجيل أقصر.' } } };
+    return { status: 504, body: { error: { message: 'استغرق التفريغ وقتًا أطول من المسموح. جرّب تسجيلًا أقصر.' } } };
   }
   const d = out.data || {};
   if (out.status === 429) {
     return {
       status: 429,
-      body: { error: { message: 'الخدمة مزدحمة دلوقتي (حد مجاني محدود). استنى نص دقيقة وجرّب تاني.' } },
+      body: { error: { message: 'الخدمة مزدحمة الآن (حد مجاني محدود). انتظر نصف دقيقة وأعد المحاولة.' } },
     };
   }
   if (out.status === 401 || out.status === 403) {
-    return { status: 500, body: { error: { message: 'مفتاح الخدمة مش مقبول على السيرفر.' } } };
+    return { status: 500, body: { error: { message: 'مفتاح الخدمة غير مقبول على الخادم.' } } };
   }
   if (out.status >= 400 && out.status < 500) {
     /* Gemini could not use the clip at all (silence, or a recording with no
@@ -288,7 +288,7 @@ module.exports = async function handler(req, res) {
     return send(
       res,
       429,
-      { error: { message: 'الطلبات كتير من نفس الجهاز. استنى شوية وجرّب تاني.' } },
+      { error: { message: 'الطلبات كتير من نفس الجهاز. انتظر قليلًا وأعد المحاولة.' } },
       { 'retry-after': String(verdict.retryAfter) }
     );
   }
@@ -310,7 +310,7 @@ module.exports = async function handler(req, res) {
 
   let headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';
   if (headerKey && (headerKey.length > 300 || !/^[\x21-\x7e]+$/.test(headerKey))) {
-    return send(res, 400, { error: { message: 'شكل مفتاح Anthropic مش مظبوط. راجعه في «إعدادات متقدمة».' } });
+    return send(res, 400, { error: { message: 'صيغة مفتاح Anthropic غير صحيحة. راجعه في «إعدادات متقدمة».' } });
   }
   const anthropicKey = headerKey || process.env.ANTHROPIC_API_KEY || '';
   const geminiKey = process.env.GEMINI_API_KEY || '';
@@ -322,13 +322,13 @@ module.exports = async function handler(req, res) {
     const mime = rawMime.split(';')[0].trim(); /* audio/webm;codecs=opus -> audio/webm */
     const data = typeof audio.data === 'string' ? audio.data.replace(/\s+/g, '') : '';
     if (!/^audio\/[a-z0-9.+-]+$/.test(mime)) {
-      return send(res, 400, { error: { message: 'التسجيل مش بصيغة صوت معروفة.' } });
+      return send(res, 400, { error: { message: 'التسجيل ليس بصيغة صوت معروفة.' } });
     }
     if (!data) {
-      return send(res, 400, { error: { message: 'مفيش صوت في الطلب.' } });
+      return send(res, 400, { error: { message: 'لا صوت في الطلب.' } });
     }
     if (data.length > MAX_AUDIO_B64 || !/^[A-Za-z0-9+/=]+$/.test(data)) {
-      return send(res, 413, { error: { message: 'التسجيل طويل أوي. سجّل أقل من دقيقة وجرّب تاني.' } });
+      return send(res, 413, { error: { message: 'التسجيل طويل جدًا. سجّل أقل من دقيقة وأعد المحاولة.' } });
     }
     if (!geminiKey) {
       return send(res, 500, { error: { message: 'التفريغ محتاج مفتاح Gemini على السيرفر.' } });
@@ -339,10 +339,10 @@ module.exports = async function handler(req, res) {
 
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   if (!prompt.trim()) {
-    return send(res, 400, { error: { message: 'مفيش محتوى في الطلب.' } });
+    return send(res, 400, { error: { message: 'لا محتوى في الطلب.' } });
   }
   if (prompt.length > MAX_PROMPT_CHARS) {
-    return send(res, 413, { error: { message: 'المحتوى أطول من الحد المسموح. قسّمه وجرّب تاني.' } });
+    return send(res, 413, { error: { message: 'المحتوى أطول من الحد المسموح. قسّمه وأعد المحاولة.' } });
   }
 
   const asked = Number(body.max_tokens);
@@ -359,7 +359,7 @@ module.exports = async function handler(req, res) {
       out = await callGemini(geminiKey, GEMINI_FALLBACK_MODEL, prompt, maxTokens);
     }
   } else {
-    return send(res, 500, { error: { message: 'مفتاح الخدمة مش متظبط على السيرفر.' } });
+    return send(res, 500, { error: { message: 'مفتاح الخدمة غير مُهيَّأ على الخادم.' } });
   }
   return send(res, out.status, out.body);
 };

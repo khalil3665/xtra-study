@@ -19,7 +19,7 @@ function part(req) {
 
 async function login(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!owner.ready()) return send(res, 503, { error: { message: 'الصفحة دي مش متظبطة على السيرفر لسه.' } });
+  if (!owner.ready()) return send(res, 503, { error: { message: 'هذه الصفحة غير مُهيَّأة على الخادم بعد.' } });
 
   const ip = owner.clientIp(req);
   if (owner.locked(ip)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق.' } });
@@ -27,7 +27,7 @@ async function login(req, res) {
   const body = readBody(req);
   if (!owner.checkKey(body && body.key)) {
     owner.noteFail(ip);
-    return send(res, 401, { error: { message: 'المفتاح مش صح.' } });
+    return send(res, 401, { error: { message: 'المفتاح غير صحيح.' } });
   }
 
   const got = owner.issue();
@@ -48,7 +48,7 @@ async function list(req, res) {
   try {
     out = await visits.listVisits();
   } catch (e) {
-    return send(res, 502, { error: { message: 'مش قادر أقرأ الزيارات دلوقتي.' } });
+    return send(res, 502, { error: { message: 'تعذّرت قراءة الزيارات الآن.' } });
   }
   return send(res, 200, out);
 }

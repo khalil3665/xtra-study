@@ -42,9 +42,9 @@
     if (workers || cachesGone) {
       msg = '<span class="ok">تم.</span> اتشال ' + workers + ' service worker و' + cachesGone + ' كاش.';
     } else if (failed) {
-      msg = '<span class="warn">المتصفح رفض العملية.</span> جرّب تقفل التاب وتفتحه، أو امسح بيانات الموقع من إعدادات المتصفح.';
+      msg = '<span class="warn">المتصفح رفض العملية.</span> أغلق التبويب وافتحه، أو احذف بيانات الموقع من إعدادات المتصفح.';
     } else {
-      msg = 'مفيش نسخة محفوظة على الجهاز أصلاً، فمفيش حاجة تتشال.';
+      msg = 'لا نسخة محفوظة على الجهاز أصلًا، فلا شيء يُحذف.';
     }
     log.innerHTML = msg;
   }
