@@ -2967,21 +2967,44 @@ function normQ(q){
 }
 async function buildExam(t,counts,diff,onProgress){
  const {parts,sampled}=plan(t);
- const n=parts.length,all=[];
+ const n=parts.length,all=[],seenQ=new Set();
+ /* one ask per part, and the option of one top-up ask afterwards. A question that
+    is already in the exam is never added twice, whichever part or call it came from. */
+ const qKey=q=>String(q||'').replace(/\s+/g,' ').trim().toLowerCase();
+ const askPart=async(i,want,avoid)=>{
+  const tf=want.tf,mc=want.mc,es=want.es;
+  if(tf+mc+es<1)return 0;
+  const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
+  const avoidNote=(avoid&&avoid.length)?' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '):'';
+  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
+  let added=0;
+  arr(r.questions).forEach(q=>{const nq=normQ(q);if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
+  return added;
+ };
  for(let i=0;i<n;i++){
   const tf=Math.ceil(counts.tf/n),mc=Math.ceil(counts.mc/n),es=Math.ceil(counts.es/n);
   if(tf+mc+es<1)continue;
   onProgress('جاري إنشاء الامتحان'+(n>1?' — جزء '+(i+1)+' من '+n:'')+'...',i,n);
-  const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
-  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
-  arr(r.questions).forEach(q=>{const nq=normQ(q);if(nq){nq.part=i;all.push(nq)}});
+  await askPart(i,{tf:tf,mc:mc,es:es},null);
  }
  const take=(type,limit)=>{ /* سؤال من كل جزء بالدور */
   const g=[];all.filter(q=>q.type===type).forEach(q=>(g[q.part]=g[q.part]||[]).push(q));
   const lists=g.filter(Boolean),out=[];
   for(let k=0;out.length<limit&&lists.some(l=>k<l.length);k++)lists.forEach(l=>{if(k<l.length&&out.length<limit)out.push(l[k])});
   return out};
- const questions=[...take('tf',counts.tf),...take('mcq',counts.mc),...take('essay',counts.es)];
+ let questions=[...take('tf',counts.tf),...take('mcq',counts.mc),...take('essay',counts.es)];
+ /* the model sometimes hands back fewer of a type than asked. Two of three live
+    runs came back with no multiple choice at all, and the student was quietly
+    given an exam without it. One top-up ask for exactly what is missing, never a
+    loop: if it still comes back short, the exam is whatever it actually has and
+    the screen says so. */
+ const have={tf:questions.filter(q=>q.type==='tf').length,mcq:questions.filter(q=>q.type==='mcq').length,essay:questions.filter(q=>q.type==='essay').length};
+ const need={tf:Math.max(0,counts.tf-have.tf),mcq:Math.max(0,counts.mc-have.mcq),essay:Math.max(0,counts.es-have.essay)};
+ if(need.tf+need.mcq+need.essay>0){
+  onProgress('بكمّل الأسئلة الناقصة...',n,n);
+  try{await askPart(0,{tf:need.tf,mc:need.mcq,es:need.essay},questions.map(q=>q.q))}catch(_){}
+  questions=[...take('tf',counts.tf),...take('mcq',counts.mc),...take('essay',counts.es)];
+ }
  if(!questions.length)throw new Error('مفيش أسئلة رجعت من المادة. جرّب تاني');
  return{questions,sampled}}
 
