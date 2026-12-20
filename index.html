@@ -1902,8 +1902,14 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .librow:last-child{border-bottom:0}
 .libmain{flex:1;min-width:0}
 .libmain b{display:block;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.libmain .small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.libmain .small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;max-width:100%}
 body .libmain .small span{white-space:nowrap}
+body .libmain .small .libsep{color:var(--mute);opacity:.75;padding:0 3px}
+/* the row you are inside is marked on the row itself, so the marker costs the meta
+   line no width and nothing has to be cut to make room for it */
+body .librow.cur{border-inline-start:3px solid var(--brand);padding-inline-start:10px;background:linear-gradient(90deg,transparent,rgba(120,80,255,.06))}
+body .librow.cur .libmain b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+ background:var(--brand);margin-inline-end:6px;vertical-align:middle}
 .libacts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .libacts .btn{min-height:44px;padding:0 14px;font-size:13px;margin:0}
 .libempty{padding:12px 0;margin:0;color:var(--mute);font-size:13px;line-height:1.8}
@@ -6424,6 +6430,18 @@ window.XSCode=function(code,after){
    .replace(/\s+/g,' ').trim();
  }
  var undoState=null,undoTimer=null;
+ function fitMeta(meta,bits){
+  var n=bits.length;
+  function draw(k){
+   meta.replaceChildren();
+   for(var i=0;i<k;i++){
+    if(i){var sp=document.createElement('span');sp.className='libsep';sp.textContent='·';meta.appendChild(sp)}
+    var w=document.createElement('span');w.textContent=bits[i];meta.appendChild(w);
+   }
+  }
+  draw(n);
+  while(n>1&&meta.scrollWidth>meta.clientWidth+1){n--;draw(n)}
+ }
  function sorted(){
   var a=read();
   return a.map(function(it,i){return {it:it,i:i}}).sort(function(x,y){return (y.it.ts||0)-(x.it.ts||0)});
@@ -6444,15 +6462,16 @@ window.XSCode=function(code,after){
   box.appendChild(head);box.appendChild(count);box.appendChild(undo);box.appendChild(list);
 
   function rowFor(it){
-   var row=document.createElement('div');row.className='librow';
+   var row=document.createElement('div');row.className='librow'+(it.id===curId()?' cur':'');
    var main=document.createElement('div');main.className='libmain';
    var t=document.createElement('b');t.textContent=it.title||T('شغل جديد','New work');
    var meta=document.createElement('span');meta.className='small';
    var bits=[stamp(it.ts)];
    if(it.sum)bits.push(T('ملخص','Summary'));
    if(it.exam&&it.exam.qs)bits.push(T('امتحان','Exam')+' ('+it.exam.qs.length+')');
-   if(it.id===curId())bits.push(T('الشغل الحالي','current'));
-   bits.forEach(function(b,i){if(i)meta.appendChild(document.createTextNode(' · '));meta.appendChild(document.createTextNode(b))});
+   /* the meta keeps whole tokens: it drops from the tail until it fits, so a count
+      never loses its number and a word is never cut in half */
+   meta.__bits=bits;fitMeta(meta,bits);
    main.appendChild(t);main.appendChild(meta);
    var acts=document.createElement('div');acts.className='libacts';
    var open=document.createElement('button');open.type='button';open.className='btn ghost';open.textContent=T('افتح','Open');
@@ -6509,11 +6528,18 @@ window.XSCode=function(code,after){
     n.textContent=T('مفيش ملخص بالاسم ده. جرّب كلمة أقل.','No summary matches that. Try a shorter word.');
     list.appendChild(n);return;
    }
-   rows.forEach(function(x){list.appendChild(rowFor(x.it))});
+   rows.forEach(function(x){var row=rowFor(x.it);list.appendChild(row);var mm=row.querySelector('.small');if(mm&&mm.__bits)fitMeta(mm,mm.__bits)});
   }
   inp.addEventListener('input',render);
   inp.addEventListener('keydown',function(e){if(e.key==='Escape'){inp.value='';render()}});
   try{render();paintUndo()}catch(err){window.__libErr=String((err&&err.stack)||err);throw err}
+  /* the sheet is still hidden while it is being built, so widths read as zero.
+     fit the meta again once it is on screen, and once more after the fonts land. */
+  function refit(){
+   try{[].slice.call(list.querySelectorAll('.small')).forEach(function(m){if(m.__bits)fitMeta(m,m.__bits)})}catch(_){}
+  }
+  setTimeout(refit,60);setTimeout(refit,220);
+  if(document.fonts&&document.fonts.ready)try{document.fonts.ready.then(refit)}catch(_){}
  }
  function openLib(){
   window.XSSheet.open({
