@@ -3712,12 +3712,12 @@ function arFix(t){
     isolated so the sign stays on the number wherever it lands in the line. */
  s=s.replace(/(^|[\s،؛:.()«"'])([+\-\u2212]\d+(?:[.,]\d+)?)(?=$|[\s،؛:.()»"!؟])/g,
   function(m,pre,num){return pre+'\u2066'+num+'\u2069'});
- /* some sources hand the sign the wrong way round ("70-" instead of "-70").
-    Put the sign back in front of its number, then isolate it. Ranges such as
-    10-12 and hyphenated words are untouched because the sign must be followed
-    by a space, punctuation or the end of the line. */
- s=s.replace(/(^|[\s،؛:.()«"'])(\d+(?:[.,]\d+)?)([+\-\u2212])(?=$|[\s،؛:.()»"!؟])/g,
-  function(m,pre,num,sign){return pre+'\u2066'+sign+num+'\u2069'});
+ /* A trailing sign is not the same thing as a leading one: "18+" means
+    eighteen and over, and moving the sign in front turns it into a different
+    claim about the material. Nothing here moves a sign that arrived after its
+    number; the characters stay exactly as they came. Only a sign that arrived
+    in front is isolated, so the line draws it on the number instead of handing
+    it to the neighbouring word. */
  s=s.replace(/ +/g,' ').trim();
  return s;
 }
