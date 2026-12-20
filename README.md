@@ -66,6 +66,14 @@ GEMINI_API_KEY=... GEMINI_MODEL=gemini-3.5-flash-lite node tools/verify-model.js
 - التخزين: Redis عبر REST (`KV_REST_API_URL` + `KV_REST_API_TOKEN`، أو `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`)، أو ريبو GitHub خاص (`GH_DATA_TOKEN` + `GH_DATA_REPO`) لو مفيش Redis. الحسابات والجلسات والدرجات والزيارات كلها على نفس المخزن. المشروع الحالي شغّال على GitHub.
 - متغيرات البيئة: `PI_NETWORK_API_KEY` (سري)، `PAYWALL_ENABLED` (`true`/`false`)، `PI_SANDBOX` (الافتراضي Testnet؛ اكتب `false` صراحةً عشان تشغّل Mainnet).
 
+## تطبيق أندرويد
+
+- **الحزمة:** `com.xtrastudy.app`، النسخة `1.0.0` (versionCode 1)، مبنية من الرابط الحيّ `https://xtra-study.vercel.app` كـTrusted Web Activity، يعني نفس الموقع في نافذة من غير شريط متصفح.
+- **الربط:** `/.well-known/assetlinks.json` فيه بصمة شهادة التوقيع. من غير الملف ده أندرويد بيعرض شريط المتصفح جوه التطبيق. البصمة: `93:43:FE:9C:0D:2C:C3:F8:D1:BB:C0:EF:EE:66:28:44:83:14:0A:E3:F8:F5:06:E8:1A:0E:A4:41:84:A2:31:82`
+- **مفتاح التوقيع:** الـkeystore نفسه (base64) في متغيّر بيئة مشفّر على Vercel اسمه `ANDROID_KEYSTORE_B64`، والـalias في `ANDROID_KEYSTORE_ALIAS`. كلمة سر الـkeystore في الـVault باسم «XTRA STUDY Android signing passwords». **مش في الريبو ولا في الشات.** ضياعه يعني إن التطبيق ما ينفعش يتحدّث تاني.
+- **تحديث التطبيق:** أي نسخة جديدة لازم توقّع بنفس الـkeystore وبرقم `versionCode` أكبر، وإلا أندرويد بيرفض التحديث.
+- **التحميل:** الملف APK بيتنزّل مباشرة (sideload). المستخدم لازم يسمح بالتثبيت من مصدر غير معروف مرة واحدة.
+
 ## تحديثات المراجعة
 
 - **الاختبار الذاتي:** `node tools/selftest.js` يشغّل الدوال الحقيقية على Redis وهمي بدون مفاتيح أو شبكة (حسابات، جلسات، امتحانات، دفع، أخطاء المزوّد). شغّله بعد أي تعديل في `api/` أو `lib/`.

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.xtrastudy.app",
+      "sha256_cert_fingerprints": ["93:43:FE:9C:0D:2C:C3:F8:D1:BB:C0:EF:EE:66:28:44:83:14:0A:E3:F8:F5:06:E8:1A:0E:A4:41:84:A2:31:82"]
+    }
+  }
+]
