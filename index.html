@@ -859,6 +859,8 @@ body .xr-pct{font-size:13px;font-weight:800;color:var(--brand)}
 body .xr-verdict{font-size:13.5px;font-weight:700;color:var(--ink2);margin-top:4px;max-width:34ch}
 body .xr-facts{font-size:12.5px;font-weight:700;color:var(--mute);margin-top:6px}
 body .xr-note{font-size:12px;font-weight:700;color:var(--mute);margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:38ch}
+body .xr-review{display:flex;flex-direction:column;gap:8px;margin:12px 0 6px}
+body .xr-review-line{font-size:12.5px;line-height:1.7;color:var(--ink2);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 body .xr-list{display:flex;flex-direction:column;gap:10px}
 body .xr-row{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--card);border-inline-start-width:4px}
 body .xr-row.ok{border-inline-start-color:#34d399}
@@ -6179,7 +6181,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    var misses=(typeof missedSections==='function')?missedSections():[];
    if(misses.length){
     var rv=h('div',{class:'xr-review'});
-    rv.append(h('div',{class:'xr-note'},T('راجع أخطاءك: أسئلة على ما أخطأت فيه فقط — '+misses.join(' · '),'Review your mistakes: questions on exactly what you missed — '+misses.join(' · '))));
+    rv.append(h('div',{class:'xr-review-line'},T('راجع أخطاءك: أسئلة على ما أخطأت فيه فقط — '+misses.join(' · '),'Review your mistakes: questions on exactly what you missed — '+misses.join(' · '))));
     rv.append(h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();var b=document.getElementById('goExam');if(b)b.click()}},T('راجع أخطاءك ('+misses.length+')','Review your mistakes ('+misses.length+')')));
     panel.append(rv);
    }
