@@ -37,6 +37,7 @@ function arg(name, fallback) {
 const URL_ = arg('url', 'https://xtra-study.vercel.app/');
 const PROFILE = arg('profile', path.join(os.tmpdir(), 'sw-proof-profile'));
 const OFFLINE = !!arg('offline', false);
+const KILL = !!arg('kill', false);
 const CHROME = arg('chrome', '/usr/bin/google-chrome');
 const WAIT = Number(arg('wait', 12000));
 
@@ -161,6 +162,21 @@ function readVersion(win) {
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, S);
   }
 
+  let kill = null;
+  if (KILL) {
+    // The escape hatch, on this same device: /kill-sw.html must remove the worker
+    // and every cache without index.html being involved.
+    const killUrl = new URL('/kill-sw.html', URL_).toString();
+    await send('Page.navigate', { url: killUrl }, S);
+    await sleep(2500);
+    kill = await evaluate(`(async () => {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      const keys = await caches.keys();
+      return { url: location.pathname, regs: regs.length, keys: keys,
+        log: (document.getElementById('log') || {}).textContent || '' };
+    })()`);
+  }
+
   const oldKeys = (before && before.keys) || [];
   const newKeys = (after && after.keys) || [];
   const verdict = {
@@ -169,6 +185,7 @@ function readVersion(win) {
     before: before,
     after: after,
     offline: offline,
+    kill: kill,
     replaced: !!(after && after.version && (!before || before.version !== after.version)) ||
       (oldKeys.length > 0 && newKeys.length > 0 && oldKeys.join() !== newKeys.join()),
     // any cache that the old device had and the new worker should have thrown away
