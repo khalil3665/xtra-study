@@ -3751,8 +3751,20 @@ function chatUI(M,note){
   w.classList.remove('err');w.textContent='...';
   workOn(send,'بيبعت…','Sending…');
   try{
-   const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500);
-   w.textContent=a;speak(w,a);hist.push({r:'الطالب',t:q},{r:'المرشد',t:a});if(hist.length>12)hist.splice(0,2);
+   const secs=((summary&&summary.sections)||[]).map(x=>String(x.heading||'')).filter(Boolean);
+   const secList=secs.length?('\n\nأقسام ملخص الطالب:\n- '+secs.join('\n- ')):'';
+   const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500);
+   /* the app only shows a section name that really exists in his own summary, so a
+      citation can never be something the model made up */
+   let said='',body=a;
+   const m=a.match(/^\s*القسم\s*:\s*(.+?)\s*\n/);
+   if(m){said=m[1].trim();body=a.slice(m[0].length).trim()}
+   const hit=said?secs.filter(x=>x===said||x.indexOf(said)>=0||said.indexOf(x)>=0)[0]:null;
+   w.textContent='';
+   if(hit)w.append(h('div',{class:'small',style:'opacity:.8;margin-bottom:4px'},'من قسم: '+hit));
+   else if(said)w.append(h('div',{class:'small',style:'opacity:.8;margin-bottom:4px'},'مش لاقي القسم ده في ملخصك، فخد بالك إن الرد مش مربوط بقسم.'));
+   w.append(document.createTextNode(body));
+   const shown=w.textContent;speak(w,shown);hist.push({r:'الطالب',t:q},{r:'المرشد',t:shown});if(hist.length>12)hist.splice(0,2);
   }catch(e){
    /* the question is still on screen, so one tap asks it again */
    w.classList.add('err');
