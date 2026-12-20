@@ -3979,6 +3979,9 @@ function wipeWork(){
  function setScreen(on){
   const auth=document.getElementById('auth');
   if(auth)auth.classList.toggle('hide',!on);
+  /* the account screen is not a working screen: the hero comes back in full so
+     the Pi call to action is on screen next to the email form */
+  if(on){try{document.body.classList.remove('work')}catch(_){}}
   const nav=document.querySelector('nav.steps'); if(nav)nav.classList.toggle('hide',!!on);
   if(on){
    ['up','sum','exam','mentor'].forEach(i=>{const el=document.getElementById(i); if(el)el.classList.add('hide')});
