@@ -1902,7 +1902,8 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .librow:last-child{border-bottom:0}
 .libmain{flex:1;min-width:0}
 .libmain b{display:block;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.libmain .small{display:block;margin-top:2px}
+.libmain .small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body .libmain .small span{white-space:nowrap}
 .libacts{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .libacts .btn{min-height:44px;padding:0 14px;font-size:13px;margin:0}
 .libempty{padding:12px 0;margin:0;color:var(--mute);font-size:13px;line-height:1.8}
@@ -2335,7 +2336,11 @@ $('#clearKey').addEventListener('click',e=>{e.preventDefault();localStorage.remo
 
 /* ---------- شريط التقدم والوقت ---------- */
 const TX=(ar,en)=>typeof PT==='function'?PT(ar,en):ar;
-function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return (m?m+TX(' د ',' min '):'')+x+TX(' ث',' s')}
+/* Arabic-Indic digits are the app's place for a date and a time; anything that
+   counts, scores or numbers a step stays Latin. One helper, one direction. */
+const AR_DS=['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
+function arNum(v){return String(v).replace(/[0-9]/g,function(d){return AR_DS[+d]})}
+function fmtDur(sec){const m=Math.floor(sec/60),x=Math.floor(sec%60);return arNum((m?m+TX(' د ',' min '):'')+x+TX(' ث',' s'))}
 function progressBox(anchorId){
  const anchor=$('#'+anchorId),id=anchorId+'-prog';
  const old=document.getElementById(id);if(old){clearInterval(old._timer);old.remove()}
@@ -3756,7 +3761,7 @@ function polishDeep(o){
 }
 function escHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 const AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-function arDate(d){const x=d||new Date();return x.getDate()+' '+AR_MONTHS[x.getMonth()]+' '+x.getFullYear()}
+function arDate(d){const x=d||new Date();return arNum(x.getDate()+' '+AR_MONTHS[x.getMonth()]+' '+x.getFullYear())}
 function todayAr(){return arDate(new Date())}
 
 const PAGE_CSS=`#printRoot{display:none}
@@ -3880,7 +3885,7 @@ function buildDoc(kind,withKey){
  return {label:built.label,pages:paginateBlocks(built.blocks)};
 }
 function pagesHtml(doc){
- return doc.pages.map((pg,i)=>'<section class="page"><div class="pbody">'+pg.join('')+'</div><div class="pfoot"><span>'+escHtml(doc.label)+'</span><span>صفحة '+(i+1)+' من '+doc.pages.length+'</span></div></section>').join('');
+ return doc.pages.map((pg,i)=>'<section class="page"><div class="pbody">'+pg.join('')+'</div><div class="pfoot"><span>'+escHtml(doc.label)+'</span><span>'+arNum('صفحة '+(i+1)+' من '+doc.pages.length)+'</span></div></section>').join('');
 }
 function printKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
@@ -6069,8 +6074,8 @@ async function dlPdfGo(kind,withKey){
   var card=el('div','card');
   titleEl=el('h2');titleEl.id='xsSheetTitle';
   subEl=el('p','small');subEl.id='xsSheetSub';
-  card.appendChild(titleEl);card.appendChild(subEl);card.appendChild(bodyEl);
-  sheet.appendChild(grab);sheet.appendChild(x);sheet.appendChild(card);
+  var head=el('div','sheet-head');head.appendChild(titleEl);head.appendChild(x);card.appendChild(head);card.appendChild(subEl);card.appendChild(bodyEl);
+  sheet.appendChild(grab);sheet.appendChild(card);
   wrap.appendChild(sheet);document.body.appendChild(wrap);
   x.onclick=close;
   wrap.addEventListener('click',function(e){if(e.target===wrap)close()});
@@ -6447,7 +6452,7 @@ window.XSCode=function(code,after){
    if(it.sum)bits.push(T('ملخص','Summary'));
    if(it.exam&&it.exam.qs)bits.push(T('امتحان','Exam')+' ('+it.exam.qs.length+')');
    if(it.id===curId())bits.push(T('الشغل الحالي','current'));
-   meta.textContent=bits.join(' · ');
+   bits.forEach(function(b,i){if(i)meta.appendChild(document.createTextNode(' · '));meta.appendChild(document.createTextNode(b))});
    main.appendChild(t);main.appendChild(meta);
    var acts=document.createElement('div');acts.className='libacts';
    var open=document.createElement('button');open.type='button';open.className='btn ghost';open.textContent=T('افتح','Open');
