@@ -2878,21 +2878,38 @@ async function summarize(t,style,onProgress){
   let got=await askOne(rangeNote);
   let st=anchorStats(got.secs.map(s=>s.heading),hints);
   let retried=false;
-  /* a part that comes back as generic buckets is retried once with its own section
-     list spelled out. One retry, never a loop. */
-  if(hints.length>=2&&st.total&&st.ok<Math.ceil(st.total*0.5)){
-   retried=true;
-   onProgress('بربط الجزء '+(i+1)+' بأقسامه...',i,n);
-   try{
-    const again=await askOne(rangeNote+retryNote);
-    const st2=anchorStats(again.secs.map(s=>s.heading),hints);
-    if(st2.ok>=st.ok){got=again;st=st2}
-   }catch(_){}
+  const resps=[got.r];
+  const numsIn=()=>{
+   const set=[];
+   got.secs.forEach(s=>{const m=String(s.heading||'').match(/(\d{1,2})\s*\.\s*(\d{1,2})/);if(m)set.push(m[1]+'.'+m[2])});
+   return set;
+  };
+  const partNums=hints.map(h=>String(h).split(/\s+/)[0]);
+  /* A long part can come back summarized only as far as the model got: on the
+     twelve-chapter PDF it covered sections 1.1 to 7.2 of a part holding 34 of
+     them and stopped. So the repair asks for the sections that are actually
+     missing, once, and adds them. It never replaces what already came back. */
+  if(hints.length>=2){
+   const missing=partNums.filter(x=>numsIn().indexOf(x)<0);
+   const thin=st.total&&st.ok<Math.ceil(st.total*0.5);
+   if(thin||missing.length>=Math.ceil(partNums.length*0.3)){
+    retried=true;
+    onProgress('بكمّل الأقسام الناقصة — جزء '+(i+1)+' من '+n+'...',i,n);
+    try{
+     const extra=' الأقسام دي في الجزء ده وملخصك ما غطاهاش: '+missing.slice(0,24).join(' · ')+'. لخّص كل واحد منها في قسم لوحده بنفس الرقم والاسم، وما تعيدش الأقسام اللي لخصتها.';
+     const again=await askOne(rangeNote+extra);
+     const seenH=new Set(got.secs.map(x=>x.heading));
+     again.secs.forEach(x=>{if(!seenH.has(x.heading))got.secs.push(x)});
+     resps.push(again.r);
+     st=anchorStats(got.secs.map(x=>x.heading),hints);
+    }catch(_){}
+   }
   }
   partLog.push({part:i+1,hints:hints.length,anchored:st.ok,total:st.total,retried:retried});
-  const r=got.r;
-  if(!out.title&&r.title)out.title=String(r.title).trim();
-  if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
+  resps.forEach(r=>{
+   if(!out.title&&r.title)out.title=String(r.title).trim();
+   if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
+  });
   got.secs.forEach(s=>{
    const pts=arr(s.points);
    const k=(String(s.heading||'').trim()+'|'+String(pts[0]||'').trim()).toLowerCase();
@@ -2900,8 +2917,10 @@ async function summarize(t,style,onProgress){
    seenSec.add(k);
    out.sections.push({heading:s.heading,points:pts});
   });
-  arr(r.terms).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
-  arr(r.tips).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
+  resps.forEach(r=>{
+   arr(r.terms).forEach(x=>{const k=((x&&x.term)||'').trim().toLowerCase();if(k&&!seenTerm.has(k)){seenTerm.add(k);out.terms.push(x)}});
+   arr(r.tips).forEach(x=>{const k=((x||'')+'').trim().toLowerCase();if(k&&!seenTip.has(k)){seenTip.add(k);out.tips.push(x)}});
+  });
  }
  /* a long source is summarized in parts, and the model tends to title its answer
   «… (الجزء الأول)». That title then sits on top of a summary of the whole document,
