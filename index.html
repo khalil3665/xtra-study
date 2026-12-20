@@ -1919,6 +1919,23 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 .idxchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .idxchip.alt{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 32%,var(--line))!important}
 
+/* ---------- recent results on the result card ----------
+   The app kept only the last score, so a student could not see whether they are
+   getting better. The strip shows the last few attempts, the current one marked,
+   and the average under them. */
+.xr-hist{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.xr-hist-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.xr-hist-t{font-size:13px;font-weight:800;color:var(--ink2)}
+.xr-hist-avg{font-size:12.5px;font-weight:800;color:var(--brand)}
+.xr-hist-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.xr-hist-row::-webkit-scrollbar{display:none}
+.xr-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;
+ min-width:56px;padding:7px 10px;border-radius:11px;background:var(--card);border:1px solid var(--line)}
+.xr-chip b{font-size:15px;font-weight:800;color:var(--ink);line-height:1.1}
+.xr-chip span{font-size:10.5px;font-weight:700;color:var(--mute);white-space:nowrap}
+.xr-chip.now{border-color:color-mix(in srgb,var(--brand) 45%,var(--line));background:var(--brand-soft)}
+.xr-chip.now b{color:var(--brand)}
+
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -4282,7 +4299,29 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   try{var r=JSON.parse(localStorage.getItem(RESULT_KEY)||'null');return (r&&typeof r==='object'&&r.total)?r:null}catch(_){return null}
  }
  function saveLocal(r){
-  try{localStorage.setItem(RESULT_KEY,JSON.stringify(r))}catch(_){}
+  try{
+   if(!r||typeof r!=='object'){localStorage.setItem(RESULT_KEY,JSON.stringify(r));return}
+   /* the strip needs more than one score. Carry the earlier attempts forward,
+      and treat a repeat of the same score within ten minutes as the same attempt:
+      the app saves a result several times while the paper settles, and five copies
+      of one exam would read as five attempts. */
+   var prev=null;try{prev=JSON.parse(localStorage.getItem(RESULT_KEY)||'null')}catch(_){}
+   var hist=(prev&&Array.isArray(prev.history))?prev.history.slice():[];
+   if(!hist.length&&prev&&prev.at&&prev.total)hist.push({at:prev.at,score10:prev.score10,total:prev.total});
+   if(r.at&&r.total){
+    var last=hist[hist.length-1]||null;
+    var sameScore=!!last&&(+last.score10===+r.score10)&&(+last.total===+r.total);
+    var near=!!last&&(function(){try{return Math.abs(new Date(r.at).getTime()-new Date(last.at).getTime())<600000}catch(_){return false}})();
+    if(!(sameScore&&near))hist.push({at:r.at,score10:r.score10,total:r.total});
+   }
+   hist.sort(function(x,y){
+    var a=0,b=0;
+    try{a=new Date(x.at).getTime()||0;b=new Date(y.at).getTime()||0}catch(_){}
+    return a-b;
+   });
+   r.history=hist.slice(-10);
+   localStorage.setItem(RESULT_KEY,JSON.stringify(r));
+  }catch(_){}
  }
  /* الورقة بتتفتح على السيرفر أول ما الامتحان يظهر، والنتيجة بتتحسب هناك من
     الإجابات. الصفحة بتبعت إجابات بس، مش درجة. */
@@ -4396,6 +4435,29 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    head.append(h('div',{class:'xr-note'},T('المقالي اللي ما اتصححش بيتحسب صفر في الدرجة دي. صححه عشان الدرجة تطلع كاملة.','Essays that are not graded count as zero in this score. Grade them for the full score.')));
   }
   panel.append(head);
+
+  /* the last few attempts, the one on screen marked, so progress is visible */
+  try{
+   var histNow=(function(){try{var r=JSON.parse(localStorage.getItem(RESULT_KEY)||'null');return (r&&Array.isArray(r.history))?r.history:[]}catch(_){return[]}})();
+   if(histNow.length>=2){
+    var avg=histNow.reduce(function(sum,x){return sum+(+x.score10||0)},0)/histNow.length;
+    var en=(typeof LANG!=='undefined'&&LANG==='en');
+    var strip=h('div',{class:'xr-hist'});
+    strip.append(h('div',{class:'xr-hist-top'},
+      h('span',{class:'xr-hist-t'},T('آخر النتائج','Recent results')),
+      h('span',{class:'xr-hist-avg'},T('المتوسط ','Average ')+fmt10(Math.round(avg*10)/10)+' / 10')));
+    var nowAt=res.at||(histNow[histNow.length-1]||{}).at;
+    var hrow=h('div',{class:'xr-hist-row'});
+    histNow.slice(-6).forEach(function(x){
+      var when='';
+      try{when=new Date(x.at).toLocaleDateString(en?'en-GB':'ar-EG',{day:'numeric',month:'short'})}catch(_){when=''}
+      hrow.append(h('div',{class:'xr-chip'+(String(x.at)===String(res.at||nowAt)?' now':'')},
+        h('b',{dir:'ltr'},fmt10(+x.score10||0)),h('span',{},when)));
+    });
+    strip.append(hrow);
+    panel.append(strip);
+   }
+  }catch(_){}
 
   var list=h('div',{class:'xr-list'});
   res.rows.forEach(function(r){list.append(rowEl(r))});
@@ -4770,7 +4832,10 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    d:['ملخص مرتب بالمصطلحات وأهم النقاط، تقدر تنسخه أو تطبعه أو تحفظه للطباعة.','A tidy summary with key terms and the main points, ready to copy or print.']},
   {n:'3',
    t:['امتحن نفسك','Sit an exam'],
-   d:['امتحان صح/خطأ واختيار ومقالي، ودرجتك من 10 مع شرح لكل سؤال.','True/false, multiple-choice and essay questions, scored out of 10, with an explanation for each.']}
+   d:['امتحان صح/خطأ واختيار ومقالي، ودرجتك من 10 مع شرح لكل سؤال.','True/false, multiple-choice and essay questions, scored out of 10, with an explanation for each.']},
+  {n:'4',
+   t:['اسأل المرشدين','Ask the mentors'],
+   d:['خمسة مرشدين بيشتغلوا على مادتك: أسئلة، خطة مذاكرة، بطاقات مراجعة، حيل للحفظ، وأهم النقاط.','Five mentors work on your material: questions, a study plan, revision cards, memory tricks and the key points.']}
  ];
  function isEN(){return document.documentElement.lang==='en'}
  function T(a,b){return isEN()?b:a}
