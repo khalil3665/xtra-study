@@ -1961,6 +1961,9 @@ body.has-work .savedbar{position:sticky;top:calc(var(--navh,56px) + 8px);z-index
 /* the hero's upload button is the new-student action; a student who already has
    work gets the icons and the brand, not the invitation to start over */
 body.has-work #heroGo{display:none!important}
+/* a sticky line that covers a card's button is a bug even when it looks tidy:
+   every jump lands clear of the bar, and the bar itself never grows over a card */
+html{scroll-padding-top:calc(var(--navh,56px) + 84px)}
 /* one line at 320: the status, the library and clear, nothing that wraps */
 body.has-work .savedbar{flex-wrap:nowrap}
 body.has-work .savedbar .dot{display:none}
@@ -5315,13 +5318,12 @@ function wipeWork(){
   var card=h('div',{class:'card',id:'workOffer'});
   card.append(
    h('div',{class:'nd-top'},
-    h('h2',null,T('شغلك على الجهاز ده','Your work is on this device')),
-    h('button',{class:'nd-x',type:'button','aria-label':T('إخفاء','Hide'),onclick:function(){store('xs_offer_off','1');card.remove()}},'×')),
-   h('p',null,T('شغلك محفوظ هنا على الجهاز ده. الحساب بيربط اشتراكك بيك، وشغلك بيفضل على الجهاز ده — مش بيتنقل لوحده لجهاز تاني. لو مسحت بيانات المتصفح، شغلك بيروح معاها.',
-                'Your work is saved here on this device. An account ties your subscription to you; your work stays on this device and does not move to another one by itself. If you clear this browser, it goes with it.')),
+    h('h2',null,T('الحساب بيعمل إيه؟','What an account does'))),
+   h('p',null,T('بيربط اشتراكك بيك، وبيفتحلك حسابك من أي متصفح. شغلك نفسه — الملخصات والامتحانات — بيفضل على الجهاز ده، ولو مسحت بيانات المتصفح بيروح معاها.',
+                'It ties your subscription to you and opens your account from any browser. The work itself — summaries and exams — stays on this device, and clearing the browser takes it with it.')),
    h('div',{class:'nd-acts'},
     h('button',{class:'btn',type:'button',onclick:function(){try{openAuth()}catch(_){}}},T('اعمل حساب','Create an account')),
-    h('button',{class:'btn ghost',type:'button',onclick:function(){store('xs_offer_off','1');card.remove()}},T('مش دلوقتي','Not now'))));
+    h('button',{class:'btn ghost',type:'button',onclick:function(){try{localStorage.setItem('xs_offer_off','1')}catch(_){};card.remove();try{paintWorkOffer()}catch(_){}}},T('مش دلوقتي','Not now'))));
   var out=document.getElementById('sumOut');
   if(out&&out.parentNode===host)host.insertBefore(card,out);else host.appendChild(card);
  }
