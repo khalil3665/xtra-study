@@ -2334,7 +2334,12 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 })();</script>
 <script>
 const $=s=>document.querySelector(s);
-const MAXCHARS=120000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
+/* 120,000 characters in one part was more than the model would summarize: on the
+   twelve-chapter PDF a part holding 34 sections came back with the first 20 and
+   stopped, twice, even when asked for the rest by name. 60,000 keeps a part inside
+   what one answer actually covers, and a 129,000-character document still costs
+   three calls instead of two. */
+const MAXCHARS=60000, MAXCHUNKS=6, MODEL='claude-sonnet-5-5';
 function letters(){return LANG==='ar'?['أ','ب','ج','د']:['A','B','C','D']}
 let texts={},summary=null;
 /* a summary saved before the text polisher learned a rule would keep the old text
