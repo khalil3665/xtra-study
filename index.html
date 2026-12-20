@@ -5326,6 +5326,16 @@ function wipeWork(){
     h('button',{class:'btn ghost',type:'button',onclick:function(){try{localStorage.setItem('xs_offer_off','1')}catch(_){};card.remove();try{paintWorkOffer()}catch(_){}}},T('مش دلوقتي','Not now'))));
   var out=document.getElementById('sumOut');
   if(out&&out.parentNode===host)host.insertBefore(card,out);else host.appendChild(card);
+  /* the card lands at the top of the summary, which is exactly where the sticky
+     bar and the nav sit: it is nudged clear so its own title and buttons are
+     visible the moment it appears */
+  try{
+   var r=card.getBoundingClientRect();
+   var bar=document.getElementById('savedBar');
+   var navh=(document.querySelector('#nav')||{offsetHeight:0}).offsetHeight||0;
+   var limit=navh+(bar?bar.offsetHeight:0)+16;
+   if(r.top<limit)window.scrollBy(0,r.top-limit);
+  }catch(_){}
  }
  /* the summary is drawn more than once (first build, restore, language switch), so
     the offer follows the drawing instead of guessing when it is safe to appear */
