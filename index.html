@@ -3622,7 +3622,13 @@ $('#goExam').addEventListener('click',async()=>{
   bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
   setTimeout(function(){try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f)landOn(f)}catch(_){}},90);
- }catch(e){bar.fail();showGenError($('#emsg'),e,function(){$('#goExam').click()})}
+ }catch(e){
+  bar.fail();
+  /* the placeholder must not outlive the attempt: a card that keeps saying «building
+   the exam» after a failure is a lie on the screen */
+  try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f&&/بنجهّز الامتحان|Building the exam/.test(f.textContent||''))o.replaceChildren()}catch(_){}
+  showGenError($('#emsg'),e,function(){$('#goExam').click()})
+ }
  $('#goExam').disabled=false});
 
 /* ---------- what he got wrong, remembered ----------
