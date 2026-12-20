@@ -115,10 +115,18 @@ async function gradeEssay(key, q, text) {
   const headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
   const body = {
     contents: [{ role: 'user', parts: [{ text: gradePrompt(q, text) }] }],
-    generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+    /* 128, not 0: the 3.5 models reject a zero thinking budget outright, and a
+       rejected grade comes back as not-graded, which the page shows as a zero */
+    generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 128 } },
   };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await postJson(url, headers, body, GRADE_TIMEOUT_MS);
+    let out = await postJson(url, headers, body, GRADE_TIMEOUT_MS);
+    /* a model that will not take the thinking switch answers 400 with a generic
+       message: ask once more without it rather than scoring the essay as a zero */
+    if (out.status === 400) {
+      const plain = { contents: body.contents, generationConfig: { maxOutputTokens: 300, temperature: 0 } };
+      out = await postJson(url, headers, plain, GRADE_TIMEOUT_MS);
+    }
     if (out.status === 0 || out.status >= 500) continue;
     if (out.status !== 200) return null;
     const cand = out.data && out.data.candidates && out.data.candidates[0];
