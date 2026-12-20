@@ -2018,6 +2018,17 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 .sheet details[open] summary::before{transform:rotate(90deg)}
 .sheet details[open] summary{margin-bottom:12px}
 
+/* ---------- the hero pills on a narrow screen ----------
+   At 320 the three pills took one row each. The format list gets a row of its own
+   and the other two share one, which keeps every label whole at a size still worth
+   reading. */
+@media(max-width:359px){
+ .hero .pills{display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important}
+ .hero .pills .pill{justify-content:center;text-align:center;min-width:0;
+  font-size:11px;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .hero .pills .pill:first-child{grid-column:1/-1}
+}
+
 /* ---------- the mentor cards: icon and title on one line ----------
    The icon sat in the far corner of every card, away from the title it belongs to,
    so each card read as two unrelated pieces. Icon and title share a line now, and
