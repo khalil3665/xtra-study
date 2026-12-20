@@ -1954,6 +1954,10 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
    below the fold at 320, so they step aside while he has work to come back to. */
 body.has-work #onboard,
 body.has-work #nudge{display:none!important}
+/* the saved-work line is the door to his library, so it stays on screen while he
+   reads instead of scrolling away with the first paragraph */
+body.has-work .savedbar{position:sticky;top:calc(var(--navh,56px) + 8px);z-index:19;
+ background:var(--card);box-shadow:var(--shadow-sm)}
 
 /* ---------- the summary index ----------
    A long summary needs a way in that is not scrolling. The chips carry the same
