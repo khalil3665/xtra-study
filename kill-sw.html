@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>إزالة الكاش — XTRA STUDY</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{color-scheme:light}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:#f4f3fb;color:#241f3d;font:16px/1.7 -apple-system,"Segoe UI",system-ui,sans-serif;padding:24px}
+  .card{background:#fff;border-radius:20px;padding:24px;max-width:420px;width:100%;
+        box-shadow:0 18px 44px rgba(36,31,61,.12)}
+  h1{font-size:20px;margin:0 0 8px}
+  p{margin:0 0 14px;color:#5a5478;font-size:14.5px}
+  ul{margin:0 0 18px;padding-inline-start:20px;font-size:14.5px;color:#5a5478}
+  li{margin:4px 0}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f1eefc;border-radius:6px;padding:1px 5px;direction:ltr;display:inline-block}
+  a.btn{display:block;text-align:center;text-decoration:none;background:#5b46d6;color:#fff;border-radius:14px;
+        padding:13px 16px;font-weight:600}
+  .ok{color:#1d7a4c}.warn{color:#a8410f}
+  #log{font-size:14px;margin:0 0 14px}
+</style>
+<div class="card">
+  <h1>إزالة الكاش</h1>
+  <p>الصفحة دي بتشيل نسخة التطبيق المحفوظة على الجهاز (service worker + الكاش) وتفتح التطبيق من الشبكة.
+     بتشتغل حتى لو الصفحة الرئيسية نفسها بايظة، لأنها ملف مستقل.</p>
+  <div id="log">بتشتغل…</div>
+  <ul>
+    <li>لو الأرقام مش صفر، يعني كان في نسخة قديمة متشالة.</li>
+    <li>مفيش حاجة من شغلك بتتمسح: الملخصات والامتحانات والدرجات في حسابك على السيرفر، وإعدادات الجهاز في <code>localStorage</code>.</li>
+    <li>افتح <code>/kill-sw.html</code> مباشرة لو الصفحة الرئيسية مش بتفتح.</li>
+  </ul>
+  <a class="btn" href="/" id="go">افتح التطبيق</a>
+</div>
+<script>
+(function () {
+  var log = document.getElementById('log');
+  var go = document.getElementById('go');
+  var workers = 0, cachesGone = 0, failed = 0;
+  function finish() {
+    var msg;
+    if (workers || cachesGone) {
+      msg = '<span class="ok">تم.</span> اتشال ' + workers + ' service worker و' + cachesGone + ' كاش.';
+    } else if (failed) {
+      msg = '<span class="warn">المتصفح رفض العملية.</span> جرّب تقفل التاب وتفتحه، أو امسح بيانات الموقع من إعدادات المتصفح.';
+    } else {
+      msg = 'مفيش نسخة محفوظة على الجهاز أصلاً، فمفيش حاجة تتشال.';
+    }
+    log.innerHTML = msg;
+  }
+  var jobs = [];
+  if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+    jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+      return Promise.all(regs.map(function (r) {
+        return r.unregister().then(function (ok) { if (ok) workers++; }).catch(function () { failed++; });
+      }));
+    }).catch(function () { failed++; }));
+  }
+  if (window.caches && caches.keys) {
+    jobs.push(caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) {
+        return caches.delete(k).then(function (ok) { if (ok) cachesGone++; }).catch(function () { failed++; });
+      }));
+    }).catch(function () { failed++; }));
+  }
+  Promise.all(jobs).then(finish, finish);
+})();
+</script>
+</html>

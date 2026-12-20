@@ -7970,6 +7970,18 @@ window.XSCode=function(code,after){
  });
 })();
 </script>
+<script>
+/* ---- offline: a service worker whose cache is only a fallback. The page is
+   always fetched from the network first, so a new deploy is what a student
+   sees; the cache answers only when the network is gone. updateViaCache:'none'
+   stops the browser trusting its own HTTP cache for sw.js. If the worker ever
+   gets in the way, /kill-sw.html removes it without loading this page. ---- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
 
