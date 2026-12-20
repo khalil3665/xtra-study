@@ -197,7 +197,11 @@ textarea.ans{min-height:96px;margin-top:4px}
 .hide{display:none}
 .small{font-size:12.5px}
 a{color:var(--brand)}
-.foot{text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px}
+.foot{text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px;
+ /* at 320 the four links used to break into three ragged lines; a wrapping row with
+    real gaps keeps them tidy without a separator character to misplace */
+ display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 12px}
+.foot>br{display:none}
 @media(max-width:430px){
  .wrap{padding:12px 12px 6px}
  .hero{padding:22px 18px 18px;border-radius:24px}
@@ -1859,7 +1863,10 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 .foot bdi{white-space:nowrap}
 .foot a{white-space:nowrap}
 /* the dot belongs to the link after it, so a wrapped line never ends on a separator */
-.foot a + a::before{content:"·";margin:0 5px;font-weight:400}
+/* the separator was a middot inside the link, so the link's underline ran through it
+   and at 12px it read as a colon at the end of every label. The wrapping row already
+   has real gaps, so the separator is gone. */
+.foot a + a::before{content:none}
 .sw::after{content:"";position:absolute;left:-9px;right:-9px;top:-9px;bottom:-9px;border-radius:999px}
 /* the consent line's links in dark mode measured 4.36:1 on the card */
 :root[data-theme="dark"] #authLegal a{color:var(--brand-lift)!important}
@@ -2213,7 +2220,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
     <span class="chip">.pdf</span><span class="chip">.docx</span><span class="chip">.pptx</span>
     <span class="chip">.txt</span><span class="chip">.md</span><span class="chip">.csv</span><span class="chip">.json</span><span class="chip">.html</span>
    </span>
-   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm" class="vhidden">
+   <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,.jpg,.jpeg,.png,.webp" class="vhidden">
   </label>
   <p class="pnote" id="pnote">بتتعالج بـ Google Gemini API على الخطة المجانية، وممكن جوجل تستخدمها لتحسين خدماتها وناس تراجعها. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
@@ -2498,8 +2505,32 @@ function readBytes(f,onFrac){
 
 /* ---------- قراءة الملفات ---------- */
 const SUPPORTED=['pdf','docx','pptx','txt','md','csv','json','html','htm'];
+const IMG_EXT=['jpg','jpeg','png','webp','bmp','gif'];
+/* a photo of a page goes through the same reader as a scanned PDF: OCR in the
+   browser, then the student sees the text and fixes it before anything is used. */
+async function readImage(f,onProg){
+ onProg(.3,TX('بقرأ الصورة','Reading the image'));
+ await ensureLib('tesseract');
+ if(!window.Tesseract)throw new Error('مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
+ const worker=await Tesseract.createWorker('ara',1,{logger:()=>{}});
+ let text='';
+ try{
+  onProg(.6,TX('بستخرج النص من الصورة','Extracting the text from the image'));
+  const url=URL.createObjectURL(f);
+  try{const r=await worker.recognize(url);text=(r&&r.data&&r.data.text)||''}
+  finally{try{URL.revokeObjectURL(url)}catch(_){}}
+ }finally{try{await worker.terminate()}catch(_){}}
+ const clean=cleanText(text).trim();
+ if(clean.replace(/\s+/g,'').length<40)throw new Error('الصورة دي مفيهاش نص مقروء. صوّرها بإضاءة أحسن ومن غير ميل، أو ارفع الملف الأصلي.');
+ onProg(1);
+ return clean;
+}
 async function readFile(f,onProg){
  const ext=(f.name.split('.').pop()||'').toLowerCase();
+ /* HEIC is what an iPhone writes and a browser usually cannot decode it. Say so
+    plainly instead of accepting the file and failing halfway. */
+ if(ext==='heic'||ext==='heif')throw new Error('صور الآيفون بصيغة HEIC والمتصفح مش بيفتحها. حوّلها لـ JPG من الإعدادات أو خد سكرين شوت وارفعها.');
+ if(IMG_EXT.includes(ext))return readImage(f,onProg);
  if(!SUPPORTED.includes(ext))throw new Error('صيغة غير مدعومة، حوّلها لـ PDF أو TXT الأول');
  if(ext==='pdf'){
   await ensureLib('pdf');
@@ -2516,6 +2547,12 @@ async function readFile(f,onProg){
      hand the student a refusal, read the pages in the browser with tesseract: it
      costs no model calls and nothing leaves the device. */
   if(plain.replace(/\s+/g,'').length<200&&d.numPages){
+   const cached=ocrCacheGet(ocrId(f));
+   if(cached&&cached.replace(/\s+/g,'').length>50){
+    onProg(.9,TX('النص اللي قريته قبل كده محفوظ','Using the text read from this file before'));
+    try{OCR_FILES[f.name]={pages:d.numPages,empty:[],cached:true}}catch(_){}
+    return cleanText(cached);
+   }
    onProg(.7,TX('الملف صور ممسوحة، بقرأه بالـ OCR','Image-only file, reading it with OCR'));
    await ensureLib('tesseract');
    if(!window.Tesseract)throw new Error('مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني');
@@ -2539,6 +2576,7 @@ async function readFile(f,onProg){
    }finally{try{await worker.terminate()}catch(_){}}
    const joined=cleanText(ocrPages.join('\n'));
    try{OCR_FILES[f.name]={pages:d.numPages,empty:emptyPages}}catch(_){}
+   ocrCacheSet(ocrId(f),joined);
    return joined;
   }
   return plain}
@@ -2578,11 +2616,23 @@ async function readAll(files){
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('الملف ده صور ممسوحة من غير نص، فمش قادر أقرأه. ارفع الملف الأصلي لو فيه نص، أو انسخ النص والصقه هنا في الخطوة 1.');
    texts[f.name]=t;
-   if(OCR_FILES[f.name])ocrReady.push(f.name);
+   if(OCR_FILES[f.name]){ocrReady.push(f.name);try{(window.__ocrIds=window.__ocrIds||{})[f.name]=ocrId(f)}catch(_){}}
   }catch(e){errs.push({name:f.name,msg:(e&&e.message)||String(e)})}
   before+=w;bar.set(before);
  }
  }catch(e){bar.fail();throw e}
+ /* several photos are one document with pages in the order he picked them, not
+    several separate documents */
+ const imgs=files.filter(f=>IMG_EXT.includes((f.name.split('.').pop()||'').toLowerCase())&&texts[f.name]);
+ if(imgs.length>1){
+  const merged=imgs.map(f=>texts[f.name]).join('\n\n');
+  const name=imgs[0].name.replace(/\.[^.]+$/,'')+' (+'+(imgs.length-1)+')';
+  imgs.forEach(f=>{delete texts[f.name]});
+  texts[name]=merged;
+  FILEPAGES[name]=imgs.length;
+  OCR_FILES[name]={pages:imgs.length,empty:[],images:true};
+  ocrReady.push(name);
+ }
  const ok=files.length-errs.length;
  if(ok)bar.done(TX('تمت قراءة الملفات: ','Files read: ')+ok+' / '+files.length);else bar.fail();
  renderFiles();
@@ -2595,6 +2645,16 @@ async function readAll(files){
 function FILEICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','16');d.setAttribute('height','16');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.8');d.setAttribute('stroke-linecap','round');d.setAttribute('stroke-linejoin','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';return d}
 const FILEPAGES={};
 const OCR_FILES={};
+/* a scanned file is OCR'd once. The recognised text, and any correction he makes to
+   it, is kept on this device so uploading the same file again does not make him read
+   and fix the same pages twice. */
+const OCRTEXT_KEY='xs_ocrtext_v1';
+function ocrId(f){return String(f.name||'')+'|'+(f.size||0)}
+function ocrCacheGet(id){try{const v=JSON.parse(localStorage.getItem(OCRTEXT_KEY)||'{}');return v[id]||null}catch(_){return null}}
+function ocrCacheSet(id,text){
+ if(!id||!text||text.length>300000)return;
+ try{const v=JSON.parse(localStorage.getItem(OCRTEXT_KEY)||'{}');v[id]=text;localStorage.setItem(OCRTEXT_KEY,JSON.stringify(v))}catch(_){}
+}
 function showOcrReview(name){
  const sec=document.getElementById('up');
  if(!sec)return;
@@ -2604,7 +2664,11 @@ function showOcrReview(name){
  const ta=document.createElement('textarea');
  ta.rows=8;ta.style.minHeight='150px';
  ta.value=texts[name]||'';
- ta.addEventListener('input',()=>{texts[name]=ta.value;try{renderFiles()}catch(_){}});
+ ta.addEventListener('input',()=>{
+  texts[name]=ta.value;
+  const nm=Object.keys(texts).filter(k=>k===name)[0];
+  try{const f=(window.__ocrIds||{})[name];if(f)ocrCacheSet(f,ta.value)}catch(_){}
+ });
  const note='الملف ده صور ممسوحة، فقريته في المتصفح من غير أي طلب للذكاء الاصطناعي. راجع النص قبل التلخيص وصحّح أي كلمة غلط.'
   +(meta.empty.length?' الصفحات دي رجعت فاضية تقريبًا: '+meta.empty.join('، ')+'.':'')
   +' أرقام الأقسام اللي زي 1.1 بتيجي من المسح كـ 1، صحّحها لو محتاجها.';
@@ -3267,6 +3331,7 @@ $('#goExam').addEventListener('click',async()=>{
    nothing sent anywhere, and nothing claimed that is not stored here. */
 const MISS_KEY='xs_miss_v1';
 const CARD_KEY='xs_cards_v1';
+const CLEAR_KEY='xs_clear_v1';
 function cardStore(){try{const v=JSON.parse(localStorage.getItem(CARD_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
 function cardRec(front){
  const all=cardStore();const d=all[docKey()]||{};
@@ -3334,6 +3399,19 @@ function sectionOfRow(row){
  if(c)return 'الفصل '+c;
  return bestSectionFor(String(q.q||'')+' '+(q.explanation||'')).slice(0,60);
 }
+function clearStore(){try{const v=JSON.parse(localStorage.getItem(CLEAR_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
+function clearedSections(){
+ const v=clearStore()[docKey()];
+ return (v&&typeof v==='object')?Object.keys(v).filter(k=>v[k]>0):[];
+}
+/* the two things a student should hear: a section he keeps missing, and a section
+   he used to miss and no longer does. Both read from the store, neither guessed. */
+function progressNote(){
+ const counts=missCounts();
+ const rep=Object.keys(counts).filter(k=>counts[k]>=3).sort((a,b)=>counts[b]-counts[a]);
+ const cl=clearedSections().filter(k=>!(counts[k]>=3));
+ return {repeat:rep,improved:cl};
+}
 function rememberMisses(res){
  try{
   const k=docKey();if(!k)return;
@@ -3342,6 +3420,15 @@ function rememberMisses(res){
    const ok=row.kind==='essay'?(row.graded?row.g>=5:null):row.ok;
    if(ok===false){const sec=sectionOfRow(row);if(sec&&wrong.indexOf(sec)<0)wrong.push(sec)}
   });
+  const present=[];
+  (res&&res.rows||[]).forEach(function(row){const sec=sectionOfRow(row);if(sec&&present.indexOf(sec)<0)present.push(sec)});
+  const clears=clearStore();
+  const cprev=(clears[k]&&typeof clears[k]==='object')?clears[k]:{};
+  present.forEach(function(sec){
+   if(wrong.indexOf(sec)<0&&cprev[sec]!==undefined) cprev[sec]=(cprev[sec]||0)+1;
+  });
+  if(Object.keys(cprev).length)clears[k]=cprev;
+  try{localStorage.setItem(CLEAR_KEY,JSON.stringify(clears))}catch(_){}
   const store=missStore();
   const prev=store[k];
   const counts={};
@@ -3552,7 +3639,12 @@ function renderExam(qs,sampled,asked,restore,focus){
  const note=sampled?h('div',{class:'msg'},'المنهج طويل، فالأسئلة دي متوزعة على أجزاء من المنهج كله مش من أوله بس.'):'';
  /* one plain sentence, so a student knows the weighting is deliberate and not random */
  const focusLine=(focus&&focus.length)?h('div',{class:'msg'},'الامتحان ده بيركّز على الأقسام اللي غلّطت فيها قبل كده: '+focus.join(' · ')+'.'):'';
- $('#examOut').replaceChildren(sc,advice,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
+ const prog=(typeof progressNote==='function')?progressNote():{repeat:[],improved:[]};
+ const progBits=[];
+ if(prog.repeat.length)progBits.push('ده تالت مرة أو أكتر تغلط في: '+prog.repeat.join(' · ')+'، خد بالك منها.');
+ if(prog.improved.length)progBits.push('و'+prog.improved.join(' · ')+' كنت بتغلط فيه وبقى تمام.');
+ const progLine=progBits.length?h('div',{class:'msg'},progBits.join(' ')):'';
+ $('#examOut').replaceChildren(sc,advice,short,note,focusLine,progLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
   h('button',{class:'btn ghost wide',onclick:()=>openDownloadSheet('exam')},'تنزيل الامتحان'),
