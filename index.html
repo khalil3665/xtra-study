@@ -1958,6 +1958,13 @@ body.has-work #nudge{display:none!important}
    reads instead of scrolling away with the first paragraph */
 body.has-work .savedbar{position:sticky;top:calc(var(--navh,56px) + 8px);z-index:19;
  background:var(--card);box-shadow:var(--shadow-sm)}
+/* the hero's upload button is the new-student action; a student who already has
+   work gets the icons and the brand, not the invitation to start over */
+body.has-work #heroGo{display:none!important}
+/* one line at 320: the status, the library and clear, nothing that wraps */
+body.has-work .savedbar{flex-wrap:nowrap}
+body.has-work .savedbar .dot{display:none}
+body.has-work .savedbar #libChip{flex:0 0 auto;white-space:nowrap}
 
 /* ---------- the summary index ----------
    A long summary needs a way in that is not scrolling. The chips carry the same
@@ -5053,7 +5060,7 @@ function paintSavedBar(){
  var t=savedStamp(),when='';
  if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
  var txt=document.getElementById('savedTxt'),wn=document.getElementById('savedWhen'),wb=document.getElementById('wipeBtn');
- if(txt)txt.textContent=PT('شغلك محفوظ على هذا الجهاز','Saved on this device');
+ if(txt)txt.textContent=PT('شغلك محفوظ','Saved');
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
 }
