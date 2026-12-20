@@ -2370,24 +2370,29 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
    text never needs one. They used to load on every visit and hold the app back on a
    slow connection; now each is fetched the first time a file of that kind is chosen. */
 (function(){
+ /* every reader is served from our own domain. They used to come from cdnjs and
+    jsdelivr; inside Pi Browser a third-party fetch failed and the student got an
+    English network error instead of a sentence, so the only host the app talks to
+    for these is itself. Each one also has its own failure sentence now: a blocked
+    or missing library says which reader is missing, never «LIB». */
  var URLS={
-  pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  docx:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
-  zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
-  tesseract:'/vendor/tesseract-5/tesseract.min.js'
+  pdf:{src:'/vendor/libs/pdf.min.js',fail:'مكتبة قراءة PDF مش محمّلة، اتأكد من الإنترنت وجرّب تاني'},
+  docx:{src:'/vendor/libs/mammoth.browser.min.js',fail:'مكتبة قراءة Word مش محمّلة، اتأكد من الإنترنت وجرّب تاني'},
+  zip:{src:'/vendor/libs/jszip.min.js',fail:'مكتبة قراءة PowerPoint مش محمّلة، اتأكد من الإنترنت وجرّب تاني'},
+  tesseract:{src:'/vendor/tesseract-5/tesseract.min.js',fail:'مكتبة قراءة الصور مش محمّلة، اتأكد من الإنترنت وجرّب تاني'}
  };
  var READY={};
  window.ensureLib=function(kind){
   if(READY[kind])return READY[kind];
   READY[kind]=new Promise(function(res,rej){
    var s=document.createElement('script');
-   s.src=URLS[kind];s.async=true;
+   s.src=URLS[kind].src;s.async=true;
    s.onload=function(){
     if(kind==='pdf'&&window.pdfjsLib&&pdfjsLib.GlobalWorkerOptions)
-     pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+     pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/libs/pdf.worker.min.js';
     res();
    };
-   s.onerror=function(){delete READY[kind];var e=new Error('LIB');e.status=0;e.lib=kind;rej(e)};
+   s.onerror=function(){delete READY[kind];var e=new Error(URLS[kind].fail);e.status=0;e.lib=kind;rej(e)};
    document.head.appendChild(s);
   });
   return READY[kind];
