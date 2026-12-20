@@ -1845,6 +1845,8 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 .ob-skip{padding:11px 8px!important;margin:-11px -8px!important;border-radius:12px}
 #clearKey{display:inline-block;padding:11px 4px!important;margin:-11px -4px!important}
 .foot a{padding:12px 2px!important}
+.foot bdi{white-space:nowrap}
+.foot a{white-space:nowrap}
 /* the dot belongs to the link after it, so a wrapped line never ends on a separator */
 .foot a + a::before{content:"·";margin:0 5px;font-weight:400}
 .sw::after{content:"";position:absolute;left:-9px;right:-9px;top:-9px;bottom:-9px;border-radius:999px}
@@ -1963,6 +1965,55 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 .bub-retry{margin-top:8px}
 .bub-retry .btn{width:100%;padding:9px 12px;font-size:13px}
 
+/* ---------- the uploaded files list ----------
+   Each row was a name, a count and a bare "حذف" link with a text-sized tap
+   target. The row now carries a real button, the name gives way with an ellipsis
+   instead of pushing the row out of shape, and the list says how much it holds. */
+.files-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+ margin:0 2px 2px;font-size:12px;font-weight:700;color:var(--mute)}
+.files-head .files-total{font-weight:800;color:var(--ink2)}
+.file .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.file .sz{flex:0 0 auto;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.file-x{flex:0 0 auto;width:40px;height:40px;border:0;background:none;color:var(--bad);
+ border-radius:11px;font-size:15px;line-height:1;cursor:pointer;
+ display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.file-x:hover{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.file-x:active{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+
+/* ---------- error detail, folded away ----------
+   The sentence in the card is written for the student; the literal server text
+   stays one tap away, under a small summary line, so it is there for us and out
+   of the way for them. */
+.mfail-more{margin:10px auto 0;max-width:36ch;text-align:start}
+.mfail-more summary,.bub-more summary{font-size:11.5px;font-weight:800;color:var(--brand);cursor:pointer;list-style:none}
+.mfail-more summary::-webkit-details-marker,.bub-more summary::-webkit-details-marker{display:none}
+.mfail-more summary::before{content:'+ '}
+.mfail-more[open] summary::before{content:'- '}
+.mfail-raw{margin-top:6px;font-size:11px;color:var(--mute);line-height:1.6;word-break:break-word}
+.bub-more{margin-top:6px}
+.bub-more summary{color:var(--ink2)}
+.bub-raw{margin-top:4px;font-size:11px;color:var(--mute);line-height:1.6;word-break:break-word}
+
+/* ---------- the sheet says what it is ----------
+   It arrives over the page with no name of its own: a title bar gives it one,
+   the same way a dialog has one. The advanced block becomes a small pill so its
+   marker sits next to its words instead of floating at the far edge. */
+.sheet-head{position:sticky;top:-6px;z-index:3;display:flex;align-items:center;gap:8px;
+ padding:12px 0 10px;margin:0 0 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.sheet-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:0}
+.sheet-tag{font-size:11px;font-weight:800;color:var(--brand);
+ background:var(--brand-soft);border-radius:999px;padding:3px 9px}
+/* the close button rides in the title bar now, so it stays reachable however far you scroll */
+.sheet-head .sheetx{position:relative;top:auto;inset-inline-end:auto;flex:0 0 auto;margin-inline-start:auto}
+.sheet .card{scroll-margin-top:58px}
+.sheet details summary{display:inline-flex;align-items:center;gap:6px;list-style:none;
+ padding:7px 11px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
+ font-size:12.5px;font-weight:800;color:var(--ink2);cursor:pointer;margin:2px 0 10px}
+.sheet details summary::-webkit-details-marker{display:none}
+.sheet details summary::before{content:'\203A';font-weight:800;line-height:1;transition:transform .15s}
+.sheet details[open] summary::before{transform:rotate(90deg)}
+.sheet details[open] summary{margin-bottom:12px}
+
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -2035,7 +2086,7 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
 
  <div class="card" id="subCard">
   <span class="eyebrow">الاشتراك</span>
-  <h2>فعّل XTRA STUDY بـ Pi</h2>
+  <h2>الاشتراك بـ Pi</h2>
   <div class="netnote" id="netNote" hidden></div>
   <div class="small" id="subStatus">بنجهّز حالة الاشتراك...</div>
   <div class="row" id="tierRow" style="margin-top:10px"></div>
@@ -2061,7 +2112,7 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
   </details>
   <div class="row">
    <div style="flex:1;min-width:160px">
-    <label class="fld" for="lvl">أسلوب التلخيص</label>
+    <label class="fld" for="lvl">مستوى التفصيل</label>
     <select id="lvl"><option value="simple">مبسط جدًا (للمراجعة السريعة)</option><option value="detailed">مفصّل مع أمثلة</option></select>
    </div>
    <button class="btn" id="goSum">لخّص المحتوى</button>
@@ -2115,7 +2166,7 @@ body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
  <div id="mres"></div>
 </section>
 
-<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه XTRA STUDY؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
+<div class="foot">XTRA STUDY · مذاكرة أذكى، مش أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه <bdi>XTRA STUDY</bdi>؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -2250,10 +2301,27 @@ function renderFiles(){
  const m=$('#fmsg');
  const names=Object.keys(texts);
  if(!names.length){m.replaceChildren();return}
- m.replaceChildren(h('div',{class:'files'},names.map(n=>h('div',{class:'file'},
-   FILEICON(),h('span',{class:'nm'},n),
-   h('span',{class:'sz'},texts[n].length.toLocaleString(LANG==='en'?'en-GB':'ar-EG')+(LANG==='en'?' chars':' حرف')),
-   h('a',{href:'#',onclick:e=>{e.preventDefault();delete texts[n];renderFiles()}},PT('حذف','Remove'))))));
+ /* Counts and sizes stay in Latin digits (the app's rule: Arabic-Indic only for
+    dates and times), with the thousands separator the reader expects. */
+ const fmt=n=>Number(n||0).toLocaleString('en-GB');
+ const howMany=n=>{
+  if(LANG==='en')return n+(n===1?' file':' files');
+  if(n===1)return 'ملف واحد';
+  if(n===2)return 'ملفين';
+  return n<=10?n+' ملفات':n+' ملف';
+ };
+ const total=names.reduce((sum,n)=>sum+((texts[n]||'').length),0);
+ m.replaceChildren(h('div',{class:'files'},
+  h('div',{class:'files-head'},
+   h('span',{},howMany(names.length)),
+   h('span',{class:'files-total'},fmt(total)+PT(' حرف',' chars'))),
+  names.map(n=>h('div',{class:'file'},
+   FILEICON(),
+   h('span',{class:'nm',title:n},n),
+   h('span',{class:'sz'},fmt((texts[n]||'').length)+PT(' حرف',' chars')),
+   h('button',{class:'file-x',type:'button',title:PT('حذف','Remove'),
+     'aria-label':PT('حذف '+n,'Remove '+n),
+     onclick:()=>{delete texts[n];renderFiles()}},h('span',{'aria-hidden':'true'},'✕'))))));
 }
 /* ---------- أصوات الأزرار: نغمة قصيرة متولّدة في المتصفح، ومفتاح في الإعداد ---------- */
 let SOUND=(function(){try{return localStorage.getItem('xs_sound')!=='0'}catch(_){return true}})();
@@ -2348,7 +2416,7 @@ function showToast(){
 }
 function uploadToast(files,errs){
  const ok=files.length-errs.length;
- const num=n=>n.toLocaleString(LANG==='en'?'en-GB':'ar-EG');
+ const num=n=>Number(n||0).toLocaleString('en-GB');
  const chars=files.reduce((a,f)=>a+((texts[f.name]||'').length),0);
  const iso=n=>'\u2068'+n+'\u2069';
  const failed=errs.slice(0,2).map(e=>iso(e.name)+': '+i18nText(e.msg)).join(' — ')+(errs.length>2?' …':'');
@@ -2869,12 +2937,29 @@ function mentorEmpty(M){
   h('button',{class:'btn wide',onclick:goUpload},PT('ارفع المادة الأول','Upload your material first')),
   h('div',{class:'mstate-hint'},PT('PDF أو Word أو PowerPoint، أو نص ملصوق في الخطوة الأولى.','PDF, Word or PowerPoint, or text pasted in step one.')));
 }
+/* What actually went wrong, said in the student's language. The literal server
+   text is kept, folded, for whoever needs it. */
+function errSentence(msg){
+ const s=String(msg||'').toLowerCase();
+ if(/429|quota|rate|too many|exceeded|busy|overload|capacity/.test(s))return PT('الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.','The service is busy right now. Try again in a moment.');
+ if(/401|403|unauthor|forbidden|api key|invalid key/.test(s))return PT('مفتاح الخدمة مش مقبول. لو بتحط مفتاحك الخاص، راجعه من الإعدادات.','The service key was rejected. If you use your own key, check it in settings.');
+ if(/network|fetch|offline|failed to|اتصال|connect/.test(s))return PT('مفيش اتصال بالسيرفر. اتأكد من الإنترنت وجرّب تاني.','No connection to the server. Check your internet and try again.');
+ if(/max_tokens|truncat|too long|طويل/.test(s))return PT('الرد طويل على المادة دي. جرّب مادة أقل أو عدد أسئلة أقل.','The answer was too long for this material. Use less material or fewer questions.');
+ if(/5[0-9][0-9]|server|internal/.test(s))return PT('السيرفر مش قادر يجاوب دلوقتي. جرّب تاني بعد لحظة.','The server cannot answer right now. Try again in a moment.');
+ return PT('الطلب ما كمّلش. جرّب تاني.','The request did not finish. Try again.');
+}
+function rawDetails(raw,cls){
+ if(!raw)return '';
+ return h('details',{class:cls||'mfail-more'},h('summary',{},PT('التفاصيل','Details')),
+  h('div',{class:cls==='bub-more'?'bub-raw':'mfail-raw',dir:'auto'},raw));
+}
 function mentorFail(err,retry){
- const why=(err&&err.message)?String(err.message):PT('حاول مرة أخرى.','Try again.');
+ const raw=(err&&err.message)?String(err.message):'';
  return h('div',{class:'card mfail'},
   h('span',{class:'mstate-ico'},warnIcon()),
   h('h3',{},PT('المرشد مقدرش يجهّز الرد','The mentor could not prepare that')),
-  h('div',{class:'mwhy',dir:'auto'},why),
+  h('div',{class:'mwhy'},errSentence(raw)),
+  rawDetails(raw,'mfail-more'),
   h('div',{class:'mfail-hint'},PT('لو المشكلة كررت، جرّب مادة أقل أو استنى دقيقة: الحد المجاني للذكاء الاصطناعي بيخلص بسرعة.','If it happens again, use less material or wait a minute: the free AI quota runs out quickly.')),
   h('div',{class:'mfail-acts'},
    h('button',{class:'btn',onclick:retry},PT('جرّب تاني','Try again')),
@@ -2968,8 +3053,10 @@ function chatUI(M,note){
   }catch(e){
    /* the question is still on screen, so one tap asks it again */
    w.classList.add('err');
+   var rawC=(e&&e.message)?String(e.message):'';
    w.replaceChildren(document.createTextNode(PT('تعذّر الرد: ','Could not answer: ')),
-    h('span',{dir:'auto'},(e&&e.message)?String(e.message):PT('حاول تاني','Try again')),
+    h('span',{},errSentence(rawC)),
+    rawDetails(rawC,'bub-more'),
     h('div',{class:'bub-retry'},h('button',{class:'btn ghost',onclick:()=>askOne(q,w)},PT('جرّب تاني','Try again'))));
   }finally{ workOff(send) }
  };
@@ -3178,6 +3265,7 @@ const I18N_EN={
 'أو الصق نص المنهج هنا':'Or paste your material here',
 'الصق المحتوى الدراسي...':'Paste your study content...',
 /* settings card */
+'الإعدادات':'Settings','على جهازك':'On your device','مستوى التفصيل':'Level of detail','الاشتراك بـ Pi':'Subscription with Pi',
 'الإعداد':'Settings','أصوات الأزرار':'Button sounds','نقرة خفيفة مع كل زرار، وكل نوع زرار له نغمة مختلفة شوية.':'A soft click on every button. Each kind of button has its own little tone.','أسلوب التلخيص':'Summary style',
 'التطبيق شغّال على طول من غير أي مفتاح. الخانة اللي تحت اختيارية بس لو حابب تستخدم مفتاحك الخاص بدل مفتاح التطبيق.':'The app works straight away with no key. The field below is optional, only if you want to use your own key instead of the app key.',
 'إعدادات متقدمة (اختياري)':'Advanced settings (optional)',
@@ -3691,7 +3779,12 @@ function downloadKind(kind,withKey){
   sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-modal','true'); sheet.setAttribute('tabindex','-1');
   if(subBtn){subBtn.setAttribute('aria-expanded','false'); subBtn.setAttribute('aria-haspopup','dialog')}
   if(setBtn){setBtn.setAttribute('aria-expanded','false'); setBtn.setAttribute('aria-haspopup','dialog')}
-  sheet.appendChild(x);
+  /* a name for the panel, so the sheet reads as one thing rather than a stack */
+  var head=el('div','sheet-head');
+  var h2=document.createElement('h2'); h2.textContent=PT('الإعدادات','Settings'); head.appendChild(h2);
+  var tag=el('span','sheet-tag'); tag.textContent=PT('على جهازك','On your device'); head.appendChild(tag);
+  head.appendChild(x);
+  sheet.appendChild(head);
   var body=el('div','sheetBody');
   if(sub)body.appendChild(sub);
   if(setCard)body.appendChild(setCard);
@@ -4165,7 +4258,7 @@ function wipeWork(){
  function piWorkLine(){
   const en=(typeof LANG!=='undefined'&&LANG==='en');
   const secs=Math.max(1,Math.floor((Date.now()-piBusyAt)/1000));
-  return T('لسه بنستنى Pi…','Waiting for Pi…')+' · '+secs.toLocaleString(en?'en-GB':'ar-EG')+(en?'s':' ث');
+  return T('لسه بنستنى Pi…','Waiting for Pi…')+' · '+secs.toLocaleString('en-GB')+(en?'s':' ث');
  }
  function piBusyLabel(){
   if(!piBusy)return;
