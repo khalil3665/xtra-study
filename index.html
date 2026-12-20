@@ -2863,10 +2863,10 @@ async function summarize(t,style,onProgress){
   const hints=chapterHints(parts[i]);
   const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فلخّص اللي فيها بس.':'';
   const rangeNote=hints.length>=2
-   ?' الأقسام اللي في الجزء ده بالترتيب: '+hints.slice(0,20).join(' · ')+'. لازم عنوان كل قسم في ملخصك يبدأ برقم القسم واسمه من القائمة دي زي ما هما مكتوبين، وما تلخّصش أقسام مش موجودة فيها.'
+   ?' الأقسام اللي في الجزء ده كلها بالترتيب: '+hints.slice(0,60).join(' · ')+'. لازم عنوان كل قسم في ملخصك يبدأ برقم القسم واسمه من القائمة دي زي ما هما مكتوبين، وما تلخّصش أقسام مش موجودة فيها.'
    :'';
   const retryNote=hints.length>=2
-   ?' المراجعة اللي فاتت رجعت أقسام عامة مش مربوطة بأقسام الجزء. المطلوب دلوقتي أقسام مربوطة بالأرقام والأسماء دي بالظبط: '+hints.slice(0,20).join(' · ')
+   ?' المراجعة اللي فاتت رجعت أقسام عامة مش مربوطة بأقسام الجزء. المطلوب دلوقتي أقسام مربوطة بالأرقام والأسماء دي بالظبط: '+hints.slice(0,60).join(' · ')
    :'';
   const askOne=async(extra)=>{
    const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+extra+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
@@ -2896,7 +2896,7 @@ async function summarize(t,style,onProgress){
     retried=true;
     onProgress('بكمّل الأقسام الناقصة — جزء '+(i+1)+' من '+n+'...',i,n);
     try{
-     const extra=' الأقسام دي في الجزء ده وملخصك ما غطاهاش: '+missing.slice(0,24).join(' · ')+'. لخّص كل واحد منها في قسم لوحده بنفس الرقم والاسم، وما تعيدش الأقسام اللي لخصتها.';
+     const extra=' ما تلخّصش الجزء من أوله تاني. الأقسام دي بس هي اللي ناقصة، وكلها موجودة في الجزء ده: '+missing.slice(0,40).join(' · ')+'. اكتب أقسام للأقسام دي بس، كل واحد في قسم لوحده بنفس الرقم والاسم، وما تعيدش أي قسم لخصته قبل كده.';
      const again=await askOne(rangeNote+extra);
      const seenH=new Set(got.secs.map(x=>x.heading));
      again.secs.forEach(x=>{if(!seenH.has(x.heading))got.secs.push(x)});
