@@ -1883,6 +1883,42 @@ html.xs-intro .hero .brandrow .mark{animation:xsMarkFlash .72s cubic-bezier(.22,
 #libChip{border:0!important;background:none!important}
 #xsSheetTitle{font-size:18px;margin:2px 0 6px;font-weight:800}
 #xsSheetSub{margin:0 0 4px}
+
+/* ---------- working screens: the hero steps back ----------
+   Once there is something to study the opening pitch has done its job: the
+   paragraph, the three pills, the tagline and the Pi call to action go, and the
+   header keeps the wordmark and the controls. On a phone that hands about two
+   hundred pixels back to the work. It all returns on the upload step. */
+body.work .hero>p,
+body.work .hero .pills,
+body.work .hero h1>span,
+body.work #piHeroWrap{display:none!important}
+body.work .hero{padding-bottom:12px!important}
+body.work .hero .brandrow{margin-bottom:0!important}
+body.work .hero .mark{width:42px!important;height:42px!important}
+body.work .hero h1 .wordmark{width:152px!important;height:auto!important}
+
+/* ---------- the summary index ----------
+   A long summary needs a way in that is not scrolling. The chips carry the same
+   number as the section they open, and they jump under the sticky step bar
+   instead of hiding the heading behind it. */
+.sumidx{margin-top:10px}
+.sumidx h3{margin:0 0 8px;font-size:14px;color:var(--ink2);font-weight:800}
+.idxrow{display:flex;flex-wrap:wrap;gap:8px}
+.idxchip{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:40px;
+ border:1px solid var(--line)!important;border-radius:12px;padding:8px 12px;cursor:pointer;
+ font:inherit;font-size:13px;font-weight:700;color:var(--ink);
+ background:linear-gradient(180deg,var(--card),var(--surface));
+ box-shadow:inset 0 1px 0 var(--rim),0 6px 12px -12px rgba(37,20,90,.5);
+ transition:transform .12s ease,box-shadow .18s ease}
+.idxchip:hover{box-shadow:inset 0 1px 0 var(--rim),0 10px 18px -14px rgba(37,20,90,.6)}
+.idxchip:active{transform:translateY(1px) scale(.995)}
+.idxchip .n{flex:0 0 auto;min-width:21px;height:21px;padding:0 5px;border-radius:7px;
+ background:var(--brand-soft);color:var(--brand);font-size:11.5px;font-weight:800;
+ display:inline-flex;align-items:center;justify-content:center}
+.idxchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idxchip.alt{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 32%,var(--line))!important}
+
 </style>
 <script>/* الوضع الليلي: لو المستخدم اختار وضع قبل كده، نطبقه قبل أول رسم عشان الصفحة ما ترمش أبيض */
 (function(){try{
@@ -2051,6 +2087,8 @@ function h(t,p,...k){const e=document.createElement(t);for(const a in(p||{})){if
 function show(t){
  ['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ /* past the upload step the page is a workspace, not a landing page */
+ try{document.body.classList.toggle('work',t!=='up')}catch(_){}
  /* one entrance per screen: the section arrives, it does not blink in */
  try{const sc=$('#'+t);if(sc){sc.classList.remove('screen-in');void sc.offsetWidth;sc.classList.add('screen-in')}}catch(_){}
  /* a screen drawn in the other language is redrawn when it is opened, not left stale */
@@ -2447,15 +2485,42 @@ async function downloadSummary(){
 }
 /* which language each screen was last drawn in, so opening it can redraw it */
 const SCREEN_LANG={sum:null,exam:null};
+/* jump to a part of the summary, landing under the sticky step bar */
+function jumpTo(id){
+ const el=document.getElementById(id); if(!el)return;
+ try{
+  const nav=document.getElementById('nav');
+  const off=(nav?nav.getBoundingClientRect().height:0)+14;
+  const y=el.getBoundingClientRect().top+(window.pageYOffset||document.documentElement.scrollTop)-off;
+  const target=Math.max(0,y);
+  const from=window.pageYOffset||0;
+  window.scrollTo({top:target,behavior:'smooth'});
+  /* some webviews ignore a smooth scroll: if the page has not moved at all a
+     moment later, take it there directly instead of leaving the tap dead */
+  setTimeout(function(){
+   const now=window.pageYOffset||0;
+   if(now===from&&Math.abs(now-target)>8){try{window.scrollTo({top:target,behavior:'auto'})}catch(_){}}
+  },380);
+  return target;
+ }catch(_){try{el.scrollIntoView()}catch(__){}}
+ return null;
+}
 function renderSummary(){
  const S=summary,o=$('#sumOut');
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
-   arr(S.sections).map((s,i)=>h('div',{class:'sec'},
+   arr(S.sections).length>=3?h('div',{class:'card sumidx'},
+     h('h3',{},PT('فهرس الملخص','In this summary')),
+     h('div',{class:'idxrow'},
+      arr(S.sections).map((s,i)=>h('button',{class:'idxchip',type:'button',onclick:()=>jumpTo('sumsec'+(i+1))},
+        h('span',{class:'n'},String(i+1)),h('span',{class:'t'},s.heading||'جزء '+(i+1)))),
+      arr(S.terms).length?h('button',{class:'idxchip alt',type:'button',onclick:()=>jumpTo('sumterms')},
+        h('span',{class:'t'},PT('المصطلحات','Key terms'))):'')):'',
+   arr(S.sections).map((s,i)=>h('div',{class:'sec',id:'sumsec'+(i+1)},
      h('h4',{},h('span',{class:'idx'},String(i+1)),s.heading||'جزء '+(i+1)),
      h('ul',{class:'pts'},arr(s.points).map(p=>h('li',{},p))))),
-   arr(S.terms).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'مصطلحات مهمة'),
+   arr(S.terms).length?h('div',{class:'card',id:'sumterms'},h('h3',{style:'margin-top:0'},'مصطلحات مهمة'),
      h('div',{class:'terms'},arr(S.terms).map(x=>h('div',{class:'term'},h('b',{},x.term||''),x.def||'')))):'',
    arr(S.tips).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
      h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
@@ -2901,7 +2966,34 @@ async function handleIncomplete(p){
 function completeOnServer(paymentId,txid){
  return postJson('/api/pi/complete',{paymentId:paymentId,txid:txid,accessToken:PI_AUTH&&PI_AUTH.accessToken});
 }
-async function subscribe(tierKey){
+/* ---------- a button that is working ----------
+   At page level because the waits are not all in one place: Pi sign-in and the
+   email form, and the payment tiers as well. A tap swaps the contents for a ring
+   and a label that says what is happening, keeps the button looking alive (never
+   the flat disabled slate), and puts the original contents back exactly as they
+   were when the work ends. */
+function workOn(b,ar,en){
+ if(!b||b.dataset.work==='1')return;
+ b.dataset.work='1';
+ const sheen=document.createElement('span'); sheen.className='pi-sheen'; sheen.setAttribute('aria-hidden','true');
+ const ring=document.createElement('span'); ring.className='pi-ring'; ring.setAttribute('aria-hidden','true');
+ const label=document.createElement('span'); label.className='pitext'; label.textContent=PT(ar,en);
+ b.__work=Array.prototype.slice.call(b.childNodes);
+ b.replaceChildren(sheen,ring,label);
+ b.classList.add('is-busy');
+ b.setAttribute('aria-busy','true');
+ b.disabled=true;
+}
+function workOff(b){
+ if(!b||b.dataset.work!=='1')return;
+ delete b.dataset.work;
+ b.classList.remove('is-busy');
+ b.setAttribute('aria-busy','false');
+ b.disabled=false;
+ if(b.__work&&b.__work.length)b.replaceChildren.apply(b,b.__work);
+ b.__work=null;
+}
+async function subscribe(tierKey,btn){
  const t=(PAY.tiers||[]).find(x=>x.key===tierKey);
  if(!t){subMsg('الباقة دي مش متاحة.');return}
  if(!PAY.paymentsReady){subMsg('الدفع مش متاح دلوقتي.');return}
@@ -3946,27 +4038,6 @@ function wipeWork(){
     never feels dead. */
  var piBusy=false, piBusyAt=0, piTick=null;
  function piBtns(){return [document.getElementById('authPi'),document.getElementById('piHero')].filter(Boolean)}
- function workOn(b,ar,en){
-  if(!b||b.dataset.work==='1')return;
-  b.dataset.work='1';
-  const sheen=document.createElement('span'); sheen.className='pi-sheen'; sheen.setAttribute('aria-hidden','true');
-  const ring=document.createElement('span'); ring.className='pi-ring'; ring.setAttribute('aria-hidden','true');
-  const label=document.createElement('span'); label.className='pitext'; label.textContent=T(ar,en);
-  b.__work=Array.prototype.slice.call(b.childNodes);
-  b.replaceChildren(sheen,ring,label);
-  b.classList.add('is-busy');
-  b.setAttribute('aria-busy','true');
-  b.disabled=true;
- }
- function workOff(b){
-  if(!b||b.dataset.work!=='1')return;
-  delete b.dataset.work;
-  b.classList.remove('is-busy');
-  b.setAttribute('aria-busy','false');
-  b.disabled=false;
-  if(b.__work&&b.__work.length)b.replaceChildren.apply(b,b.__work);
-  b.__work=null;
- }
  function piWorkLine(){
   const en=(typeof LANG!=='undefined'&&LANG==='en');
   const secs=Math.max(1,Math.floor((Date.now()-piBusyAt)/1000));
