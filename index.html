@@ -3003,7 +3003,7 @@ $('#goSum').addEventListener('click',async()=>{
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
-  try{saveDoc({id:docId(t),title:String(summary.title||''),text:t,at:Date.now(),pages:(Object.keys(FILEPAGES).length?FILEPAGES[Object.keys(FILEPAGES)[0]]:0),ocr:Object.keys(OCR_FILES).length>0})}catch(_){}
+  try{var docRes=saveDoc({id:docId(t),title:String(summary.title||''),text:t,at:Date.now(),pages:(Object.keys(FILEPAGES).length?FILEPAGES[Object.keys(FILEPAGES)[0]]:0),ocr:Object.keys(OCR_FILES).length>0});paintDocNote(docRes)}catch(_){}
   try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} try{window.__obCollapse&&window.__obCollapse()}catch(_){} $('#smsg').textContent='';show('sum');
  }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})}
  $('#goSum').disabled=false});
@@ -3424,16 +3424,47 @@ function docId(t){
  return 'd'+s.length+'-'+docHash(s);
 }
 function docsStore(){try{const v=JSON.parse(localStorage.getItem(DOCS_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
+/* Ten documents, a 400,000-character ceiling each, and two million characters in
+   total: measured, the whole origin holds about 5.2M characters, so the budget
+   leaves room for the summary, the exam and the library beside the texts. Nothing
+   leaves this function without saying what happened to it. */
+const DOC_MAX=10, DOC_TEXT_MAX=400000, DOC_BUDGET=2000000;
 function saveDoc(entry){
- if(!entry||!entry.id||!entry.text)return;
- if(String(entry.text).length>400000)return;
+ if(!entry||!entry.id||!entry.text)return {ok:false,why:'empty'};
+ const len=String(entry.text).length;
+ if(len>DOC_TEXT_MAX)return {ok:false,why:'toolarge',chars:len};
  try{
   const all=docsStore();
   all[entry.id]=entry;
   const ids=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
-  ids.slice(4).forEach(k=>{delete all[k]});
+  const dropped=[];let total=0;
+  ids.forEach(function(k,i){
+   const n=String(all[k].text||'').length;
+   if(i>=DOC_MAX||total+n>DOC_BUDGET){dropped.push({id:k,title:all[k].title||''});delete all[k];return}
+   total+=n;
+  });
   localStorage.setItem(DOCS_KEY,JSON.stringify(all));
- }catch(_){}
+  return {ok:true,kept:Object.keys(all).length,dropped:dropped,chars:len};
+ }catch(e){return {ok:false,why:'quota',chars:len}}
+}
+/* A document that was not kept is said out loud, on the screen where he made it,
+   because a silent loss is only discovered when it matters. */
+function paintDocNote(res){
+ const host=document.getElementById('sum');
+ if(!host)return;
+ let msg='';
+ if(res&&res.why==='toolarge')msg='النص ده '+fmtNum(res.chars)+' حرف، وأكتر من اللي بنحفظه على الجهاز ('+fmtNum(DOC_TEXT_MAX)+' حرف). الملخص اتعمل واتحفظ، لكن النص نفسه مش محفوظ: لو رجعت تاني هتحتاج ترفع الملف من جديد.';
+ else if(res&&res.why==='quota')msg='مساحة الجهاز امتلأت ومقدرناش نحفظ نص المستند. الملخص محفوظ والنص لأ. امسح مستند قديم من «مكتبتي» وجرّب تاني.';
+ else if(res&&res.dropped&&res.dropped.length)msg='شيلنا أقدم مستند ('+res.dropped.map(function(d){return '«'+(d.title||'بدون عنوان')+'»'}).join('، ')+') عشان نحفظ الجديد. ملخصه لسه في «مكتبتي».';
+ let el=document.getElementById('docNote');
+ if(!msg){if(el)el.remove();return}
+ if(!el){
+  el=document.createElement('div');el.id='docNote';el.className='card';el.style.margin='10px 0 0';
+  const p=document.createElement('p');p.className='msg';p.id='docNoteMsg';el.append(p);
+  const out=document.getElementById('sumOut');
+  if(out&&out.parentNode===host)host.insertBefore(el,out);else host.appendChild(el);
+ }
+ const p=document.getElementById('docNoteMsg');if(p)p.textContent=msg;
 }
 function latestDoc(){
  const all=docsStore();
