@@ -2394,7 +2394,11 @@ function show(t){
   else{
    const sc=$('#'+t);
    const navh=(document.querySelector('#nav')||{offsetHeight:0}).offsetHeight||0;
-   const y=sc?Math.max(0,Math.round(sc.getBoundingClientRect().top+window.scrollY-navh-10)):0;
+   /* the saved-work line is sticky under the nav, so it takes its own height off
+      the offset: a screen's first card must start below it, never under it */
+   const bar=document.getElementById('savedBar');
+   const barh=(bar&&!bar.classList.contains('hide')&&document.body.classList.contains('has-work'))?bar.offsetHeight:0;
+   const y=sc?Math.max(0,Math.round(sc.getBoundingClientRect().top+window.scrollY-navh-barh-24)):0;
    window.scrollTo({top:y,behavior:'smooth'});
   }
  }catch(_){}
