@@ -3675,6 +3675,30 @@ function rememberMisses(res){
  }catch(_){}
 }
 window.__rememberMisses=rememberMisses;
+/* The model does not always answer in the shape it was asked for. A true/false
+   answer can come back as "True", "صح", 1 or "false"; a multiple-choice answer as
+   "2", "B" or "ب". Reading anything that is not exactly `true` as false marked right
+   answers wrong without a word, and reading an empty answer as 0 quietly made the
+   first option correct. A question whose answer cannot be read is dropped instead:
+   the top-up ask in buildExam replaces it. */
+function boolAns(v){
+ if(v===true||v===1)return true;
+ if(v===false||v===0)return false;
+ const t=String(v==null?'':v).trim().toLowerCase().replace(/[.\s،]/g,'');
+ if(['true','t','yes','y','1','صح','صحيح','صحيحة','صواب','صائب','نعم','correct','right'].includes(t))return true;
+ if(['false','f','no','n','0','خطأ','خطا','خاطئ','خاطئة','غلط','لا','incorrect','wrong'].includes(t))return false;
+ return null;
+}
+function mcqIndex(v,len){
+ const t=String(v==null?'':v).trim();
+ if(t==='')return -1;
+ if(/^\d+$/.test(t)){const n=+t;return n<len?n:-1}
+ const k=t.replace(/[.)\s:،]/g,'').toLowerCase();
+ let i='abcdefgh'.indexOf(k);
+ if(k.length===1&&i>=0&&i<len)return i;
+ i=['أ','ب','ج','د','ه','و','ز','ح'].indexOf(k.replace('هـ','ه'));
+ return i>=0&&i<len?i:-1;
+}
 function normQ(q){
  if(!q||!q.q)return null;
  let t=String(q.type||'').trim().toLowerCase();
@@ -3683,14 +3707,35 @@ function normQ(q){
  else if(['essay','short','long','open','text'].includes(t))t='essay';
  else return null;
  if(t==='mcq'){
-  const opts=Array.isArray(q.options)?q.options.filter(o=>String(o||'').trim()):[];
-  if(opts.length<2)return null;
-  const ans=+q.answer;
-  if(!(ans>=0&&ans<opts.length))return null;
-  return {type:'mcq',q:q.q,options:opts,answer:ans,explanation:q.explanation||'',section:String(q.section||'')};
+  const orig=Array.isArray(q.options)?q.options:[];
+  /* empty options are dropped, and the right answer follows its option */
+  const keep=[];orig.forEach((o,i)=>{if(String(o==null?'':o).trim())keep.push(i)});
+  if(keep.length<2)return null;
+  const at=keep.indexOf(mcqIndex(q.answer,orig.length));
+  if(at<0)return null;
+  return {type:'mcq',q:q.q,options:keep.map(i=>String(orig[i]).trim()),answer:at,explanation:q.explanation||'',section:String(q.section||'')};
  }
- if(t==='tf')return {type:'tf',q:q.q,answer:(q.answer===true||q.answer==='true'),explanation:q.explanation||'',section:String(q.section||'')};
+ if(t==='tf'){
+  const b=boolAns(q.answer);
+  if(b===null)return null;
+  return {type:'tf',q:q.q,answer:b,explanation:q.explanation||'',section:String(q.section||'')};
+ }
  return {type:'essay',q:q.q,answer:q.answer||'',explanation:q.explanation||'',section:String(q.section||'')};
+}
+/* Models lean towards putting the right option first or second, and a student who
+   notices stops reading the options. The order is shuffled here, with the answer
+   index following its option. "All of the above" and "none of the above" only make
+   sense in last place, so they stay there. */
+const PINNED_LAST=/(كل|جميع)\s*(ما\s*سبق|الإجابات|الاجابات|الاختيارات|الخيارات)|لا\s*(شيء|شئ|يوجد)\s*(مما|من)\s*سبق|all of the above|none of the above|both (a|b|c)\b/i;
+function shuffleMcq(q){
+ if(!q||q.type!=='mcq'||!Array.isArray(q.options)||q.options.length<2)return q;
+ const items=q.options.map((t,i)=>({t:t,ok:i===q.answer}));
+ const free=items.filter(x=>!PINNED_LAST.test(x.t)),pinned=items.filter(x=>PINNED_LAST.test(x.t));
+ for(let i=free.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const tmp=free[i];free[i]=free[j];free[j]=tmp}
+ const out=free.concat(pinned);
+ q.options=out.map(x=>x.t);
+ q.answer=out.findIndex(x=>x.ok);
+ return q;
 }
 async function buildExam(t,counts,diff,onProgress,focus){
  const {parts,sampled}=plan(t);
@@ -3706,7 +3751,7 @@ async function buildExam(t,counts,diff,onProgress,focus){
   const avoidNote=(avoid&&avoid.length)?' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '):'';
   const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
   let added=0;
-  arr(r.questions).forEach(q=>{const nq=normQ(q);if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
+  arr(r.questions).forEach(q=>{const nq=shuffleMcq(normQ(q));if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
   return added;
  };
  for(let i=0;i<n;i++){
@@ -7673,6 +7718,16 @@ window.XSCode=function(code,after){
   try{if(typeof addChip==='function')addChip()}catch(_){}
   var sb=document.getElementById('savedBar');
   if(sb)sb.classList.remove('hide');
+ }catch(_){}
+})();
+</script>
+
+<script>
+/* التطبيق بيتثبّت ويفتح بدون نت: ملف sw.js بيحفظ الصفحة والأيقونات فقط، وما بيلمسش /api */
+(function(){
+ try{
+  var ok=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  if(!ok)return;
  }catch(_){}
 })();
 </script>

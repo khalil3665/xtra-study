@@ -39,6 +39,7 @@ async function recover(req, res, body) {
   const rec = await auth.findAccount(email);
   const wrong = { error: { message: 'الإيميل أو كود الاسترجاع مش صح.' } };
   if (!rec) {
+    auth.dummyCheck(code);
     limiterHit('recover', ip, WINDOW_MS);
     return send(res, 401, wrong);
   }
@@ -55,6 +56,8 @@ async function recover(req, res, body) {
   const saved = await auth.setPassword(rec, password);
   if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
   const fresh = await auth.issueRecovery(saved);
+  /* whoever held the old password (or an old session) is signed out now */
+  try { await auth.revokeSessions(saved.id, null); } catch (e) { /* best effort: the new password already works */ }
 
   const sess = await auth.startSession(saved);
   if (!sess) return send(res, 502, { error: { message: 'كلمة السر اتغيرت، بس الجلسة مش اتفتحت. سجّل الدخول.' } });
@@ -86,7 +89,10 @@ async function password(req, res, body) {
 
   const saved = await auth.setPassword(rec, next);
   if (!saved) return send(res, 502, { error: { message: 'مشكلة مؤقتة. جرّب تاني.' } });
-  return send(res, 200, { ok: true });
+  /* every other device is signed out; this one stays */
+  let others = 0;
+  try { others = await auth.revokeSessions(saved.id, sess.id); } catch (e) { /* best effort */ }
+  return send(res, 200, { ok: true, signedOutElsewhere: others });
 }
 
 async function recovery(req, res) {

@@ -2,7 +2,7 @@
 // { paymentId, txid, accessToken }          -> verify, grant time, complete.
 // { paymentId, cancel:true, accessToken }   -> cancel an approved payment that never got a transaction.
 
-const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, getEntitlement, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const readPayment = (id) => piFetch('/payments/' + encodeURIComponent(id));
@@ -53,20 +53,20 @@ async function main(req, res) {
   }
   if (storeMode() === 'none') return send(res, 503, { error: { message: 'مخزن الاشتراكات مش متظبط. كلّم الدعم.' } });
 
-  // Grant first, then tell Pi. The payment id lives inside the grant, so a retry never adds a second period.
+  // Grant first, then tell Pi. The payment id lives inside the grant record, so
+  // calling extendEntitlement again for the same payment returns the grant that is
+  // already there instead of adding a second period. That is why a repeated call
+  // ("dup") must still go through it: if the first call died after the mark but
+  // before the grant (a timeout, a lost connection), the Pioneer paid and got
+  // nothing, and only this retry can repair that.
   const mark = await markPaymentOnce(body.paymentId);
   if (mark === 'error') return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل الاشتراك. حدّث الصفحة.' } });
-  let expiresAt = null;
-  if (mark === 'new') {
-    const grant = await extendEntitlement(user.uid, TIERS[tier].days, body.paymentId);
-    if (!grant.ok) {
-      await unmarkPayment(body.paymentId);
-      return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
-    }
-    expiresAt = grant.expiresAt;
-  } else {
-    try { expiresAt = (await getEntitlement(user.uid)).expiresAt || null; } catch (e) { expiresAt = null; }
+  const grant = await extendEntitlement(user.uid, TIERS[tier].days, body.paymentId);
+  if (!grant.ok) {
+    if (mark === 'new') await unmarkPayment(body.paymentId);
+    return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
   }
+  const expiresAt = grant.expiresAt;
 
   // Already completed on Pi's side (an incomplete payment found after a lost response): nothing left to tell Pi.
   if (st.developer_completed) return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });

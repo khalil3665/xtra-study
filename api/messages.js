@@ -8,6 +8,7 @@
 // understands: {content:[{type:'text',text}], stop_reason}.
 
 const { paidAccess } = require('../lib/paid');
+const { clientIp } = require('../lib/pi-core');
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -30,15 +31,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Best-effort, per serverless instance: Vercel may run several instances, so
 // these limits are approximate. They stop a casual abuser, not a botnet.
 const buckets = new Map();
-
-function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim();
-  if (Array.isArray(fwd) && fwd.length) return String(fwd[0]).split(',')[0].trim();
-  const real = req.headers['x-real-ip'];
-  if (typeof real === 'string' && real.length) return real;
-  return (req.socket && req.socket.remoteAddress) || 'unknown';
-}
 
 function rateLimit(ip) {
   const now = Date.now();
@@ -103,7 +95,7 @@ async function postJson(url, headers, bodyObj) {
   }
 }
 
-async function callAnthropic(apiKey, prompt, maxTokens) {
+async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
   const out = await postJson(
     ANTHROPIC_URL,
     { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
@@ -112,13 +104,30 @@ async function callAnthropic(apiKey, prompt, maxTokens) {
   if (out.status === 0) {
     return { status: 504, body: { error: { message: 'الخدمة بطيئة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
   }
+  if (out.status === 401 || out.status === 403) {
+    /* a visitor's own key that does not work is their problem to fix, and the
+       message says so; the app's key failing is ours */
+    return { status: 401, body: { error: { message: userKey
+      ? 'مفتاح Anthropic اللي حطيته مش مقبول. راجعه في «إعدادات متقدمة» أو امسحه.'
+      : 'مفتاح الخدمة مش مقبول على السيرفر.' } }, retryable: false };
+  }
+  if (out.status === 429 || out.status === 529) {
+    return { status: 429, body: { error: { message: 'الخدمة مزدحمة دلوقتي. استنى نص دقيقة وجرّب تاني.' } }, retryable: false };
+  }
+  if (out.status >= 500) {
+    return { status: 503, body: { error: { message: 'الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.' } }, retryable: false };
+  }
   if (out.status >= 400) {
     /* the provider's own words never reach the page: the student gets a sentence
        we wrote, and the raw text rides along under "التفاصيل" for whoever needs it */
     const raw = (out.data && out.data.error && out.data.error.message) || ('HTTP ' + out.status);
     return { status: 422, body: { error: { message: 'الخدمة رفضت الطلب ده. مادتك زي ما هي — جرّب تاني، ولو كرر جرّب مادة أقل.', detail: raw } }, retryable: false };
   }
-  return { status: 200, body: out.data, retryable: false };
+  /* Anthropic's own reply is {content:[{type:'text',text}],stop_reason}: keep only
+     what the page reads, so nothing else from the provider is passed along */
+  const d = out.data || {};
+  const text = (Array.isArray(d.content) ? d.content : []).map((x) => (x && x.type === 'text' ? x.text || '' : '')).join('');
+  return { status: 200, body: normalise(text, d.stop_reason === 'max_tokens' ? 'max_tokens' : 'end_turn', 'anthropic', ANTHROPIC_MODEL), retryable: false };
 }
 
 async function callGemini(apiKey, model, prompt, maxTokens) {
@@ -299,7 +308,10 @@ module.exports = async function handler(req, res) {
   const paid = await paidAccess(req);
   if (!paid.ok) return send(res, paid.status, { error: { message: paid.message } });
 
-  const headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';
+  let headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';
+  if (headerKey && (headerKey.length > 300 || !/^[\x21-\x7e]+$/.test(headerKey))) {
+    return send(res, 400, { error: { message: 'شكل مفتاح Anthropic مش مظبوط. راجعه في «إعدادات متقدمة».' } });
+  }
   const anthropicKey = headerKey || process.env.ANTHROPIC_API_KEY || '';
   const geminiKey = process.env.GEMINI_API_KEY || '';
 
@@ -340,7 +352,7 @@ module.exports = async function handler(req, res) {
 
   let out;
   if (anthropicKey) {
-    out = await callAnthropic(anthropicKey, prompt, maxTokens);
+    out = await callAnthropic(anthropicKey, prompt, maxTokens, !!headerKey);
   } else if (geminiKey) {
     out = await callGemini(geminiKey, GEMINI_MODEL, prompt, maxTokens);
     if (out.retryable && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {

@@ -27,7 +27,7 @@ async function main(req, res) {
 
   const rec = await auth.findAccount(email);
   const wrong = { error: { message: 'الإيميل أو كلمة السر مش صح.' } };
-  if (!rec) return send(res, 401, wrong);
+  if (!rec) { auth.dummyCheck(password); limiterHit('login', ip, IP_WINDOW_MS); return send(res, 401, wrong); }
   if (auth.locked(rec)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق وجرّب تاني.' } });
   if (!auth.checkPassword(password, rec)) {
     limiterHit('login', ip, IP_WINDOW_MS);
