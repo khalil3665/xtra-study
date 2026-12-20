@@ -3003,6 +3003,13 @@ $('#goSum').addEventListener('click',async()=>{
  const bar=progressBox('smsg');
  try{
   const style=$('#lvl').value==='simple'?'بأسلوب مبسط جدًا وجمل قصيرة وكأنك تشرح لطالب مبتدئ':'بشكل مفصل مع أمثلة توضيحية';
+  /* a whole textbook is the point of the app, and it runs as several parts: the
+     counter says which part, and this one sentence says why it is not instant
+     before he starts wondering whether it froze */
+  try{
+   var __parts=plan(t);
+   if(__parts.parts.length>1)$('#smsg').textContent=TX('المنهج طويل، فبنلخصه على '+__parts.parts.length+' أجزاء. الكتاب الكبير بياخد شوية دقايق — سيبه مفتوح.','The material is long, so it is summarised in '+__parts.parts.length+' parts. A big book takes a few minutes — leave it open.');
+  }catch(_){}
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
