@@ -3136,6 +3136,30 @@ function uploadToast(files,errs){
 $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
 
 function material(){return (Object.values(texts).join('\n\n')+'\n\n'+$('#paste').value.trim()).trim()}
+/* ---------- the material's own language ----------
+   Everything the model writes back - the summary, the exam, the grading, the
+   mentors - is written in the language of the document it came from, never in the
+   language of the interface. An Arabic syllabus comes back Arabic and an English
+   one comes back English whichever language the chrome is set to: translating the
+   material would be a different document, not a summary of his. */
+function countScripts(t){
+ const s=String(t||'');
+ const ar=(s.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g)||[]).length;
+ const la=(s.match(/[A-Za-z\u00C0-\u024F\u0100-\u017F]/g)||[]).length;
+ return {ar:ar,la:la};
+}
+/* Mixed material is not a tie: whichever script carries most of the letters wins.
+   A document close to half and half is reported as mixed, so the model is told to
+   keep the other language's terms as they are instead of translating them. */
+function pickScript(c){
+ const ar=(c&&c.ar)||0,la=(c&&c.la)||0;
+ if(!ar&&!la)return {lang:'ar',mixed:false,unknown:true};
+ if(!la)return {lang:'ar',mixed:false};
+ if(!ar)return {lang:'en',mixed:false};
+ const share=ar/(ar+la);
+ return {lang:share>=0.5?'ar':'en',mixed:share>=0.25&&share<=0.75};
+}
+function docLang(){return pickScript(countScripts(material()))}
 /* Which document the summary on screen belongs to. A summary is only ever shown as
    the answer for the material that produced it: the id is the same content hash the
    library uses, and the names are what the student sees. */
@@ -3150,9 +3174,9 @@ function saveSumDoc(d){try{localStorage.setItem('xs_sum_doc',JSON.stringify(d))}
 function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'spin'}),txt)}
 
 /* ---------- الـ API ---------- */
-async function rawCall(prompt,maxTokens){
+async function rawCall(prompt,maxTokens,lang){
  const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
- const payload={prompt:prompt+langDirective(),max_tokens:maxTokens||8000};
+ const payload={prompt:prompt+langDirective(lang),max_tokens:maxTokens||8000};
  const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
  /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
@@ -3183,7 +3207,7 @@ function parseJSON(txt){
  if(a<0||b<=a)throw new Error('الرد ليس JSON صالحًا. أعد المحاولة');
  try{return JSON.parse(clean.slice(a,b+1))}catch(e){throw new Error('الرد ليس JSON صالحًا. أعد المحاولة')}
 }
-async function ask(prompt,maxTokens){return polishDeep(parseJSON(await rawCall(prompt,maxTokens)))}
+async function ask(prompt,maxTokens,lang){return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
 
 /* ---------- تقسيم المادة الطويلة ---------- */
 function plan(t){
@@ -3330,7 +3354,7 @@ async function summarize(t,style,onProgress){
    ?' المراجعة اللي فاتت رجعت أقسام عامة مش مربوطة بأقسام الجزء. المطلوب دلوقتي أقسام مربوطة بالأرقام والأسماء دي بالظبط: '+hints.slice(0,60).join(' · ')
    :'';
   const askOne=async(extra)=>{
-   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة (العربية تفضيلًا إن كانت مختلطة).'+partNote+extra+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000);
+   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
    const secs=arr(r.sections).filter(s=>s&&typeof s==='object'&&(s.heading||arr(s.points).length))
     .map(s=>({heading:String(s.heading||''),points:arr(s.points).map(String)}));
    return {r:r,secs:secs};
@@ -3591,7 +3615,7 @@ function shareHtml(){
  }).join('');
  const terms=(S.terms||[]).length?'<section><h2>مصطلحات مهمة</h2><dl>'+S.terms.map(function(t){return '<dt>'+e(t.term||'')+'</dt><dd>'+e(t.def||'')+'</dd>'}).join('')+'</dl></section>':'';
  const tips=(S.tips||[]).length?'<section><h2>نصائح للمذاكرة</h2><ul>'+S.tips.map(function(p){return '<li>'+e(p)+'</li>'}).join('')+'</ul></section>':'';
- return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+ return '<!DOCTYPE html><html lang="'+contentLang()+'" dir="'+contentDir()+'"><head><meta charset="utf-8">'
   +'<meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(S.title||'ملخص')+'</title>'
   +'<style>'+SHARE_CSS+'</style></head><body><main><header><h1>'+e(S.title||'')+'</h1>'
   +'<p class="meta">ملخص مذاكرة · '+arDate()+' · XTRA STUDY</p></header>'
@@ -3994,7 +4018,7 @@ async function buildExam(t,counts,diff,onProgress,focus){
   const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
   const focusNote=(focus&&focus.length)?' ركّز أسئلة الجزء ده على الأقسام دي لأن الطالب غلط فيها قبل كده: '+focus.join(' · ')+'. خلي أغلب الأسئلة منها، وحط في كل سؤال حقل section فيه رقم القسم واسمه.':' حط في كل سؤال حقل section فيه رقم القسم واسمه من المادة.';
   const avoidNote=(avoid&&avoid.length)?' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '):'';
-  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000);
+  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
   let added=0;
   arr(r.questions).forEach(q=>{const nq=shuffleMcq(normQ(q));if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
   return added;
@@ -4479,10 +4503,13 @@ function chatUI(M,note){
  const askOne=async(q,w)=>{
   w.classList.remove('err');w.textContent='...';
   workOn(send,'بيبعت…','Sending…');
+  /* the mentor answers the question in the language it was asked in: the student
+     is writing to the mentor, not reading the document back */
+  const ql=pickScript(countScripts(q));
   try{
    const secs=((summary&&summary.sections)||[]).map(x=>String(x.heading||'')).filter(Boolean);
    const secList=secs.length?('\n\nأقسام ملخص الطالب:\n- '+secs.join('\n- ')):'';
-   const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500);
+   const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
    /* the app only shows a section name that really exists in his own summary, so a
       citation can never be something the model made up */
    let said='',body=a;
@@ -4976,10 +5003,26 @@ function setLang(next){
  applyLang();
  requestAnimationFrame(function(){var h=document.querySelector('.hero');if(h)h.scrollTop=0});
 }
-function langDirective(){
- return LANG==='en'
-  ?'\n\nIMPORTANT: Write every piece of user-visible text in your answer in English, whatever the language of the material. Keep JSON keys exactly as specified.'
-  :'\n\nمهم: اكتب كل النصوص اللي هتظهر للمستخدم بالعربية، مهما كانت لغة المادة. سيب مفاتيح JSON زي ما هي بالظبط.';
+/* The answer is written in the material's own language. The interface language
+   never reaches the model: it decides the chrome around the answer, nothing more.
+   spec {lang, mixed, fromMaterial:false} is only for the mentor chat, where the
+   student is writing to the mentor and the answer follows his question's language. */
+function langDirective(spec){
+ const d=(spec&&spec.lang)?spec:docLang();
+ const fromMat=!(spec&&spec.fromMaterial===false);
+ const en=d.lang==='en';
+ const mix=d.mixed?(en
+  ?' The material mixes the two languages and English carries more of it: keep any Arabic terms exactly as they appear in the material.'
+  :' المادة مختلطة فيها اللغتين وأغلبها عربية: سيب أي مصطلح إنجليزي زي ما هو مكتوب في المادة.'):'';
+ const head=en
+  ?(fromMat?'\n\nLANGUAGE OF THE ANSWER: the material is written in English, so the answer is in English.'
+           :'\n\nLANGUAGE OF THE ANSWER: English.')
+  :(fromMat?'\n\nلغة الإجابة: عربية، زي المادة نفسها.'
+           :'\n\nلغة الإجابة: عربية.');
+ const body=en
+  ?' Write every piece of user-visible text in English, in the material\u2019s own language, and translate nothing into another language. Keep JSON keys exactly as specified.'
+  :' اكتب كل نص يظهر للمستخدم بالعربية، بنفس لغة المادة، ومن غير ترجمة لأي لغة تانية. سيب مفاتيح JSON زي ما هي بالظبط.';
+ return head+mix+body;
 }
 (function(){
  applyLang();
@@ -5189,16 +5232,29 @@ function printKind(kind,withKey){
  // printable file instead of a button that does nothing.
  if(PI_UA||typeof window.print!=='function'){dlPdfGo(kind,withKey);return}
  const root=document.getElementById('printRoot');
- root.dir=LANG==='ar'?'rtl':'ltr';
+ root.dir=contentDir();
  root.innerHTML=i18nHtmlString(pagesHtml(doc));
  let opened=true;
  try{window.print()}catch(e){opened=false}
  setTimeout(()=>{root.innerHTML=''},120000);
  if(!opened)downloadKind(kind,withKey);
 }
+function contentLang(){
+ /* what the page is about to print is the document itself, so its own language
+    decides the direction, not the language of the buttons around it */
+ try{
+  const s=(typeof summary!=='undefined')?summary:null;
+  if(s){
+   const t=[s.title,s.overview].concat(arr(s.sections).map(x=>String(x.heading||'')+' '+arr(x.points).join(' '))).join(' ');
+   if(String(t).replace(/\s+/g,'').length>20)return pickScript(countScripts(t)).lang;
+  }
+ }catch(_){}
+ return docLang().lang;
+}
+function contentDir(){return contentLang()==='en'?'ltr':'rtl'}
 function standaloneHtml(doc){
- const docDir=LANG==='ar'?'rtl':'ltr';
- return '<!DOCTYPE html><html lang="'+LANG+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">'+PT('طباعة','Print')+'</button><span>'+PT('إن لم تتوفر الطباعة، افتح هذا الملف في متصفح الجهاز واطبع منه.','If nothing prints, open this file in your device browser and print from there.')+'</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
+ const docDir=contentDir();
+ return '<!DOCTYPE html><html lang="'+contentLang()+'" dir="'+docDir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escHtml(doc.label)+'</title><style>'+PAGE_CSS+'</style><style>#printRoot{display:block}@media screen{#printRoot{padding:10px 0;background:#e9e7f2}#printRoot .page{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}}</style></head><body><div class="ptools"><button onclick="window.print()">'+PT('طباعة','Print')+'</button><span>'+PT('إن لم تتوفر الطباعة، افتح هذا الملف في متصفح الجهاز واطبع منه.','If nothing prints, open this file in your device browser and print from there.')+'</span></div><div id="printRoot" class="pdoc" dir="'+docDir+'">'+i18nHtmlString(pagesHtml(doc))+'</div></body></html>';
 }
 function downloadKind(kind,withKey){
  const doc=buildDoc(kind,withKey);
