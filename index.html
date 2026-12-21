@@ -4025,7 +4025,19 @@ function shuffleMcq(q){
  q.answer=out.findIndex(x=>x.ok);
  return q;
 }
-async function buildExam(t,counts,diff,onProgress,focus){
+/* The paper is written in the material's own language, and so are the instructions
+   that build it: an Arabic exam prompt over an English document asks for Arabic
+   questions often enough to matter, because the last thing the model reads is the
+   material and the scaffolding around it is what it imitates. Each part's prompt is
+   built in that part's language, and after the paper is assembled its own script mix
+   is checked against the material's: one corrective pass when they disagree, and the
+   better paper is the one that is kept. */
+const DIFF_EN={'سهل':'easy','متوسط':'medium','صعب':'hard'};
+function paperLangOf(qs){
+ const t=(qs||[]).map(q=>[String((q&&q.q)||''),(q&&q.options||[]).join(' '),String((q&&q.explanation)||''),String((q&&q.answer)||'')].join(' ')).join(' ');
+ return pickScript(countScripts(t));
+}
+async function buildPaper(t,counts,diff,onProgress,focus,correction){
  const {parts,sampled}=plan(t);
  const n=parts.length,all=[],seenQ=new Set();
  /* one ask per part, and the option of one top-up ask afterwards. A question that
@@ -4034,10 +4046,28 @@ async function buildExam(t,counts,diff,onProgress,focus){
  const askPart=async(i,want,avoid)=>{
   const tf=want.tf,mc=want.mc,es=want.es;
   if(tf+mc+es<1)return 0;
-  const partNote=n>1?' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.':'';
-  const focusNote=(focus&&focus.length)?' ركّز أسئلة الجزء ده على الأقسام دي لأن الطالب غلط فيها قبل كده: '+focus.join(' · ')+'. خلي أغلب الأسئلة منها، وحط في كل سؤال حقل section فيه رقم القسم واسمه.':' حط في كل سؤال حقل section فيه رقم القسم واسمه من المادة.';
-  const avoidNote=(avoid&&avoid.length)?' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '):'';
-  const r=await ask('أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
+  const spec=pickScript(countScripts(parts[i]));
+  const en=spec.lang==='en';
+  const partNote=n>1?(en?' This is part '+(i+1)+' of '+n+' of the syllabus, so ask only from it.':' دي جزء '+(i+1)+' من '+n+' من المنهج، فاسأل من اللي فيها بس.'):'';
+  const focusNote=(focus&&focus.length)
+   ?(en?' Focus this part\u2019s questions on these sections, because the student got them wrong before: '+focus.join(' \u00b7 ')+'. Make most of the questions from them, and put a section field in every question with the section number and name.'
+      :' ركّز أسئلة الجزء ده على الأقسام دي لأن الطالب غلط فيها قبل كده: '+focus.join(' · ')+'. خلي أغلب الأسئلة منها، وحط في كل سؤال حقل section فيه رقم القسم واسمه.')
+   :(en?' Put a section field in every question with the section number and name from the material.'
+      :' حط في كل سؤال حقل section فيه رقم القسم واسمه من المادة.');
+  const avoidNote=(avoid&&avoid.length)
+   ?(en?' These questions are already in the exam: do not repeat them, write new and different ones:\n- '+avoid.slice(0,10).join('\n- ')
+      :' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '))
+   :'';
+  const fixNote=correction
+   ?(en?' IMPORTANT: this paper must be written in English, the material\u2019s own language. Every question, option, explanation and model answer is in English, with nothing translated. This is a second attempt because the first came back in another language.'
+      :' مهم جدًا: الامتحان لازم يكون بلغة المادة نفسها، وهي العربية. الأسئلة والاختيارات والشرح والإجابة النموذجية كلها بالعربية، ومن غير أي ترجمة. دي محاولة تانية لأن الأولى رجعت بلغة تانية.')
+   :'';
+  const prompt=en
+   ?'You are a university exam writer. Write questions from the material below at '+(DIFF_EN[diff]||'medium')+' level, in the same language as the material.'+partNote+focusNote+avoidNote+fixNote
+    +' The exact number required: '+tf+' true/false, '+mc+' multiple choice (4 options), '+es+' essay. Return JSON only: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"model answer","explanation":""}]} where answer in mcq is the index of the correct option starting at 0.\n\nMaterial:\n'+parts[i]
+   :'أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+fixNote
+    +' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i];
+  const r=await ask(prompt,8000,spec);
   let added=0;
   arr(r.questions).forEach(q=>{const nq=shuffleMcq(normQ(q));if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
   return added;
@@ -4068,6 +4098,23 @@ async function buildExam(t,counts,diff,onProgress,focus){
  }
  if(!questions.length)throw new Error('لم تُعِد المادة أي أسئلة. أعد المحاولة');
  return{questions,sampled}}
+
+async function buildExam(t,counts,diff,onProgress,focus){
+ const want=pickScript(countScripts(t)).lang;
+ let best=null;
+ /* the paper is checked against the material's own language once it exists: a
+    request is not a guarantee, so a paper that came back in the other language is
+    asked for again, in the material's language, and the first paper is kept if the
+    second is no better */
+ for(let attempt=0;attempt<2;attempt++){
+  const paper=await buildPaper(t,counts,diff,onProgress,focus,attempt>0);
+  if(!best)best=paper;
+  const got=paperLangOf(paper.questions);
+  if(got.lang===want){best=paper;break}
+  if(attempt===0)onProgress(TX('الامتحان رجع بلغة غير لغة المادة — بطلبه تاني بلغة المادة','The paper came back in another language — asking again in the material\u2019s'),1,1);
+ }
+ return best;
+}
 
 function TARGETICON(){const d=document.createElementNS('http://www.w3.org/2000/svg','svg');d.setAttribute('width','18');d.setAttribute('height','18');d.setAttribute('viewBox','0 0 24 24');d.setAttribute('fill','none');d.setAttribute('stroke','currentColor');d.setAttribute('stroke-width','1.9');d.setAttribute('stroke-linecap','round');d.style.color='var(--brand)';d.style.flex='0 0 auto';d.innerHTML='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>';return d}
 /* the exam score strip: a ring for how far through the run you are, and a
