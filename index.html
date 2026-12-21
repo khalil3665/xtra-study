@@ -2666,14 +2666,18 @@ async function kindOf(f){
  if(type.indexOf('image/')===0)return 'jpg'; /* whatever the subtype, the image path can read the bytes */
  return await sniffKind(f);
 }
-/* OCR runs from our own domain. The worker script, the wasm core and the Arabic
-   language data used to come from cdn.jsdelivr.net and tessdata.projectnaptha.com;
-   inside Pi Browser one of those fetches failed and the student got an English
-   «Failed to fetch» for a photo. They are served from /vendor/tesseract-5 now, so
-   the only thing the image path touches is us. */
+/* OCR runs from our own domain. The worker script, the wasm core and the language
+   data used to come from cdn.jsdelivr.net and tessdata.projectnaptha.com; inside Pi
+   Browser one of those fetches failed and the student got an English «Failed to
+   fetch» for a photo. They are served from /vendor/tesseract-5 now, so the only
+   thing the image path touches is us.
+   A photo carries no language label: an English page read by the Arabic model comes
+   back as noise. Both models are served from here, and which one read the page is
+   decided by the read itself (see readImage). The language of the document is still
+   decided afterwards, from the text, the same way the typed and PDF paths decide it. */
 const OCR_BASE='/vendor/tesseract-5/';
-function ocrWorker(){
- return Tesseract.createWorker('ara',1,{
+function ocrWorker(lang){
+ return Tesseract.createWorker(lang||'ara',1,{
   workerPath:OCR_BASE+'worker.min.js',
   corePath:OCR_BASE,
   langPath:OCR_BASE,
@@ -2684,22 +2688,37 @@ async function readImage(f,onProg){
  onProg(.3,TX('بقرأ الصورة','Reading the image'));
  await ensureLib('tesseract');
  if(!window.Tesseract)throw new Error('مكتبة قراءة الصور غير محمّلة، تأكد من الإنترنت وأعد المحاولة');
- let worker=null;
- try{worker=await ocrWorker()}
- catch(e){throw new Error('تعذّر تشغيل قارئ الصور على هذا الجهاز. أغلق التبويب وافتحه، أو حوّل الصورة إلى PDF وارفعها.')}
- let text='';
- try{
-  onProg(.6,TX('بستخرج النص من الصورة','Extracting the text from the image'));
-  /* the File object goes straight to the engine: no blob URL, so nothing has to
-     fetch the student's own photo over the network to read it */
-  let r=null;
-  try{r=await worker.recognize(f)}
-  catch(e){
-   /* the library's own message is English and technical: it never reaches the page */
-   throw new Error('هذه الصورة غير قابلة للقراءة — الملف تالف أو ليس صورة. جرّب صورة أخرى أو لقطة شاشة.');
-  }
-  text=(r&&r.data&&r.data.text)||'';
- }finally{try{await worker.terminate()}catch(_){}}
+ /* One pass with one model. The File object goes straight to the engine: no blob
+    URL, so nothing has to fetch the student's own photo over the network to read it. */
+ const pass=async(lang)=>{
+  let worker=null;
+  try{worker=await ocrWorker(lang)}
+  catch(e){throw new Error('تعذّر تشغيل قارئ الصور على هذا الجهاز. أغلق التبويب وافتحه، أو حوّل الصورة إلى PDF وارفعها.')}
+  try{
+   let r=null;
+   try{r=await worker.recognize(f)}
+   catch(e){
+    /* the library's own message is English and technical: it never reaches the page */
+    throw new Error('هذه الصورة غير قابلة للقراءة — الملف تالف أو ليس صورة. جرّب صورة أخرى أو لقطة شاشة.');
+   }
+   return {text:(r&&r.data&&r.data.text)||'',conf:Number((r&&r.data&&r.data.confidence)||0)};
+  }finally{try{await worker.terminate()}catch(_){}}
+ };
+ /* Arabic first, because that is what most of his material is and one pass is
+    cheaper. A page of English read by the Arabic model scores about a third of the
+    confidence the English model gets on it, so when the first pass is unsure the
+    same photo is read again with English and the better read is kept. On a real
+    pair of page photos that was 36 against 94 for English and 79 against 31 for
+    Arabic: the unsure pass decides, the confident one stands. */
+ onProg(.6,TX('بستخرج النص من الصورة','Extracting the text from the image'));
+ let got=await pass('ara');
+ if(got.conf<70){
+  onProg(.75,TX('بقرأ الصورة مرة تانية بالإنجليزي','Reading the image again in English'));
+  let en=null;
+  try{en=await pass('eng')}catch(_){}
+  if(en&&en.conf>got.conf)got=en;
+ }
+ const text=got.text;
  const clean0=cleanText(text).trim();
  if(clean0.replace(/\s+/g,'').length<40)throw new Error('لا يوجد نص مقروء في هذه الصورة. صوّرها بإضاءة أفضل ومن دون ميل، أو ارفع الملف الأصلي.');
  const rp=repairSectionNumbers(clean0);
@@ -4140,10 +4159,10 @@ function renderExam(qs,sampled,asked,restore,focus){
  const cards=qs.map((q,i)=>{
   const c=h('div',{class:'qcard'},
    h('div',{class:'qhead'},h('span',{class:'qnum'},String(i+1)),h('span',{class:'qtext'},q.q),h('span',{class:'tag '+(q.type==='mcq'?'mcq':q.type)},TL[q.type]||'')));
-  const exp=h('div',{class:'exp hide'},q.explanation||'');
+  const exp=h('div',{class:'exp hide',dir:'auto'},q.explanation||'');
   if(q.type==='essay'){
    const ta=h('textarea',{class:'ans',rows:4,placeholder:'اكتب إجابتك هنا...'});
-   const ans=h('div',{class:'exp hide'},'الإجابة النموذجية: '+(q.answer||''));
+   const ans=h('div',{class:'exp hide'},'الإجابة النموذجية: ',h('span',{dir:'auto'},String(q.answer||'')));
    const fb=h('div',{class:'exp hide'});
    let graded=false;
    const rv=restore?restore[i]:null;
@@ -4159,14 +4178,17 @@ function renderExam(qs,sampled,asked,restore,focus){
      const r=await ask('صحّح إجابة الطالب مقارنة بالإجابة النموذجية. أعد JSON فقط: {"score":0,"feedback":"ملاحظات قصيرة","missing":["نقاط ناقصة"]} حيث score من 0 إلى 10.\nالسؤال: '+q.q+'\nالإجابة النموذجية: '+(q.answer||'')+'\nإجابة الطالب: '+a,1500);
      const got=Math.max(0,Math.min(10,Math.round(+r.score||0)));
      if(!graded){essayScore+=got;essayDone++;graded=true}
-     fb.textContent='الدرجة: '+got+' / 10 — '+(r.feedback||'')+((r.missing||[]).length?' | ناقص: '+r.missing.join('، '):'');
+     const parts={score:got,feedback:String(r.feedback||''),missing:arr(r.missing).map(String)};
+     fb.replaceChildren.apply(fb,essayNote(parts));
      paint();gb.textContent='أعد التصحيح';
      revealFeedback(fb,armedAt);
-     examAnswers[i]={text:a,graded:true,score:got,feedback:fb.textContent};saveState();
+     examAnswers[i]={text:a,graded:true,score:got,feedback:fb.textContent,parts:parts};saveState();
     }catch(e){fb.textContent='تعذّر التصحيح: '+(e.message||'أعد المحاولة')}
     gb.disabled=false;
    }},'صحّح إجابتي');
-   if(rv&&rv.graded){graded=true;essayScore+=Math.max(0,Math.min(10,+rv.score||0));essayDone++;fb.classList.remove('hide');fb.textContent=rv.feedback||'';gb.textContent='أعد التصحيح'}
+   if(rv&&rv.graded){graded=true;essayScore+=Math.max(0,Math.min(10,+rv.score||0));essayDone++;fb.classList.remove('hide');
+    if(rv.parts)fb.replaceChildren.apply(fb,essayNote(rv.parts));else fb.textContent=rv.feedback||'';
+    gb.textContent='أعد التصحيح'}
    c.append(ta,gb,h('button',{class:'btn ghost',style:'margin-top:10px',onclick:()=>ans.classList.remove('hide')},'اعرض الإجابة النموذجية'),fb,ans);
    return c}
   let opts,right;
@@ -4235,6 +4257,16 @@ const helpBtn=$('#help');
 if(helpBtn)helpBtn.addEventListener('click',()=>{Object.keys(GUIDES).forEach(k=>localStorage.removeItem('xs_g_'+k));showGuides(true);window.scrollTo({top:0,behavior:'smooth'})});
 showGuides(false);
 
+/* «الدرجة: 8 / 10 — …» is the app's label followed by the grader's own sentence. In
+   a right-to-left line an English sentence hands its full stop to the wrong end, so
+   the sentence is given its own direction and the label keeps the page's. */
+function essayNote(parts){
+ const p=parts||{};
+ const tail=(p.missing&&p.missing.length)?' | ناقص: '+p.missing.join('، '):'';
+ const out=[document.createTextNode('الدرجة: '+(p.score==null?'':p.score)+' / 10 — '),h('span',{dir:'auto'},String(p.feedback||''))];
+ if(tail)out.push(document.createTextNode(tail));
+ return out;
+}
 function explainBtn(q,rightText){
  const out=h('div',{class:'exp',hidden:''});
  const b=h('button',{class:'btn ghost',style:'margin-top:8px',onclick:async()=>{
@@ -4496,7 +4528,7 @@ function chatUI(M,note){
  const inp=h('input',{type:'text',placeholder:'اكتب سؤالك عن المادة...'});
  const send=h('button',{class:'btn'},'إرسال');
  const mic=(window.XSVoice&&XSVoice.micButton)?XSVoice.micButton(inp):null;
- const add=(w,t)=>{const m=h('div',{class:'bub '+w},t);log.append(m);log.scrollTop=log.scrollHeight;return m};
+ const add=(w,t)=>{const m=h('div',{class:'bub '+w,dir:'auto'},t);log.append(m);log.scrollTop=log.scrollHeight;return m};
  const speak=(el,t)=>{try{if(window.XSVoice&&XSVoice.attachSpeaker)XSVoice.attachSpeaker(el,t)}catch(_){}};
  const hi=add('bot','أنا مرشدك الدراسي. اسألني عن أي شيء في المادة، أو قل «اشرح لي ببساطة» لأي نقطة.');
  speak(hi,hi.textContent);
@@ -6203,7 +6235,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  }
 
  function line(label,text,cls,valCls){
-  return h('div',{class:'xr-line'+(cls?' '+cls:'')},h('span',{class:'xr-lab'},label),h('span',{class:'xr-val'+(valCls?' '+valCls:'')},text));
+  return h('div',{class:'xr-line'+(cls?' '+cls:'')},h('span',{class:'xr-lab'},label),h('span',{class:'xr-val'+(valCls?' '+valCls:''),dir:'auto'},text));
  }
 
  function rowEl(row){
@@ -6211,7 +6243,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   var box=h('div',{class:'xr-row '+state});
   var head=h('div',{class:'xr-q'},
    h('span',{class:'xr-n'},String(row.i+1)),
-   h('span',{class:'xr-qtx'},row.q.q||''),
+   h('span',{class:'xr-qtx',dir:'auto'},row.q.q||''),
    h('span',{class:'xr-tag'},tagFor(row.kind)),
    h('span',{class:'xr-mk'},row.ok===true?'✓':(row.ok===false?'✕':'—')));
   box.append(head);
