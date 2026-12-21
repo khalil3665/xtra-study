@@ -64,7 +64,7 @@ footer a{color:var(--brand);text-decoration:none}
  <table>
   <tr><th>Step</th><th>Who sees what</th></tr>
   <tr><td>Your device</td><td>The file and the full text</td></tr>
-  <tr><td>The app server</td><td>The text that will be sent to the model, the time of the request, and the IP address used to rate-limit requests</td></tr>
+  <tr><td>The app server</td><td>The text that will be sent to the model, the time of the request, the IP address used to rate-limit requests, and one word naming the step (upload, summary, exam, plan, mentor) for the aggregate counts described in section 3</td></tr>
   <tr><td>Google Gemini API</td><td>The text and the request, so the summary or the exam can be generated</td></tr>
  </table>
  <p>The app server is a single function hosted on Vercel. Its job is to add the service key and forward the request to the Google Gemini model (current model: gemini-3.1-flash-lite). Google processes the text under its own terms of service, and we do not control how long Google keeps it.</p>
@@ -86,6 +86,7 @@ footer a{color:var(--brand);text-decoration:none}
  <p>That record lives in a private repository on GitHub. It is not publicly readable, and only the app server can reach it.</p>
  <p>We also keep a short-lived internal log of request outcomes (success or failure) for operations, without the text of your material.</p>
  <p>If you use the app as a <b>guest</b>, nothing about you is stored on the server at all: your summary, your exam and your answers stay on your device.</p>
+<p><b>Aggregate counts of what students do.</b> So that we know what is actually used, the app sends the server one short signal at each step: an upload started, a summary produced, an exam generated, an exam scored, a plan produced, a mentor used. That signal carries none of your material, no file name, no question, no answer, no email address, no Pi username and no device identifier, and no IP address is stored with it (an IP address is used only to rate-limit requests and is not written into this record). What is kept is a number: a counter per step in a single day's bucket, in UTC, with nothing that links it to a person — no user list can be produced from it, and no one can be seen doing anything in it. It lives in the same private repository that holds your subscription, only the app server can reach it, and anything older than 60 days is dropped automatically. This changes nothing said above: as a guest, nothing that can be tied to you is stored; these are counts, not people.</p>
  <p>If you create an <b>account with an email address</b> (optional), this is what is stored, in that same private repository:</p>
  <ul>
   <li>the email address you signed up with;</li>
