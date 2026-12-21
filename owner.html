@@ -80,6 +80,11 @@ button{font:inherit;font-weight:700;cursor:pointer}
       <div class="tot"><div class="n" id="t7">0</div><div class="k">آخر ٧ أيام</div></div>
     </div>
     <section class="card">
+      <h1>آخر اللي دخلوا</h1>
+      <p class="sub">الأحدث أولًا: اسم الحساب، وآخر وقت شفناه، وإيه اللي استخدمه — ملخص، امتحان، خطة، مرشد. أعداد فقط، من غير أي نص من مادته ولا سؤاله ولا إجابته. وبيُحفظ آخر ٦٠ يوم وآخر ٢٠٠ حساب بس.</p>
+      <div id="people"></div>
+    </section>
+    <section class="card">
       <h1>ما يفعله الطلاب</h1>
       <p class="sub">أعداد فقط: كم مرة بدأ رفع، وكم ملخصًا خرج، وكم امتحانًا جاهزًا، وكم امتحانًا تصحّح، وكم خطة، وكم مرشدًا استُخدم. لا نصوص ولا أسماء ولا أجهزة — واليوم بتوقيت UTC. «ما وصلش لملخص» هو الفرق بين الرفع والملخص: مادة دخلت ولم يخرج لها ملخص.</p>
       <div class="totals">
@@ -160,6 +165,42 @@ button{font:inherit;font-weight:700;cursor:pointer}
   }
  }
 
+ function personRow(p){
+  var wrap=document.createElement('div'); wrap.className='who';
+  var av=document.createElement('div'); av.className='av';
+  var nm=(p.name||'?').replace(/^@/,'');
+  av.textContent=(nm.charAt(0)||'?').toUpperCase();
+  var body=document.createElement('div'); body.className='body';
+  var name=document.createElement('div'); name.className='name';
+  name.textContent=p.name?('@'+String(p.name).replace(/^@/,'')):'بدون اسم';
+  var meta=document.createElement('div'); meta.className='meta';
+  var when=document.createElement('span'); when.textContent=fmt(new Date(p.at).toISOString()); meta.appendChild(when);
+  [['ملخص',p.summary],['امتحان',p.exam],['تصحيح',p.graded],['خطة',p.plan],['مرشد',p.mentor]].forEach(function(kv){
+   if(!kv[1])return;
+   var s=document.createElement('span'); var b=document.createElement('b'); b.textContent=String(kv[1]);
+   s.appendChild(document.createTextNode(kv[0]+': ')); s.appendChild(b); meta.appendChild(s);
+  });
+  body.appendChild(name); body.appendChild(meta);
+  wrap.appendChild(av); wrap.appendChild(body);
+  return wrap;
+ }
+
+ async function loadPeople(){
+  var r;
+  try{ r=await fetch('/api/owner/people',{headers:{accept:'application/json'},cache:'no-store'}) }catch(_){ return }
+  if(!r.ok) return;
+  var d={}; try{ d=await r.json() }catch(_){ return }
+  var box=$('people'); box.replaceChildren();
+  var rows=(d&&d.people)||[];
+  if(!rows.length){
+   var e=document.createElement('div'); e.className='empty';
+   e.textContent=(d&&d.configured===false)?'القائمة محتاجة Redis مُهيَّأ على المشروع.':'لسه محدش دخل بحساب. أول ما حد يسجّل الدخول بحساب Pi يظهر هنا.';
+   box.appendChild(e);
+  } else {
+   rows.forEach(function(p){ box.appendChild(personRow(p)) });
+  }
+ }
+
  function evRow(d){
   var wrap=document.createElement('div'); wrap.className='meta'; wrap.style.margin='0 0 8px';
   var lab=document.createElement('span'); lab.textContent=d.day; lab.style.fontWeight='800'; wrap.appendChild(lab);
@@ -204,7 +245,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(r.status===401){ showGate(); return }
   if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return }
   var d={}; try{ d=await r.json() }catch(_){}
-  showPanel(); render(d); loadStats();
+  showPanel(); render(d); loadStats(); loadPeople();
  }
 
  async function login(){

@@ -10,6 +10,7 @@
 const { run, verifyUser, getEntitlement, recordGet, recordCreate, recordSave, send, readBody } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 const visits = require('../../lib/visits');
+const people = require('../../lib/people');
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -54,6 +55,8 @@ async function main(req, res) {
   // who came, when they first came, and how often. A store hiccup here must not
   // cost the Pioneer their session, so the result is not checked.
   try { await visits.recordSignIn(user.uid, user.username || rec.username || null); } catch (e) { /* the dashboard is not the sign-in */ }
+  /* the owner's list of who came in: name, time, and what they used — nothing else */
+  try { await people.note(user.uid, user.username || rec.username || null); } catch (e) { /* the list is not the sign-in */ }
 
   const sess = await auth.startSession(rec);
   if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. أعد المحاولة.' } });

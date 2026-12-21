@@ -3,6 +3,7 @@
 
 const { run, send, readBody, clientIp, limiterCount, limiterHit } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
+const people = require('../../lib/people');
 
 // A wrong password is counted per IP as well as per account: the account lock
 // stops one address being ground down, and this stops one machine grinding
@@ -37,6 +38,8 @@ async function main(req, res) {
 
   await auth.clearFailures(rec);
   const sess = await auth.startSession(rec);
+  /* a returning account is still a person who came in: same three things kept */
+  try { await people.note(rec.entUid || auth.accountUid(rec.id), rec.email); } catch (e) { /* the list is not the sign-in */ }
   if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. أعد المحاولة.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   return send(res, 200, { signedIn: true, email: rec.email });

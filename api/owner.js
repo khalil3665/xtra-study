@@ -9,6 +9,7 @@ const { run, send, readBody } = require('../lib/pi-core');
 const owner = require('../lib/owner');
 const visits = require('../lib/visits');
 const stats = require('../lib/stats');
+const people = require('../lib/people');
 
 function part(req) {
   const q = req.query && req.query.p;
@@ -68,12 +69,27 @@ async function counts(req, res) {
   return send(res, 200, out);
 }
 
+/* The last people who came in: name, time, and what they used. Newest first,
+   and only the newest few hundred are kept at all. */
+async function peopleList(req, res) {
+  if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
+  if (!owner.current(req)) return send(res, 401, { error: { message: 'محتاج المفتاح.' } });
+  let out;
+  try {
+    out = await people.list(20);
+  } catch (e) {
+    return send(res, 502, { error: { message: 'تعذّرت قراءة القائمة الآن.' } });
+  }
+  return send(res, 200, out);
+}
+
 async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
   if (what === 'logout') return logout(req, res);
   if (what === 'visits') return list(req, res);
   if (what === 'stats') return counts(req, res);
+  if (what === 'people') return peopleList(req, res);
   return send(res, 404, { error: { message: 'Not found' } });
 };
 

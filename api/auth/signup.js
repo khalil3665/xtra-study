@@ -3,6 +3,7 @@
 
 const { run, send, readBody, clientIp, limiterHit } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
+const people = require('../../lib/people');
 
 // Creating an account writes two records to the store, so the door is rate
 // limited per IP: six new accounts an hour is far more than a person needs and
@@ -33,6 +34,8 @@ async function main(req, res) {
 
   const rec = await auth.findAccount(email);
   const sess = rec ? await auth.startSession(rec) : null;
+  /* the owner's list of who came in: the account name and the time, nothing more */
+  try { if (rec && sess) await people.note(rec.entUid || auth.accountUid(rec.id), rec.email); } catch (e) { /* the list is not the sign-up */ }
   if (!sess) return send(res, 502, { error: { message: 'أُنشئ الحساب، لكن الجلسة لم تُفتح. سجّل الدخول.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   /* the recovery code is shown once, here, and never again: the app tells the

@@ -12,6 +12,8 @@
 
 const { paidAccess } = require('../lib/paid');
 const stats = require('../lib/stats');
+const people = require('../lib/people');
+const auth = require('../lib/auth-core');
 const { clientIp } = require('../lib/pi-core');
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
@@ -392,6 +394,15 @@ module.exports = async function handler(req, res) {
        time a whole-document store needs (the GitHub store runs about a second a
        write); a student's own request never waits this long for a count */
     const took = await stats.bump(body.event, stats.BEACON_BUDGET_MS);
+    /* which account did it, for the owner's list of who came in and what they
+       used. Read from the signed-in cookie, never from the page's own claim. */
+    try {
+      if (people.ready()) {
+        const sess = await auth.currentSession(req);
+        const uid = sess ? String(sess.entUid || sess.uid || '') : '';
+        if (uid) await people.act(uid, body.event);
+      }
+    } catch (e) { /* a list is never worth a failed request */ }
     return send(res, 200, { ok: true, counted: !!took });
   }
 
