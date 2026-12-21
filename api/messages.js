@@ -388,7 +388,10 @@ module.exports = async function handler(req, res) {
      an empty answer back; the body is one word from a fixed list, so no material,
      no name and no device can travel with it. Unknown words are ignored. */
   if (typeof body.event === 'string') {
-    const took = await stats.bump(body.event);
+    /* its own request, and nobody is waiting on the answer, so it may take the
+       time a whole-document store needs (the GitHub store runs about a second a
+       write); a student's own request never waits this long for a count */
+    const took = await stats.bump(body.event, stats.BEACON_BUDGET_MS);
     return send(res, 200, { ok: true, counted: !!took });
   }
 
