@@ -2839,7 +2839,7 @@ async function readAll(files){
   try{
    const t=(await readFile(f,(x,d)=>bar.set(before+w*x,name+(d?' — '+d:'')))).trim();
    if(!t)throw new Error('هذا الملف صور ممسوحة بلا نص، لذا تعذّرت قراءته. ارفع الملف الأصلي إن كان يحتوي نصًا، أو انسخ النص والصقه هنا في الخطوة 1.');
-   texts[f.name]=t;
+   texts[f.name]=t;count('upload');
    /* the text restored from the library at boot is the PREVIOUS document, not this
       one. Leaving it in `texts` meant material() joined the old document with the
       new one, so a new upload was summarised together with the old file and the
@@ -3198,6 +3198,10 @@ function saveSumDoc(d){try{localStorage.setItem('xs_sum_doc',JSON.stringify(d))}
 function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'spin'}),txt)}
 
 /* ---------- الـ API ---------- */
+/* A counter, not analytics: one word from a fixed list per thing that happened,
+   with no material, no name and no device on it. Fired and forgotten, so a slow
+   or missing store can never slow a request or fail one. */
+function count(what){try{fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event:what}),keepalive:true}).catch(function(){})}catch(_){}}
 async function rawCall(prompt,maxTokens,lang){
  const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
  const payload={prompt:prompt+langDirective(lang),max_tokens:maxTokens||8000};
@@ -3260,6 +3264,7 @@ $('#goSum').addEventListener('click',async()=>{
    if(__parts.parts.length>1)$('#smsg').textContent=TX('المنهج طويل، فبنلخصه على '+__parts.parts.length+' أجزاء. الكتاب الكبير يستغرق بضع دقائق — اتركه مفتوحًا.','The material is long, so it is summarised in '+__parts.parts.length+' parts. A big book takes a few minutes — leave it open.');
   }catch(_){}
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
+  count('summary');
   SUMDOC={id:docId(t),names:currentNames(),at:Date.now()};saveSumDoc(SUMDOC);
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
@@ -3680,6 +3685,7 @@ $('#goExam').addEventListener('click',async()=>{
  try{
   const focus=(REVIEW_FOCUS&&REVIEW_FOCUS.length)?REVIEW_FOCUS.slice():missedSections();
   const {questions,sampled}=await buildExam(t,counts,$('#diff').value,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20),focus);
+  count('exam');
   REVIEW_FOCUS=null;
   bar.done(TX('الامتحان جاهز','Exam ready'));
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
@@ -4469,7 +4475,7 @@ function runGen(title,prompt,render,kind,force,line){
   out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('جاري التحضير...','Preparing...')));
   lineRun();
   ask(prompt,6000).then(r=>{
-   lineDone();mentorSave(kind,r);draw(r,null);
+   lineDone();mentorSave(kind,r);draw(r,null);count(kind==='plan'?'plan':'mentor');
    /* the result arrives where he is looking, on its heading, clear of both sticky
       bars: he tapped the button to read this, so it should not need hunting for */
    setTimeout(function(){try{const c=out.firstElementChild;const hd=c&&(c.querySelector('h3')||c);if(hd)landOn(hd)}catch(_){}},90);

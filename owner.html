@@ -80,6 +80,21 @@ button{font:inherit;font-weight:700;cursor:pointer}
       <div class="tot"><div class="n" id="t7">0</div><div class="k">آخر ٧ أيام</div></div>
     </div>
     <section class="card">
+      <h1>ما يفعله الطلاب</h1>
+      <p class="sub">أعداد فقط: كم مرة بدأ رفع، وكم ملخصًا خرج، وكم امتحانًا جاهزًا، وكم امتحانًا تصحّح، وكم خطة، وكم مرشدًا استُخدم. لا نصوص ولا أسماء ولا أجهزة — واليوم بتوقيت UTC. «ما وصلش لملخص» هو الفرق بين الرفع والملخص: مادة دخلت ولم يخرج لها ملخص.</p>
+      <div class="totals">
+        <div class="tot"><div class="n" id="eUpload">0</div><div class="k">رفع بدأ</div></div>
+        <div class="tot"><div class="n" id="eSummary">0</div><div class="k">ملخص خرج</div></div>
+        <div class="tot"><div class="n" id="eDrop">0</div><div class="k">ما وصلش لملخص</div></div>
+        <div class="tot"><div class="n" id="eExam">0</div><div class="k">امتحان جاهز</div></div>
+        <div class="tot"><div class="n" id="eGraded">0</div><div class="k">امتحان تصحّح</div></div>
+        <div class="tot"><div class="n" id="ePlan">0</div><div class="k">خطة</div></div>
+        <div class="tot"><div class="n" id="eMentor">0</div><div class="k">مرشد استُخدم</div></div>
+      </div>
+      <div id="evDays"></div>
+      <div class="stamp" id="evStamp"></div>
+    </section>
+    <section class="card">
       <h1>الذين سجلوا الدخول بحساب Pi</h1>
       <p class="sub">الأحدث أولًا. الاسم هو اسم مستخدم Pi الذي وافق عليه، وuid هو المعرّف الثابت الذي يمنحه Pi للتطبيق.</p>
       <div id="list"></div>
@@ -145,6 +160,43 @@ button{font:inherit;font-weight:700;cursor:pointer}
   }
  }
 
+ function evRow(d){
+  var wrap=document.createElement('div'); wrap.className='meta'; wrap.style.margin='0 0 8px';
+  var lab=document.createElement('span'); lab.textContent=d.day; lab.style.fontWeight='800'; wrap.appendChild(lab);
+  [['رفع','upload'],['ملخص','summary'],['امتحان','exam'],['تصحيح','graded'],['خطة','plan'],['مرشد','mentor']].forEach(function(kv){
+   var s=document.createElement('span'); var b=document.createElement('b'); b.textContent=String(d[kv[1]]||0);
+   s.appendChild(document.createTextNode(kv[0]+': ')); s.appendChild(b); wrap.appendChild(s);
+  });
+  return wrap;
+ }
+
+ async function loadStats(){
+  var r;
+  try{ r=await fetch('/api/owner/stats',{headers:{accept:'application/json'},cache:'no-store'}) }catch(_){ return }
+  if(!r.ok) return;
+  var d={}; try{ d=await r.json() }catch(_){ return }
+  var t=(d&&d.days&&d.days[0])||{};
+  $('eUpload').textContent=String(t.upload||0);
+  $('eSummary').textContent=String(t.summary||0);
+  $('eDrop').textContent=String(Math.max(0,(t.upload||0)-(t.summary||0)));
+  $('eExam').textContent=String(t.exam||0);
+  $('eGraded').textContent=String(t.graded||0);
+  $('ePlan').textContent=String(t.plan||0);
+  $('eMentor').textContent=String(t.mentor||0);
+  var box=$('evDays'); box.replaceChildren();
+  var days=(d&&d.days)||[];
+  if(!days.length){
+   var e=document.createElement('div'); e.className='empty';
+   e.textContent='لا أعداد بعد. أول ما يستخدم أحد التطبيق تظهر هنا.';
+   box.appendChild(e);
+  } else {
+   var head=document.createElement('div'); head.className='stamp'; head.textContent='آخر الأيام (الأحدث أولًا)';
+   box.appendChild(head);
+   days.slice(0,7).forEach(function(x){ box.appendChild(evRow(x)) });
+  }
+  if(d&&d.updated){ var st=$('evStamp'); st.textContent='آخر تحديث '+fmt(d.updated) }
+ }
+
  async function load(){
   var r;
   try{ r=await fetch('/api/owner/visits',{headers:{accept:'application/json'},cache:'no-store'}) }
@@ -152,7 +204,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(r.status===401){ showGate(); return }
   if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return }
   var d={}; try{ d=await r.json() }catch(_){}
-  showPanel(); render(d);
+  showPanel(); render(d); loadStats();
  }
 
  async function login(){

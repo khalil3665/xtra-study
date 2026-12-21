@@ -11,6 +11,7 @@
 // understands: {content:[{type:'text',text}], stop_reason}.
 
 const { paidAccess } = require('../lib/paid');
+const stats = require('../lib/stats');
 const { clientIp } = require('../lib/pi-core');
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
@@ -381,6 +382,14 @@ module.exports = async function handler(req, res) {
   }
   if (!body || typeof body !== 'object') {
     return send(res, 400, { error: { message: 'طلب غير صالح.' } });
+  }
+
+  /* A counter, not a request. The page reports that something happened and gets
+     an empty answer back; the body is one word from a fixed list, so no material,
+     no name and no device can travel with it. Unknown words are ignored. */
+  if (typeof body.event === 'string') {
+    const took = await stats.bump(body.event);
+    return send(res, 200, { ok: true, counted: !!took });
   }
 
   const paid = await paidAccess(req);

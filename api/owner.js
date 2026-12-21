@@ -8,6 +8,7 @@
 const { run, send, readBody } = require('../lib/pi-core');
 const owner = require('../lib/owner');
 const visits = require('../lib/visits');
+const stats = require('../lib/stats');
 
 function part(req) {
   const q = req.query && req.query.p;
@@ -53,11 +54,26 @@ async function list(req, res) {
   return send(res, 200, out);
 }
 
+/* What students actually did, as numbers: the same door as the visits page, and
+   nothing behind it that a person could be read out of. */
+async function counts(req, res) {
+  if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
+  if (!owner.current(req)) return send(res, 401, { error: { message: 'محتاج المفتاح.' } });
+  let out;
+  try {
+    out = await stats.read(30);
+  } catch (e) {
+    return send(res, 502, { error: { message: 'تعذّرت قراءة الأعداد الآن.' } });
+  }
+  return send(res, 200, out);
+}
+
 async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
   if (what === 'logout') return logout(req, res);
   if (what === 'visits') return list(req, res);
+  if (what === 'stats') return counts(req, res);
   return send(res, 404, { error: { message: 'Not found' } });
 };
 

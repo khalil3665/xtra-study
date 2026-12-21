@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { run, send, readBody, recordGet, recordCreate, recordSave, recordDelete, recordList, limiterHit } = require('../lib/pi-core');
 const auth = require('../lib/auth-core');
 const { paywallOn, paidAccess } = require('../lib/paid');
+const stats = require('../lib/stats');
 
 const MAX_QUESTIONS = 60;
 const MAX_Q_CHARS = 2000;
@@ -374,6 +375,9 @@ async function finishPaperNow(req, res, uid, body) {
       await recordSave('papers', examId, Object.assign({}, paper, { grades: grades, counted: true }), left);
     } catch (e) { /* see above */ }
   }
+  /* one count per exam that reached a score, not per grading call: a paper is
+     finished once, and a second finish of the same paper is not a new exam */
+  if (firstFinish) { try { await stats.bump('graded'); } catch (e) { /* a counter never fails a score */ } }
   return send(res, 200, Object.assign({ ok: true }, out));
 }
 
