@@ -5447,6 +5447,47 @@ function downloadKind(kind,withKey){
   document.body.appendChild(wrap);
 
   var lastOpener=null;
+
+  /* The row that deletes an account. Built with plain DOM calls and nothing from
+     the rest of the page, because the sheet is drawn early and a row that reached
+     for helpers which did not exist yet took the whole settings sheet down with
+     it once. This one cannot: if anything is wrong it simply is not added. */
+  function buildDeleteRow(){
+   var ar=String(document.documentElement.lang||'ar').toLowerCase().indexOf('en')!==0;
+   var row=document.createElement('div'); row.className='xs-del-row';
+   row.style.cssText='margin-top:14px;border-top:1px solid #e6e2f5;padding-top:12px';
+   var note=document.createElement('div');
+   note.style.cssText='font-size:12.5px;line-height:1.7;opacity:.85;margin-bottom:8px';
+   note.textContent=ar
+    ?'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز لا يُمسَح — امسحه من زر «مسح».'
+    :'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device is not deleted — clear that with the «مسح» button.';
+   var btn=document.createElement('button');
+   btn.type='button'; btn.className='btn ghost';
+   btn.style.cssText='color:#c2334d;border-color:#f0c9d1';
+   btn.textContent=ar?'احذف حسابي':'Delete my account';
+   var armed=false, timer=null;
+   btn.addEventListener('click',async function(){
+    if(!armed){
+     armed=true;
+     btn.textContent=ar?'متأكد؟ احذف نهائيًا':'Are you sure? Delete for good';
+     note.textContent=ar?'اضغط مرة تانية للتأكيد. الحذف نهائي.':'Tap again to confirm. This is permanent.';
+     clearTimeout(timer); timer=setTimeout(function(){armed=false;btn.textContent=ar?'احذف حسابي':'Delete my account'},9000);
+     return;
+    }
+    clearTimeout(timer); armed=false; btn.disabled=true;
+    btn.textContent=ar?'بيحذف...':'Deleting…';
+    try{
+     const r=await fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',confirm:true})});
+     if(r.ok){ location.reload(); return; }
+     const d=await r.json().catch(function(){return {}});
+     note.textContent=(d&&d.error&&d.error.message)||(ar?'تعذّر الحذف. أعد المحاولة.':'Could not delete. Try again.');
+    }catch(_){ note.textContent=ar?'تعذّر الوصول إلى الخادم.':'Could not reach the server.'; }
+    btn.disabled=false; btn.textContent=ar?'احذف حسابي':'Delete my account';
+   });
+   row.appendChild(note); row.appendChild(btn);
+   return row;
+  }
+
   function open(which){
    var target=which==='sub'?sub:setCard;
    lastOpener=which==='sub'?subBtn:setBtn;
@@ -5463,10 +5504,7 @@ function downloadKind(kind,withKey){
       the whole settings sheet with it — which is exactly how the settings entry
       disappeared once. Added here, and only once. */
    try{
-    if(which==='set' && setCard && !setCard.querySelector('.xs-del-row')){
-     const row=deleteAccountRow();
-     if(row){ row.classList.add('xs-del-row'); setCard.appendChild(row) }
-    }
+    if(which==='set' && setCard && !setCard.querySelector('.xs-del-row')) setCard.appendChild(buildDeleteRow());
    }catch(_){}
    setTimeout(function(){try{sheet.focus({preventScroll:true})}catch(_){try{sheet.focus()}catch(__){}}},80);
   }
@@ -6044,44 +6082,6 @@ function wipeWork(){
  /* «احذف حسابي»: there is no undo and no backup, so it asks once, in place, and
     says exactly what will go. The server does the deleting; this only asks. */
  let DEL_ARMED=0, DEL_TIMER=null;
- function deleteAccountRow(){
-  const box=h('div',{style:'margin-top:14px;border-top:1px solid var(--line,#e6e2f5);padding-top:12px'});
-  const msgEl=h('div',{class:'small',style:'opacity:.8;margin-bottom:8px'},T(
-   'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز (الملخصات والامتحانات) لا يُمسَح — امسحه من زر «مسح».',
-   'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device (summaries, exams) is not deleted — clear that with the «مسح» button.'));
-  const btn=h('button',{class:'btn ghost',type:'button',style:'color:#c2334d;border-color:#f0c9d1'},T('احذف حسابي','Delete my account'));
-  if(!AUTH){
-   msgEl.textContent=T('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
-   btn.disabled=true; btn.style.opacity='.55';
-   box.appendChild(msgEl); box.appendChild(btn);
-   return box;
-  }
-  btn.addEventListener('click',async function(){
-   if(!DEL_ARMED){
-    DEL_ARMED=1;
-    btn.textContent=T('متأكد؟ احذف نهائيًا','Are you sure? Delete for good');
-    msgEl.textContent=T('اضغط مرة تانية للتأكيد. الحذف نهائي.','Tap again to confirm. This is permanent.');
-    clearTimeout(DEL_TIMER); DEL_TIMER=setTimeout(function(){DEL_ARMED=0;btn.textContent=T('احذف حسابي','Delete my account')},9000);
-    return;
-   }
-   clearTimeout(DEL_TIMER); DEL_ARMED=0; btn.disabled=true;
-   btn.textContent=T('بيحذف...','Deleting…');
-   const r=await post('/api/auth/account',{action:'delete',confirm:true});
-   if(r.ok){
-    AUTH=null;
-    try{localStorage.setItem('xs_guest','1');localStorage.removeItem('xs_had_session')}catch(_){}
-    syncChip(); setScreen(false); show('up');
-    note(T('اتحذف حسابك من الخادم، ومعاه اشتراكك ودرجاتك المحفوظة وجلساتك واسمك من قائمة الدخول. عملك على هذا الجهاز كما هو.','Your account is deleted from the server, along with its subscription, saved scores, sessions and your name in the sign-in list. Your work on this device is untouched.'));
-    return;
-   }
-   btn.disabled=false; DEL_ARMED=0;
-   btn.textContent=T('احذف حسابي','Delete my account');
-   msgEl.textContent=(r.data&&r.data.error&&r.data.error.message)||T('تعذّر الحذف. أعد المحاولة.','Could not delete. Try again.');
-  });
-  box.appendChild(msgEl); box.appendChild(btn);
-  return box;
- }
-
  function openAuth(){ mode='in'; paint(); setScreen(true); }
 
  /* The name the account was signed in with: the Pi username, or the email's own
