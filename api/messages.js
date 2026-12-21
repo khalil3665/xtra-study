@@ -3,7 +3,10 @@
 // function talks to the model provider:
 //   1. the visitor's own Anthropic key, if they set one (x-user-key header)
 //   2. ANTHROPIC_API_KEY, if it is set on the project
-//   3. GEMINI_API_KEY (Google Gemini free tier), the default otherwise
+//   3. GEMINI_API_KEY (Google Gemini free tier), the default otherwise. When its
+//      daily allowance on the first model is spent, the same request is quietly
+//      asked again on a second model, so a shared free quota shows up as a
+//      slower answer rather than a dead end.
 // Responses are normalised to the Anthropic message shape the page already
 // understands: {content:[{type:'text',text}], stop_reason}.
 
@@ -15,7 +18,15 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || '';
+/* The free tier's daily allowance is counted per model, not per key: Google's
+   quota id is GenerateRequestsPerDayPerProjectPerModel-FreeTier, and rate limits
+   are applied per project rather than per key. So a second key on the same
+   project buys nothing, while a second model still has a day of its own. That is
+   why the fallback is another model on this key, not another key. */
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
+/* a per-minute wall clears by itself, so it is worth one short wait before the
+   fallback model spends its own allowance on the same request */
+const GEMINI_MINUTE_WAIT_MS = 2500;
 
 const MAX_OUTPUT_TOKENS = 8000; // hard cap per request, whatever the client asks for
 const MAX_PROMPT_CHARS = 200000;
@@ -95,6 +106,32 @@ async function postJson(url, headers, bodyObj) {
   }
 }
 
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/* Google's 429 carries a QuotaFailure detail whose quotaId says which wall was
+   hit: one ending PerMinute clears in a minute, PerDay does not until midnight
+   Pacific. Reading it is what keeps the same-model retry short and honest. */
+function quotaOf(data) {
+  const err = (data && data.error) || {};
+  const details = Array.isArray(err.details) ? err.details : [];
+  let quotaId = '';
+  let retryDelay = '';
+  details.forEach(function (d) {
+    const vs = d && Array.isArray(d.violations) ? d.violations : [];
+    vs.forEach(function (v) { if (v && v.quotaId) quotaId = String(v.quotaId); });
+    if (d && typeof d.retryDelay === 'string' && !retryDelay) retryDelay = d.retryDelay;
+  });
+  return { quotaId: quotaId, perDay: /PerDay|Daily/i.test(quotaId), retryDelay: retryDelay };
+}
+
+function modelChain() {
+  const chain = [];
+  [GEMINI_MODEL, GEMINI_FALLBACK_MODEL].forEach(function (m) { if (m && chain.indexOf(m) < 0) chain.push(m); });
+  return chain;
+}
+
+const BUSY_BODY = { error: { message: 'الخدمة مشغولة الآن. أعد المحاولة بعد دقائق، ولو تكرر فجرّب مادة أقصر.' } };
+
 async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
   const out = await postJson(
     ANTHROPIC_URL,
@@ -163,11 +200,7 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
   const data = out.data || {};
 
   if (out.status === 429) {
-    return {
-      status: 429,
-      body: { error: { message: 'الخدمة مزدحمة الآن (حد مجاني محدود). انتظر نصف دقيقة وأعد المحاولة.' } },
-      retryable: false,
-    };
+    return { status: 429, body: BUSY_BODY, retryable: false, quota: quotaOf(data) };
   }
   if (out.status === 401 || out.status === 403) {
     return { status: 500, body: { error: { message: 'مفتاح الخدمة غير مقبول على الخادم.' } }, retryable: false };
@@ -209,6 +242,36 @@ async function callGemini(apiKey, model, prompt, maxTokens) {
   return { status: 200, body: normalise(text, stopReason, 'gemini', model), retryable: false };
 }
 
+/* One request, tried quietly on a second model when the first model's free day
+   is spent. Nothing here reaches the page unless every route is out: the student
+   gets a slower answer, not a quota notice. */
+async function geminiWithFallback(apiKey, prompt, maxTokens, forceQuota) {
+  const chain = modelChain();
+  let last = null;
+  for (let i = 0; i < chain.length; i++) {
+    const model = chain[i];
+    /* forceQuota is the deployed fault switch (x-xtra-test-quota: 1): the first
+       model answers exactly like a spent free day, so the fallback can be seen
+       working on the real app. Everything after it is the ordinary path. */
+    let out = forceQuota && i === 0
+      ? { status: 429, body: BUSY_BODY, retryable: false, quota: { quotaId: 'ForcedPerDay', perDay: true, retryDelay: '' } }
+      : await callGemini(apiKey, model, prompt, maxTokens);
+    if (out.status === 200) return out;
+    last = out;
+    /* a refusal about the material or the key is not a quota problem: another
+       model would refuse it the same way, so it goes back to the student as is */
+    if (!(out.quota || out.retryable)) return out;
+    if (out.quota && !out.quota.perDay) {
+      await sleep(GEMINI_MINUTE_WAIT_MS);
+      out = await callGemini(apiKey, model, prompt, maxTokens);
+      if (out.status === 200) return out;
+      last = out;
+      if (!(out.quota || out.retryable)) return out;
+    }
+  }
+  return last || { status: 503, body: BUSY_BODY, retryable: false };
+}
+
 // ---------- voice: transcription ----------
 // The mic in the mentor chat records a short clip and posts it here as base64.
 // Gemini reads the audio directly, so this rides the endpoint that already
@@ -218,8 +281,8 @@ const TRANSCRIBE_PROMPT =
   'فرّغ الكلام اللي في التسجيل ده نصًا زي ما اتقال، بنفس لغته، من غير ترجمة ومن غير أي تعليق أو شرح أو ترقيم زايد. ' +
   'لو فيه جزء مش مفهوم سيب مكانه. لو مفيش كلام مفهوم خالص، رجّع رد فاضي.';
 
-async function transcribeAudio(apiKey, mime, data) {
-  const url = GEMINI_BASE + '/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent';
+async function transcribeAudio(apiKey, mime, data, model) {
+  const url = GEMINI_BASE + '/' + encodeURIComponent(model || GEMINI_MODEL) + ':generateContent';
   const headers = { 'content-type': 'application/json', 'x-goog-api-key': apiKey };
   const body = (thinkingOff) => {
     const generationConfig = { maxOutputTokens: 1500, temperature: 0 };
@@ -251,7 +314,8 @@ async function transcribeAudio(apiKey, mime, data) {
   if (out.status === 429) {
     return {
       status: 429,
-      body: { error: { message: 'الخدمة مزدحمة الآن (حد مجاني محدود). انتظر نصف دقيقة وأعد المحاولة.' } },
+      body: { error: { message: 'الخدمة مشغولة الآن. أعد المحاولة بعد دقائق، أو اكتب سؤالك بدل التسجيل.' } },
+      quota: quotaOf(d),
     };
   }
   if (out.status === 401 || out.status === 403) {
@@ -275,6 +339,20 @@ async function transcribeAudio(apiKey, mime, data) {
     .join('')
     .trim();
   return { status: 200, body: { text: text } };
+}
+
+/* a clip is transcribed on the same two models as everything else: a spent day
+   on the first one must not cost the student their recording */
+async function transcribeWithFallback(apiKey, mime, data) {
+  const chain = modelChain();
+  let last = null;
+  for (let i = 0; i < chain.length; i++) {
+    const out = await transcribeAudio(apiKey, mime, data, chain[i]);
+    if (out.status === 200) return out;
+    last = out;
+    if (!out.quota) return out; /* nothing was heard, or the clip was refused: not a quota problem */
+  }
+  return last;
 }
 
 module.exports = async function handler(req, res) {
@@ -333,7 +411,7 @@ module.exports = async function handler(req, res) {
     if (!geminiKey) {
       return send(res, 500, { error: { message: 'التفريغ محتاج مفتاح Gemini على السيرفر.' } });
     }
-    const outVoice = await transcribeAudio(geminiKey, mime, data);
+    const outVoice = await transcribeWithFallback(geminiKey, mime, data);
     return send(res, outVoice.status, outVoice.body);
   }
 
@@ -354,10 +432,11 @@ module.exports = async function handler(req, res) {
   if (anthropicKey) {
     out = await callAnthropic(anthropicKey, prompt, maxTokens, !!headerKey);
   } else if (geminiKey) {
-    out = await callGemini(geminiKey, GEMINI_MODEL, prompt, maxTokens);
-    if (out.retryable && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
-      out = await callGemini(geminiKey, GEMINI_FALLBACK_MODEL, prompt, maxTokens);
-    }
+    /* x-xtra-test-quota: 1 makes the first model answer like a spent free day, so
+       the fallback can be checked on the deployed app itself. It changes nothing
+       else: the request still goes to the second model for real. */
+    const forceQuota = req.headers['x-xtra-test-quota'] === '1';
+    out = await geminiWithFallback(geminiKey, prompt, maxTokens, forceQuota);
   } else {
     return send(res, 500, { error: { message: 'مفتاح الخدمة غير مُهيَّأ على الخادم.' } });
   }

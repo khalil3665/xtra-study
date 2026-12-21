@@ -26,6 +26,10 @@ const SWEEP_ON_START = 12; // and how many an exam start will look at, to stay q
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+/* the same free-tier allowance the model proxy runs on, counted per model: when
+   the first model's day is spent an essay is graded on the second one instead of
+   being saved as a zero without a word */
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
 const GRADE_TIMEOUT_MS = 18000;
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
@@ -156,27 +160,35 @@ function parseGrade(raw) {
 // "not graded", which the page already explains as zero in the score.
 async function gradeEssay(key, q, text) {
   if (!key) return null;
-  const url = GEMINI_BASE + '/' + encodeURIComponent(GEMINI_MODEL) + ':generateContent';
-  const headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: gradePrompt(q, text) }] }],
-    /* 128, not 0: the 3.5 models reject a zero thinking budget outright, and a
-       rejected grade comes back as not-graded, which the page shows as a zero */
-    generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 128 } },
-  };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let out = await postJson(url, headers, body, GRADE_TIMEOUT_MS);
-    /* a model that will not take the thinking switch answers 400 with a generic
-       message: ask once more without it rather than scoring the essay as a zero */
-    if (out.status === 400) {
-      const plain = { contents: body.contents, generationConfig: { maxOutputTokens: 300, temperature: 0 } };
-      out = await postJson(url, headers, plain, GRADE_TIMEOUT_MS);
+  const promptText = gradePrompt(q, text);
+  const chain = [];
+  [GEMINI_MODEL, GEMINI_FALLBACK_MODEL].forEach(function (m) { if (m && chain.indexOf(m) < 0) chain.push(m); });
+  /* each model is asked in turn: a 429 (the free day spent) or a transport
+     failure moves to the next one, while a refusal about the material stops the
+     walk and leaves the essay ungraded, as before */
+  for (let m = 0; m < chain.length; m++) {
+    const url = GEMINI_BASE + '/' + encodeURIComponent(chain[m]) + ':generateContent';
+    const headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: promptText }] }],
+      /* 128, not 0: the 3.5 models reject a zero thinking budget outright, and a
+         rejected grade comes back as not-graded, which the page shows as a zero */
+      generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 128 } },
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let out = await postJson(url, headers, body, GRADE_TIMEOUT_MS);
+      /* a model that will not take the thinking switch answers 400 with a generic
+         message: ask once more without it rather than scoring the essay as a zero */
+      if (out.status === 400) {
+        const plain = { contents: body.contents, generationConfig: { maxOutputTokens: 300, temperature: 0 } };
+        out = await postJson(url, headers, plain, GRADE_TIMEOUT_MS);
+      }
+      if (out.status === 429 || out.status === 0 || out.status >= 500) break; /* this model is out: next one */
+      if (out.status !== 200) return null;
+      const cand = out.data && out.data.candidates && out.data.candidates[0];
+      const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
+      return parseGrade(parts.map(function (p) { return p.text || ''; }).join(''));
     }
-    if (out.status === 0 || out.status >= 500) continue;
-    if (out.status !== 200) return null;
-    const cand = out.data && out.data.candidates && out.data.candidates[0];
-    const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
-    return parseGrade(parts.map(function (p) { return p.text || ''; }).join(''));
   }
   return null;
 }
