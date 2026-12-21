@@ -3201,6 +3201,7 @@ function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'
 /* A counter, not analytics: one word from a fixed list per thing that happened,
    with no material, no name and no device on it. Fired and forgotten, so a slow
    or missing store can never slow a request or fail one. */
+let PASTE_COUNTED='';
 function count(what){try{fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event:what}),keepalive:true}).catch(function(){})}catch(_){}}
 async function rawCall(prompt,maxTokens,lang){
  const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
@@ -3252,6 +3253,11 @@ $('#goSum').addEventListener('click',async()=>{
  if(reading){$('#smsg').textContent=TX('انتظر حتى تنتهي قراءة الملفات.','Wait until the files finish reading.');return}
  const t=material();
  if(t.length<30){$('#smsg').textContent='ارفع ملفًا أو الصق نصًا أولًا.';return}
+ /* a pasted document is an upload too: without this the counters only ever saw
+   files, and «رفع بدأ» stayed at zero for a student who pastes his material.
+   Counted once per distinct text, so pressing again after a failure does not
+   turn one paste into three. */
+ try{const pv=($('#paste')&&$('#paste').value.trim())||'';if(pv&&pv!==PASTE_COUNTED){PASTE_COUNTED=pv;count('upload')}}catch(_){}
  $('#goSum').disabled=true;$('#smsg').textContent='';
  const bar=progressBox('smsg');
  try{
