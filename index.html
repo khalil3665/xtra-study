@@ -132,6 +132,11 @@ textarea{resize:vertical;min-height:92px}
 
 /* ---------- messages ---------- */
 .msg{color:var(--mute);font-size:13.5px;margin:10px 0 0}
+/* the line under a mentor button that says what is happening while the model works:
+   it counts so a slow answer never looks like a frozen sentence, and it turns into
+   the reason when the work fails instead of counting forever */
+.planrun{color:var(--mute);font-size:13px;font-weight:700;margin:8px 0 0;min-height:18px;font-variant-numeric:tabular-nums}
+.planrun.bad{color:#c2334d}
 .err{color:var(--bad);font-weight:600}
 .okline{color:var(--ok);font-weight:700}
 .files{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -4428,8 +4433,30 @@ function mentorFail(err,retry){
    h('button',{class:'btn',onclick:retry},PT('أعد المحاولة','Try again')),
    h('button',{class:'btn ghost',onclick:goUpload},PT('الرفع','Upload'))));
 }
-function runGen(title,prompt,render,kind,force){
+function runGen(title,prompt,render,kind,force,line){
  const out=$('#mres');
+ /* the line is the app saying it is working: elapsed seconds while the model runs,
+   emptied when the answer lands, and turned into the reason when it does not */
+ let tick=null;
+ const lineStop=function(){if(tick){clearInterval(tick);tick=null}};
+ const lineRun=function(){
+  if(!line)return;
+  const t0=Date.now();
+  line.hidden=false;line.className='planrun';
+  const paint=function(){
+   const sec=Math.max(0,Math.round((Date.now()-t0)/1000));
+   line.textContent=TX('جاري التحضير لإنشاء الخطة','Preparing your plan')+' · '+arNum(sec)+' '+TX('ث','s');
+  };
+  paint();lineStop();tick=setInterval(paint,1000);
+ };
+ const lineDone=function(){lineStop();if(line){line.textContent='';line.hidden=true}};
+ const lineFail=function(e){
+  lineStop();
+  if(!line)return;
+  line.hidden=false;line.className='planrun bad';
+  const why=(e&&e.message)?errSentence(String(e.message)):'';
+  line.textContent=TX('تعذّر إنشاء الخطة','Could not build the plan')+(why?': '+why:'');
+ };
  const draw=function(r,when){
   const head=h('div',{class:'msg'},
    when?PT('هذا ما أنجزته سابقًا، محفوظ من '+mentorWhen(when)+'.','What you made before, saved '+mentorWhen(when)+'.')
@@ -4440,13 +4467,14 @@ function runGen(title,prompt,render,kind,force){
  };
  const run=function(){
   out.replaceChildren(h('div',{class:'card msg'},h('span',{class:'spin'}),PT('جاري التحضير...','Preparing...')));
+  lineRun();
   ask(prompt,6000).then(r=>{
-   mentorSave(kind,r);draw(r,null);
+   lineDone();mentorSave(kind,r);draw(r,null);
    /* the result arrives where he is looking, on its heading, clear of both sticky
       bars: he tapped the button to read this, so it should not need hunting for */
    setTimeout(function(){try{const c=out.firstElementChild;const hd=c&&(c.querySelector('h3')||c);if(hd)landOn(hd)}catch(_){}},90);
   })
-   .catch(e=>out.replaceChildren(mentorFail(e,run)));
+   .catch(e=>{lineFail(e);out.replaceChildren(mentorFail(e,run))});
  };
  /* opening a mentor shows what he made before; pressing its own button asks for a
     new one, so the saved copy must not answer that press. Before this, «أنشئ الخطة»
@@ -4514,12 +4542,13 @@ async function openMentorView(id){
   const reason=x=>counts[x]?('غلطت في '+fmtNum(counts[x])+' سؤال هنا'):'';
   const focusLine=focus.length?h('div',{class:'msg'},'تبدأ هذه الخطة بالأقسام التي أخطأت فيها سابقًا: '+focus.map(x=>x+(reason(x)?' ('+reason(x)+')':'')).join(' · ')+'.'):'';
   const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
+  const planLine=h('div',{class:'planrun',hidden:''});
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,focusLine,h('div',{class:'row'},
    h('div',{},h('label',{class:'fld'},'عدد الأيام المتاحة'),d),
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
     'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
-    planRender,'plan',true)},'أنشئ الخطة'))));
+    planRender,'plan',true,planLine)},'أنشئ الخطة')),planLine));
   /* his plan is his work: it is on the screen the moment he opens the mentor,
      not one tap away behind a button that would rebuild it */
   try{if(mentorLoad('plan'))runGen('خطة المذاكرة','',planRender,'plan')}catch(_){}
