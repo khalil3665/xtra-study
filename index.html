@@ -5460,6 +5460,7 @@ function downloadKind(kind,withKey){
    if(subBtn)subBtn.setAttribute('aria-expanded',which==='sub'?'true':'false');
    if(setBtn)setBtn.setAttribute('aria-expanded',which==='set'?'true':'false');
    if(target&&target.scrollIntoView)target.scrollIntoView({block:'start'});
+   try{document.dispatchEvent(new Event('xs:sheetopen'))}catch(_){}
    else sheet.scrollTop=0;
    setTimeout(function(){try{sheet.focus({preventScroll:true})}catch(_){try{sheet.focus()}catch(__){}}},80);
   }
@@ -6038,44 +6039,49 @@ function wipeWork(){
     says exactly what will go. The server does the deleting; this only asks. */
  let DEL_ARMED=0, DEL_TIMER=null;
  function deleteAccountRow(){
+  /* This row is built with the settings sheet, which is drawn before the page's
+     later helpers exist, so every label goes through tx(): if the bilingual
+     helper is not there yet it answers with the Arabic string and the row is
+     relabelled when the sheet is opened. */
+  const tx=function(a,b){ try{ return T(a,b) }catch(_){ return a } };
   const box=h('div',{style:'margin-top:14px;border-top:1px solid var(--line,#e6e2f5);padding-top:12px'});
-  const msgEl=h('div',{class:'small',style:'opacity:.8;margin-bottom:8px'},T(
+  const msgEl=h('div',{class:'small',style:'opacity:.8;margin-bottom:8px'},tx(
    'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز (الملخصات والامتحانات) لا يُمسَح — امسحه من زر «مسح».',
    'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device (summaries, exams) is not deleted — clear that with the «مسح» button.'));
-  const btn=h('button',{class:'btn ghost',type:'button',style:'color:#c2334d;border-color:#f0c9d1'},T('احذف حسابي','Delete my account'));
+  const btn=h('button',{class:'btn ghost',type:'button',style:'color:#c2334d;border-color:#f0c9d1'},tx('احذف حسابي','Delete my account'));
   /* AUTH is read only when the button is used: this row is built with the sheet,
      which is drawn before the session is known, and touching AUTH at that moment
      is reading it before it exists. */
   const signedIn=function(){ try{ return !!AUTH }catch(_){ return false } };
   if(!signedIn()){
-   msgEl.textContent=T('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
+   msgEl.textContent=tx('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
    btn.disabled=true; btn.style.opacity='.55';
   }
   btn.addEventListener('click',async function(){
    if(!signedIn()){
-    msgEl.textContent=T('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
+    msgEl.textContent=tx('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
     return;
    }
    if(!DEL_ARMED){
     DEL_ARMED=1;
-    btn.textContent=T('متأكد؟ احذف نهائيًا','Are you sure? Delete for good');
-    msgEl.textContent=T('اضغط مرة تانية للتأكيد. الحذف نهائي.','Tap again to confirm. This is permanent.');
-    clearTimeout(DEL_TIMER); DEL_TIMER=setTimeout(function(){DEL_ARMED=0;btn.textContent=T('احذف حسابي','Delete my account')},9000);
+    btn.textContent=tx('متأكد؟ احذف نهائيًا','Are you sure? Delete for good');
+    msgEl.textContent=tx('اضغط مرة تانية للتأكيد. الحذف نهائي.','Tap again to confirm. This is permanent.');
+    clearTimeout(DEL_TIMER); DEL_TIMER=setTimeout(function(){DEL_ARMED=0;btn.textContent=tx('احذف حسابي','Delete my account')},9000);
     return;
    }
    clearTimeout(DEL_TIMER); DEL_ARMED=0; btn.disabled=true;
-   btn.textContent=T('بيحذف...','Deleting…');
+   btn.textContent=tx('بيحذف...','Deleting…');
    const r=await post('/api/auth/account',{action:'delete',confirm:true});
    if(r.ok){
     AUTH=null;
     try{localStorage.setItem('xs_guest','1');localStorage.removeItem('xs_had_session')}catch(_){}
     syncChip(); setScreen(false); show('up');
-    note(T('اتحذف حسابك من الخادم، ومعاه اشتراكك ودرجاتك المحفوظة وجلساتك واسمك من قائمة الدخول. عملك على هذا الجهاز كما هو.','Your account is deleted from the server, along with its subscription, saved scores, sessions and your name in the sign-in list. Your work on this device is untouched.'));
+    note(tx('اتحذف حسابك من الخادم، ومعاه اشتراكك ودرجاتك المحفوظة وجلساتك واسمك من قائمة الدخول. عملك على هذا الجهاز كما هو.','Your account is deleted from the server, along with its subscription, saved scores, sessions and your name in the sign-in list. Your work on this device is untouched.'));
     return;
    }
    btn.disabled=false; DEL_ARMED=0;
-   btn.textContent=T('احذف حسابي','Delete my account');
-   msgEl.textContent=(r.data&&r.data.error&&r.data.error.message)||T('تعذّر الحذف. أعد المحاولة.','Could not delete. Try again.');
+   btn.textContent=tx('احذف حسابي','Delete my account');
+   msgEl.textContent=(r.data&&r.data.error&&r.data.error.message)||tx('تعذّر الحذف. أعد المحاولة.','Could not delete. Try again.');
   });
   box.appendChild(msgEl); box.appendChild(btn);
   return box;
