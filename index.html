@@ -6043,13 +6043,19 @@ function wipeWork(){
    'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز (الملخصات والامتحانات) لا يُمسَح — امسحه من زر «مسح».',
    'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device (summaries, exams) is not deleted — clear that with the «مسح» button.'));
   const btn=h('button',{class:'btn ghost',type:'button',style:'color:#c2334d;border-color:#f0c9d1'},T('احذف حسابي','Delete my account'));
-  if(!AUTH){
+  /* AUTH is read only when the button is used: this row is built with the sheet,
+     which is drawn before the session is known, and touching AUTH at that moment
+     is reading it before it exists. */
+  const signedIn=function(){ try{ return !!AUTH }catch(_){ return false } };
+  if(!signedIn()){
    msgEl.textContent=T('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
    btn.disabled=true; btn.style.opacity='.55';
-   box.appendChild(msgEl); box.appendChild(btn);
-   return box;
   }
   btn.addEventListener('click',async function(){
+   if(!signedIn()){
+    msgEl.textContent=T('حذف الحساب يظهر بعد تسجيل الدخول. أنت تعمل كضيف، وليس على الخادم شيء يخصك ليُحذف.','Deleting an account appears after you sign in. You are working as a guest, and there is nothing of yours on the server to delete.');
+    return;
+   }
    if(!DEL_ARMED){
     DEL_ARMED=1;
     btn.textContent=T('متأكد؟ احذف نهائيًا','Are you sure? Delete for good');
