@@ -15,6 +15,7 @@ const { run, send, readBody, recordGet, recordCreate, recordSave, recordDelete, 
 const auth = require('../lib/auth-core');
 const { paywallOn, paidAccess } = require('../lib/paid');
 const stats = require('../lib/stats');
+const model = require('../lib/model');
 
 const MAX_QUESTIONS = 60;
 const MAX_Q_CHARS = 2000;
@@ -25,12 +26,6 @@ const MAX_GRADED_ESSAYS = 10; // one model call each: a request cannot ask for m
 const SWEEP_MAX = 60;      // how many sheets one cleanup pass will look at
 const SWEEP_ON_START = 12; // and how many an exam start will look at, to stay quick
 
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-/* the same free-tier allowance the model proxy runs on, counted per model: when
-   the first model's day is spent an essay is graded on the second one instead of
-   being saved as a zero without a word */
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
 const GRADE_TIMEOUT_MS = 18000;
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
@@ -161,37 +156,10 @@ function parseGrade(raw) {
 // "not graded", which the page already explains as zero in the score.
 async function gradeEssay(key, q, text) {
   if (!key) return null;
-  const promptText = gradePrompt(q, text);
-  const chain = [];
-  [GEMINI_MODEL, GEMINI_FALLBACK_MODEL].forEach(function (m) { if (m && chain.indexOf(m) < 0) chain.push(m); });
-  /* each model is asked in turn: a 429 (the free day spent) or a transport
-     failure moves to the next one, while a refusal about the material stops the
-     walk and leaves the essay ungraded, as before */
-  for (let m = 0; m < chain.length; m++) {
-    const url = GEMINI_BASE + '/' + encodeURIComponent(chain[m]) + ':generateContent';
-    const headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
-    const body = {
-      contents: [{ role: 'user', parts: [{ text: promptText }] }],
-      /* 128, not 0: the 3.5 models reject a zero thinking budget outright, and a
-         rejected grade comes back as not-graded, which the page shows as a zero */
-      generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 128 } },
-    };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let out = await postJson(url, headers, body, GRADE_TIMEOUT_MS);
-      /* a model that will not take the thinking switch answers 400 with a generic
-         message: ask once more without it rather than scoring the essay as a zero */
-      if (out.status === 400) {
-        const plain = { contents: body.contents, generationConfig: { maxOutputTokens: 300, temperature: 0 } };
-        out = await postJson(url, headers, plain, GRADE_TIMEOUT_MS);
-      }
-      if (out.status === 429 || out.status === 0 || out.status >= 500) break; /* this model is out: next one */
-      if (out.status !== 200) return null;
-      const cand = out.data && out.data.candidates && out.data.candidates[0];
-      const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
-      return parseGrade(parts.map(function (p) { return p.text || ''; }).join(''));
-    }
-  }
-  return null;
+  /* the grading prompt goes through the same provider door as everything else,
+     so an essay is graded by whichever provider the app is configured with */
+  const out = await model.askText(gradePrompt(q, text), 300, { timeoutMs: GRADE_TIMEOUT_MS });
+  return out == null ? null : parseGrade(out);
 }
 
 // The same grade through Anthropic, for a project whose only key is Anthropic's.
@@ -213,9 +181,9 @@ async function gradeEssayClaude(key, q, text) {
 // Whichever provider the project is set up with, in the same order the model
 // proxy uses (Anthropic's key first, then Gemini).
 function gradeEssayAny(q, text) {
-  const ak = process.env.ANTHROPIC_API_KEY || '';
-  if (ak) return gradeEssayClaude(ak, q, text);
-  return gradeEssay(process.env.GEMINI_API_KEY || '', q, text);
+  /* the same provider door as the model proxy: whatever AI_PROVIDER points at,
+     its key is the one that grades */
+  return gradeEssay(model.config().key, q, text);
 }
 
 function hashText(t) {
