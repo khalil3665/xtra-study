@@ -7,6 +7,7 @@
 //   password  session: current password + new password
 //   recovery  session: makes a fresh recovery code and returns it once
 //   logout    session: ends it
+//   delete    session + confirm: deletes the account and everything held about it
 //
 // There is no email delivery in this app, so the way back into an account is a
 // recovery code the student was shown once at signup. Only its hash is stored.
@@ -115,6 +116,20 @@ async function logout(req, res) {
   return send(res, 200, { signedIn: false, ended: ended });
 }
 
+/* The student's own «احذف حسابي». It needs the session it is deleting and an
+   explicit confirm from the page, because there is no undo and no backup. */
+async function remove(req, res, body) {
+  const sess = await auth.currentSession(req);
+  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  if (!body || body.confirm !== true) return send(res, 400, { error: { message: 'الحذف محتاج تأكيد.' } });
+  const out = await auth.deleteAccount(sess);
+  res.setHeader('set-cookie', auth.clearCookieHeader());
+  if (!out.ok) {
+    return send(res, 502, { error: { message: 'تعذّر إتمام الحذف كاملًا. أعد المحاولة، وإن تكرر راسلنا على بريد الخصوصية.' } });
+  }
+  return send(res, 200, { deleted: true, removed: out.removed });
+}
+
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   const body = readBody(req);
@@ -127,6 +142,7 @@ async function main(req, res) {
   if (action === 'recover') return recover(req, res, body);
   if (action === 'password') return password(req, res, body);
   if (action === 'recovery') return recovery(req, res);
+  if (action === 'delete') return remove(req, res, body);
   return send(res, 400, { error: { message: 'إجراء غير معروف.' } });
 }
 
