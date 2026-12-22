@@ -9350,6 +9350,11 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      });
      writeGone(gone);
      if(changed){write(st);paintCard()}
+     /* a deletion made while the network was down is still only on this device:
+        send it up as soon as the account can be reached, so the copy on the
+        account goes too instead of waiting for the next mistake */
+     var srvGone=(d.gone&&typeof d.gone==='object')?d.gone:{};
+     if(Object.keys(gone).some(function(k){return !srvGone[k]}))push();
     }).catch(function(){});
   }catch(e){}
  }
