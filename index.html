@@ -8596,6 +8596,266 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   });
 }
 </script>
+<!-- Read the summary aloud, and «اشرح أبسط» on any line.
+     Reading uses the device's own Arabic voice: no model call, no quota. If the
+     device has no Arabic voice, or the summary is not in Arabic, the control is
+     not shown at all rather than reading Arabic with an English voice.
+     Explaining one line does call the model, so it runs one at a time, keeps the
+     answer for the same line, and says a calm sentence when the quota is spent. -->
+<style>
+.rd-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;background:var(--card);
+ border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm)}
+.rd-bar .rd-lbl{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:700;color:var(--mute);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+ background:var(--bg);color:var(--ink);border-radius:11px;padding:8px 12px;font:inherit;font-size:13px;
+ font-weight:800;cursor:pointer;min-height:38px}
+.rd-btn:hover{background:var(--brand-soft);color:var(--brand)}
+.rd-btn[hidden]{display:none}
+.rd-btn.play{background:var(--brand);border-color:var(--brand);color:#fff}
+.rd-btn.play:hover{background:var(--brand);color:#fff;filter:brightness(1.06)}
+.rd-s{cursor:pointer;border-radius:6px}
+.rd-s:hover{background:var(--brand-soft)}
+.rd-s.rd-now{background:var(--brand-soft);box-shadow:0 0 0 3px var(--brand-soft);color:var(--ink)}
+.rd-s:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.rd-ex{font-size:15px;line-height:1.9;color:var(--ink);margin:0}
+.rd-ex-line{font-size:13px;color:var(--mute);border-inline-start:3px solid var(--line);
+ padding-inline-start:10px;margin:0 0 12px;line-height:1.7}
+</style>
+<script>
+(function(){
+ var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
+ var OUT=null,bar=null,playBtn=null,stopBtn=null,lbl=null;
+ var SPEECH=(typeof window.speechSynthesis!=='undefined')&&(typeof window.SpeechSynthesisUtterance==='function');
+ var voice=null,items=[],idx=0,running=false,paused=false,wrapping=false;
+
+ function arVoice(){
+  if(!SPEECH)return null;
+  var vs=[];try{vs=window.speechSynthesis.getVoices()||[]}catch(e){return null}
+  for(var i=0;i<vs.length;i++){if(/^ar([-_]|$)/i.test(String(vs[i].lang||'')))return vs[i]}
+  return null;
+ }
+ /* the voice is Arabic, so only an Arabic summary is worth reading: an English
+    material keeps its own language and this control stays away from it */
+ function arabicSummary(){
+  var txt=OUT?OUT.textContent:'';
+  var ar=(txt.match(/[\u0600-\u06FF]/g)||[]).length;
+  var en=(txt.match(/[A-Za-z]/g)||[]).length;
+  return ar>20&&ar>=en;
+ }
+ function splitSentences(t){
+  var out=[],buf='',s=String(t||'').replace(/\s+/g,' ').trim();
+  if(!s)return out;
+  var END='.!?\u061F\u2026';
+  for(var i=0;i<s.length;i++){
+   var c=s[i];buf+=c;
+   if(END.indexOf(c)>=0){
+    if(c==='.'&&/\d/.test(s[i-1]||'')&&/\d/.test(s[i+1]||''))continue; /* 1.5 is not a sentence */
+    while(i+1<s.length&&/["\u00BB\u00AB')\]]/.test(s[i+1]))buf+=s[++i];
+    if(i+1>=s.length||/\s/.test(s[i+1])){var q=buf.trim();if(q)out.push(q);buf=''}
+   }
+  }
+  var rest=buf.trim();if(rest)out.push(rest);
+  return out;
+ }
+ function wrapText(node){
+  var txt=node.nodeValue||'';
+  if(!txt.trim())return;
+  var parts=splitSentences(txt);
+  if(!parts.length)return;
+  var frag=document.createDocumentFragment(),at=0;
+  for(var i=0;i<parts.length;i++){
+   var q=parts[i],pos=txt.indexOf(q,at);
+   if(pos<0)pos=at;
+   if(pos>at)frag.appendChild(document.createTextNode(txt.slice(at,pos)));
+   var sp=document.createElement('span');
+   sp.className='rd-s';sp.textContent=q;sp.setAttribute('tabindex','0');
+   sp.setAttribute('title',T('اشرح أبسط','Explain simply'));
+   frag.appendChild(sp);
+   at=pos+q.length;
+  }
+  if(at<txt.length)frag.appendChild(document.createTextNode(txt.slice(at)));
+  node.parentNode.replaceChild(frag,node);
+ }
+ function decorate(){
+  if(!OUT||wrapping)return;
+  if(OUT.querySelector('.rd-s'))return;
+  wrapping=true;
+  try{
+   ['.sumhead h2','.sumhead p','ul.pts > li','.term','.tip'].forEach(function(q){
+    [].slice.call(OUT.querySelectorAll(q)).forEach(function(el){
+     if(el.querySelector('.rd-s'))return;
+     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),nodes=[];
+     while(w.nextNode())nodes.push(w.currentNode);
+     nodes.forEach(function(n){
+      var p=n.parentNode;if(!p)return;
+      var tag=p.nodeName;
+      if(tag==='BUTTON'||tag==='SCRIPT'||tag==='STYLE'||tag==='A')return;
+      wrapText(n);
+     });
+    });
+   });
+  }finally{wrapping=false}
+ }
+ function buildBar(){
+  if(bar)return bar;
+  bar=document.createElement('div');bar.className='rd-bar';bar.id='rdBar';
+  lbl=document.createElement('span');lbl.className='rd-lbl';
+  playBtn=document.createElement('button');playBtn.type='button';playBtn.className='rd-btn play';playBtn.id='rdPlay';
+  stopBtn=document.createElement('button');stopBtn.type='button';stopBtn.className='rd-btn';stopBtn.id='rdStop';
+  stopBtn.textContent='\u25A0 '+T('إيقاف','Stop');stopBtn.hidden=true;
+  playBtn.addEventListener('click',toggle);
+  stopBtn.addEventListener('click',function(){stop()});
+  bar.appendChild(lbl);bar.appendChild(playBtn);bar.appendChild(stopBtn);
+  return bar;
+ }
+ function refresh(){
+  if(!OUT)return;
+  if(!SPEECH||!arabicSummary()){drop();return}
+  voice=arVoice();
+  if(!voice){drop();return}
+  var b=buildBar();
+  if(b.parentNode!==OUT)OUT.insertBefore(b,OUT.firstChild);
+  paint();
+ }
+ function drop(){
+  if(bar&&bar.parentNode)bar.parentNode.removeChild(bar);
+  stop();
+ }
+ function collect(){items=[].slice.call(OUT.querySelectorAll('.rd-s'))}
+ function toggle(){
+  if(!SPEECH||!voice)return;
+  if(running){
+   try{
+    if(window.speechSynthesis.paused){window.speechSynthesis.resume();paused=false}
+    else{window.speechSynthesis.pause();paused=true}
+   }catch(e){}
+   paint();return;
+  }
+  collect();
+  if(!items.length)return;
+  if(idx>=items.length)idx=0;
+  running=true;paused=false;speak(idx);
+ }
+ function speak(i){
+  if(i>=items.length){stop();return}
+  idx=i;mark(i);
+  var u=new SpeechSynthesisUtterance(items[i].textContent);
+  u.lang=voice.lang||'ar-SA';u.rate=.95;
+  try{u.voice=voice}catch(e){} /* a browser that hands back an odd voice object still speaks */
+  u.onend=function(){if(running)speak(i+1)};
+  u.onerror=function(e){var er=e&&e.error;if(er==='interrupted'||er==='canceled')return;stop()};
+  paint();
+  try{window.speechSynthesis.speak(u)}catch(e){stop()}
+ }
+ function mark(i){
+  items.forEach(function(x){if(x)x.classList.remove('rd-now')});
+  var el=items[i];if(!el)return;
+  el.classList.add('rd-now');
+  try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){try{el.scrollIntoView()}catch(_){}}
+ }
+ function paint(){
+  if(!playBtn)return;
+  playBtn.textContent=running?(paused?'\u25B6 '+T('كمّل','Resume'):'\u23F8 '+T('إيقاف مؤقت','Pause')):'\u25B6 '+T('قراءة','Read');
+  if(lbl)lbl.textContent=(running&&items.length)?(T('بيقرأ','Reading')+' '+(idx+1)+' / '+items.length):T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
+  if(stopBtn)stopBtn.hidden=!running;
+ }
+ function stop(){
+  running=false;paused=false;
+  try{window.speechSynthesis.cancel()}catch(e){}
+  items.forEach(function(x){if(x)x.classList.remove('rd-now')});
+  paint();
+ }
+
+ /* ---- اشرح أبسط: one line, one short paragraph, cached ---- */
+ var EX={},EXBUSY=false,EXKEY='xs_explain_v1',EXMAX=240;
+ try{EX=JSON.parse(localStorage.getItem(EXKEY)||'{}')||{}}catch(e){EX={}}
+ function saveEx(){
+  try{
+   var ks=Object.keys(EX);
+   if(ks.length>EXMAX){
+    ks.sort(function(a,b){return (EX[a].at||0)-(EX[b].at||0)});
+    ks.slice(0,ks.length-EXMAX).forEach(function(k){delete EX[k]});
+   }
+   localStorage.setItem(EXKEY,JSON.stringify(EX));
+  }catch(e){}
+ }
+ function keyOf(t){return String(t||'').replace(/\s+/g,' ').trim()}
+ function calmLine(e){
+  var st=e&&e.status;
+  if(st===429||st>=500)return T('الشرح مش متاح دلوقتي. جرّب تاني بعد شوية.','Explanations are unavailable right now. Try again in a little while.');
+  if(st===401)return T('مفتاح الخدمة غير مقبول على السيرفر.','The service key was rejected on the server.');
+  return T('مش قدرت أجهّز الشرح. جرّب تاني.','Could not prepare an explanation. Try again.');
+ }
+ function askExplain(text){
+  var ar=arabicSummary();
+  var prompt=ar
+   ? 'اشرح الجملة التالية لطالب عمره 10 سنين، بكلام سهل وبمثال قريب من حياته، في فقرة واحدة قصيرة (سطرين أو ثلاثة). اكتب الفقرة بس، من غير عنوان ولا مقدمات ولا نقاط.\n\nالجملة: «'+text+'»'
+   : 'Explain the sentence below to a 10-year-old, in plain words and with one example from his own life, in one short paragraph of two or three sentences. Return only the paragraph: no title, no preamble, no bullets.\n\nSentence: "'+text+'"';
+  return rawCall(prompt,400,{lang:ar?'ar':'en',fromMaterial:false}).then(function(t){return String(t||'').trim()});
+ }
+ function openExplain(el){
+  var text=keyOf(el.textContent);
+  if(!text||!window.XSSheet||!window.XSSheet.el)return;
+  var E=window.XSSheet.el,body=null;
+  var cached=EX[text];
+  window.XSSheet.open({
+   title:T('اشرح أبسط','Explain simply'),
+   sub:T('بكلام لطالب عنده 10 سنين','In words for a 10-year-old'),
+   build:function(b){
+    var q=E('p','rd-ex-line');q.textContent=text;b.appendChild(q);
+    body=E('p','rd-ex');
+    b.appendChild(body);
+    if(cached){body.textContent=cached.t;return}
+    if(EXBUSY){body.textContent=T('لحظة، فيه شرح شغال دلوقتي.','One moment, another explanation is still running.');return}
+    EXBUSY=true;
+    body.textContent=T('بجهّز شرح أبسط...','Writing a simpler explanation...');
+    askExplain(text).then(function(txt){
+     if(!txt)throw new Error('empty');
+     EX[text]={t:txt,at:Date.now()};saveEx();
+     body.textContent=txt;
+    }).catch(function(e){
+     body.textContent=calmLine(e);
+    }).then(function(){EXBUSY=false});
+   }
+  });
+ }
+
+ function boot(){
+  OUT=document.getElementById('sumOut');
+  if(!OUT){setTimeout(boot,300);return}
+  var timer=null;
+  var mo=new MutationObserver(function(){
+   if(wrapping)return;
+   clearTimeout(timer);
+   timer=setTimeout(function(){decorate();refresh()},60);
+  });
+  mo.observe(OUT,{childList:true,subtree:true});
+  OUT.addEventListener('click',function(e){
+   var t=e.target&&e.target.closest?e.target.closest('.rd-s'):null;
+   if(t)openExplain(t);
+  });
+  OUT.addEventListener('keydown',function(e){
+   if(e.key!=='Enter'&&e.key!==' ')return;
+   var t=e.target&&e.target.closest?e.target.closest('.rd-s'):null;
+   if(!t)return;e.preventDefault();openExplain(t);
+  });
+  decorate();refresh();
+  if(SPEECH){
+   try{window.speechSynthesis.onvoiceschanged=function(){refresh()}}catch(e){}
+   /* iOS hands over its voices only after the first touch, so look again then */
+   var once=function(){refresh();document.removeEventListener('pointerdown',once,true);document.removeEventListener('touchstart',once,true)};
+   document.addEventListener('pointerdown',once,true);
+   document.addEventListener('touchstart',once,true);
+   var tries=0;
+   (function poke(){if(voice||tries++>8)return;refresh();setTimeout(poke,400)})();
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ else boot();
+})();
+</script>
+
 <!-- iOS has no install prompt: the only door is Share -> Add to Home Screen.
      This card says so once, on iOS Safari, outside the installed app, and never
      again after it is dismissed. Android, Pi Browser and other iOS browsers get
