@@ -9243,6 +9243,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 .qr-head{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
 .qr-head h2{margin:0;font-size:17px;font-weight:800;color:var(--ink);flex:1 1 auto}
 .qr-count{font-size:13px;font-weight:800;color:var(--mute);white-space:nowrap}
+.qr-badge{width:66px;height:66px;border-radius:50%;background:#12a150;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;line-height:1;margin:2px auto 6px}
 .qr-x{flex:0 0 auto;width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--card);
  color:var(--ink);font-size:15px;line-height:1;cursor:pointer}
 .qr-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -9411,18 +9412,18 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   session=null;
   paintCard();
  }
- function head(){
+ function head(live){
   var n=session.list.length;
   return h('div',{class:'qr-head'},
    h('h2',{},T('مراجعة اليوم','Today’s review')),
-   h('span',{class:'qr-count',dir:'ltr'},(session.i+1)+' / '+n),
+   live?h('span',{class:'qr-count',dir:'ltr'},(session.i+1)+' / '+n):h('span'),
    h('button',{class:'qr-x',type:'button','aria-label':T('إغلاق','Close'),onclick:close},'✕'));
  }
  function draw(){
   var inner=ensureWrap().firstChild;
   if(!session)return;
-  if(!session.list.length){inner.replaceChildren(head(),emptyCard());return}
-  if(session.i>=session.list.length){inner.replaceChildren(head(),doneCard());return}
+  if(!session.list.length){inner.replaceChildren(head(false),emptyCard());return}
+  if(session.i>=session.list.length){inner.replaceChildren(head(false),doneCard());return}
   var rec=session.list[session.i];
   var box=h('div',{class:'qr-card'});
   if(rec.subject)box.appendChild(h('p',{class:'qr-sub'},rec.subject));
@@ -9457,7 +9458,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
     box.appendChild(h('button',{class:'btn wide qr-next',type:'button',onclick:next},T('التالي','Next')));
    }
   }
-  inner.replaceChildren(head(),box);
+  inner.replaceChildren(head(true),box);
  }
  function pick(k){
   if(!session||session.answered!=null)return;
@@ -9491,7 +9492,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function doneCard(){
   var n=session.list.length,r=session.right;
   return h('div',{class:'qr-card qr-empty'},
-   h('p',{class:'big'},'🎉'),
+   h('div',{class:'qr-badge'},'✓'),
    h('h3',{},T('خلصت مراجعة النهاردة','Today’s review is done')),
    h('p',{},T('عرفت '+r+' من '+n+'. اللي عرفت إجابته صح هيرجع بعد فترة أطول، واللي غلطت فيه هيرجع بكرة.','You knew '+r+' of '+n+'. What you got right comes back later, and what you missed comes back tomorrow.')),
    h('button',{class:'btn wide',type:'button',onclick:close},T('تمام','Done')));
