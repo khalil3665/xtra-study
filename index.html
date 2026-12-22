@@ -9271,17 +9271,31 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 /* ---------- مراجعة اليوم: أسئلة أخطأ فيها، بترجع في وقتها ----------
    Every wrong answer in an exam is kept with the question, the right answer, what
    he chose and where it came from — saved at grading time, so it never needs the
-   model again and costs nothing. A question he missed comes back tomorrow, and as
-   long as he keeps answering right the gap grows: 1, 3, 7, 21 days. Two right
-   answers in a row and it leaves the list for good; one right answer does not
-   remove it, because the schedule is what earns the exit. */
+   model again and costs nothing. What really happens: a question he missed comes
+   back tomorrow; one right answer moves it out to three days; a second right
+   answer in a row retires it. There is no longer ladder in the shipped behaviour,
+   so the two steps below are the whole schedule — the array holds only the gaps
+   the app can actually reach. */
 (function(){
  var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
- var KEY='xs_qrev_v1', IV=[1,3,7,21], DAY=24*60*60*1000, MAX=200, SESSION=5;
+ var KEY='xs_qrev_v1', GONE='xs_qrev_gone_v1', IV=[1,3], DAY=24*60*60*1000, MAX=200, SESSION=5;
  var wrap=null, session=null;
 
  function hash(s){var h=5381,i=0;s=String(s||'');for(;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0}return (h>>>0).toString(36)}
  function read(){try{var v=JSON.parse(localStorage.getItem(KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}}
+ /* what he deleted stays deleted: if the account write failed, the next load must
+    not bring it back from the server copy */
+ function readGone(){try{var v=JSON.parse(localStorage.getItem(GONE)||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}}
+ function writeGone(g){
+  try{
+   var ks=Object.keys(g),cut=Date.now()-30*DAY;
+   ks.forEach(function(k){if(!(g[k]>cut))delete g[k]});
+   ks=Object.keys(g);
+   if(ks.length>300){ks.sort(function(a,b){return g[a]-g[b]});ks.slice(0,ks.length-300).forEach(function(k){delete g[k]})}
+   localStorage.setItem(GONE,JSON.stringify(g));
+  }catch(e){}
+ }
+ function modOf(r){return (r&&(r.mod||r.at))||0}
  function write(st){
   try{
    var ks=Object.keys(st);
@@ -9309,21 +9323,32 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function push(){
   try{
+   var g=readGone(),gone=[];
+   Object.keys(g).forEach(function(k){gone.push({id:k,at:g[k]})});
    fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({action:'qrev',items:Object.values(read()).slice(0,300)})}).catch(function(){});
+    body:JSON.stringify({action:'qrev',items:Object.values(read()).slice(0,300),gone:gone.slice(0,300)})}).catch(function(){});
   }catch(e){}
  }
  function pull(){
   try{
    fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'qrev'})})
     .then(function(r){return r.ok?r.json():null}).then(function(d){
-     if(!d||!Array.isArray(d.items)||!d.items.length)return;
-     var st=read(),changed=false;
-     d.items.forEach(function(r){
-      if(!r||!r.id)return;
+     if(!d)return;
+     var st=read(),gone=readGone(),changed=false;
+     /* a deletion made on any device wins over an older copy of the same question */
+     if(d.gone&&typeof d.gone==='object'){
+      Object.keys(d.gone).forEach(function(k){
+       if(!gone[k]||d.gone[k]>gone[k]){gone[k]=d.gone[k];changed=true}
+       if(st[k]){delete st[k];changed=true}
+      });
+     }
+     Object.keys(gone).forEach(function(k){if(st[k]){delete st[k];changed=true}});
+     (Array.isArray(d.items)?d.items:[]).forEach(function(r){
+      if(!r||!r.id||gone[r.id])return;
       var mine=st[r.id];
-      if(!mine||(r.at||0)>(mine.at||0)){st[r.id]=r;changed=true}
+      if(!mine||modOf(r)>modOf(mine)){st[r.id]=r;changed=true}
      });
+     writeGone(gone);
      if(changed){write(st);paintCard()}
     }).catch(function(){});
   }catch(e){}
@@ -9348,7 +9373,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    rec.correct=String(row.correct||(row.kind==='essay'?q.answer||'':''));
    rec.chosen=String(row.chosen||'');
    rec.why=String(q.explanation||'');
-   rec.subject=subject;rec.doc=doc;rec.at=Date.now();
+   rec.subject=subject;rec.doc=doc;rec.at=Date.now();rec.mod=rec.at;
+   if(rec.id){var gg=readGone();if(gg[rec.id]){delete gg[rec.id];writeGone(gg)}}
    rec.misses=(rec.misses||0)+1;rec.streak=0;rec.step=0;rec.done=0;rec.due=Date.now()+IV[0]*DAY;
    st[id]=rec;changed=true;
   });
@@ -9364,6 +9390,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function apply(rec,ok){
   var st=read(),it=st[rec.id];
   if(!it)return;
+  it.mod=Date.now();
   it.seen=(it.seen||0)+1;
   if(ok){
    it.streak=(it.streak||0)+1;
@@ -9379,17 +9406,18 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    record and its mentor results; undo puts them back for fifteen seconds */
  function forget(docId){
   if(!docId)return null;
-  var st=read(),gone={},any=false;
-  Object.keys(st).forEach(function(k){if(st[k]&&st[k].doc===docId){gone[k]=st[k];delete st[k];any=true}});
+  var st=read(),gone={},any=false,g=readGone(),now=Date.now();
+  Object.keys(st).forEach(function(k){if(st[k]&&st[k].doc===docId){gone[k]=st[k];delete st[k];g[k]=now;any=true}});
   if(!any)return null;
-  write(st);push();
+  write(st);writeGone(g);push();
   try{paintCard()}catch(e){}
   return gone;
  }
  function restore(gone){
   if(!gone||!Object.keys(gone).length)return;
-  var st=read();
-  Object.keys(gone).forEach(function(k){st[k]=gone[k]});
+  var st=read(),g=readGone();
+  Object.keys(gone).forEach(function(k){st[k]=gone[k];if(g[k])delete g[k]});
+  writeGone(g);
   write(st);push();
   try{paintCard()}catch(e){}
  }
@@ -9410,9 +9438,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   var subline=subs.length
    ?(subs.slice(0,2).join(' · ')+(subs.length>2?T(' وغيرها',' and more'):''))
    :T('من موادي','from your materials');
+  var total=d.length;
+  var dueAr=total===1?'سؤال واحد مستحق':(total===2?'سؤالين مستحقين':(total<=10?total+' أسئلة مستحقة':total+' سؤالًا مستحق'));
+  var dueEn=total===1?'1 question due':(total+' questions due');
+  var more=total>n;
   card.replaceChildren(
    h('div',{class:'qrev-eyebrow'},T('مراجعة اليوم','Today’s review')),
-   h('p',{},T('عندك '+n+' أسئلة مستحقة من '+subline+'. خمس دقايق وخلاص.','You have '+n+' questions due from '+subline+'. Five minutes and done.')),
+   h('p',{},T('عندك '+dueAr+' من '+subline+'.','You have '+dueEn+' from '+subline+'.')
+     +(more
+       ?T(' النهاردة نبدأ بـ '+n+' منهم، وخمس دقايق وخلاص.',' Today we start with '+n+' of them, five minutes and done.')
+       :T(' خمس دقايق وخلاص.',' Five minutes and done.'))),
    h('button',{class:'btn wide',type:'button',onclick:open},T('ابدأ المراجعة','Start the review'))
   );
  }

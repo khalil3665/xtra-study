@@ -153,6 +153,7 @@ function cleanItem(r) {
     subject: s(r.subject, 120),
     doc: s(r.doc, 40),
     at: n(r.at),
+    mod: n(r.mod),
     due: n(r.due),
     step: Math.max(0, Math.min(3, n(r.step))),
     streak: Math.max(0, Math.min(9, n(r.streak))),
@@ -167,13 +168,47 @@ async function qrev(req, res, body) {
   if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
   const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
   if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
-  if (body && Array.isArray(body.items)) {
-    const items = body.items.slice(0, 300).map(cleanItem).filter(Boolean);
-    const ok = await recordSave('qrev', uid, { items: items, at: Date.now() });
-    return send(res, 200, { ok: !!ok, count: items.length });
+  const rec = await recordGet('qrev', uid).catch(function () { return null; });
+  const kept = rec && Array.isArray(rec.items) ? rec.items : [];
+  const gone = rec && rec.gone && typeof rec.gone === 'object' ? rec.gone : {};
+
+  /* A write merges: the newest copy of each question wins, so a stale device
+     cannot wipe the questions another device added. A deletion is remembered
+     here too, so the next device that syncs does not put the question back. */
+  if (body && (Array.isArray(body.items) || Array.isArray(body.gone))) {
+    const byId = new Map();
+    kept.forEach(function (it) {
+      const c = cleanItem(it);
+      if (c) byId.set(c.id, c);
+    });
+    const now = Date.now();
+    (Array.isArray(body.gone) ? body.gone.slice(0, 300) : []).forEach(function (g) {
+      const id = String((g && g.id) || g || '').slice(0, 40);
+      if (!id) return;
+      const at = Number.isFinite(+(g && g.at)) ? +g.at : now;
+      byId.delete(id);
+      gone[id] = Math.max(gone[id] || 0, at);
+    });
+    const stamp = (x) => (Number.isFinite(+(x && (x.mod || x.at))) ? +(x.mod || x.at) : 0);
+    (Array.isArray(body.items) ? body.items.slice(0, 300) : []).map(cleanItem).filter(Boolean).forEach(function (it) {
+      const tomb = gone[it.id];
+      if (tomb && stamp(it) <= tomb) return; /* deleted after this copy was made */
+      if (tomb) delete gone[it.id];
+      const prev = byId.get(it.id);
+      if (!prev || stamp(it) >= stamp(prev)) byId.set(it.id, it);
+    });
+    const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+    Object.keys(gone).forEach(function (k) {
+      if (!(gone[k] > cutoff)) delete gone[k];
+    });
+    const list = Array.from(byId.values()).slice(0, 300);
+    const ok = await recordSave('qrev', uid, { items: list, gone: gone, at: now });
+    return send(res, 200, { ok: !!ok, count: list.length, gone: Object.keys(gone).length });
   }
-  const rec = await recordGet('qrev', uid);
-  return send(res, 200, { items: rec && Array.isArray(rec.items) ? rec.items : [] });
+  return send(res, 200, {
+    items: kept.filter(function (it) { return it && !gone[it.id]; }),
+    gone: gone,
+  });
 }
 
 /* The student's own «احذف حسابي». It needs the session it is deleting and an
