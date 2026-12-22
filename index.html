@@ -3872,7 +3872,8 @@ function missDeleteFor(id){
   if(id in st){delete st[id];localStorage.setItem(MISS_KEY,JSON.stringify(st))}
   const cl=clearStore();const goneC=(id in cl)?cl[id]:null;
   if(id in cl){delete cl[id];localStorage.setItem(CLEAR_KEY,JSON.stringify(cl))}
-  return {miss:gone,clear:goneC};
+  let qrev=null;try{if(window.__qrev&&window.__qrev.forget)qrev=window.__qrev.forget(id)}catch(_){}
+  return {miss:gone,clear:goneC,qrev:qrev};
  }catch(_){return null}
 }
 const CARD_KEY='xs_cards_v1';
@@ -8235,6 +8236,7 @@ window.XSCode=function(code,after){
     (undoState.sibs||[]).forEach(function(x){var a2=read();a2.splice(Math.min(x.i,a2.length),0,x.it);write(a2)});
     if(undoState.doc&&undoState.docEntry){try{var all=docsStore();all[undoState.doc]=undoState.docEntry;localStorage.setItem(DOCS_KEY,JSON.stringify(all))}catch(_){}}
     if(undoState.doc&&undoState.mentor){try{var mm=mentorStore();mm[undoState.doc]=undoState.mentor;localStorage.setItem(MENTOR_KEY,JSON.stringify(mm))}catch(_){}}
+    if(undoState.doc&&undoState.missRec&&undoState.missRec.qrev){try{if(window.__qrev&&window.__qrev.restore)window.__qrev.restore(undoState.missRec.qrev)}catch(_){}}
     if(undoState.doc&&undoState.missRec){try{var mr=undoState.missRec;if(mr.miss){var ms=missStore();ms[undoState.doc]=mr.miss;localStorage.setItem(MISS_KEY,JSON.stringify(ms))}if(mr.clear){var cs=clearStore();cs[undoState.doc]=mr.clear;localStorage.setItem(CLEAR_KEY,JSON.stringify(cs))}}catch(_){}}
     undoState=null;clearTimeout(undoTimer);paintUndo();paintEntries();render();
    };
@@ -9290,6 +9292,13 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    localStorage.setItem(KEY,JSON.stringify(st));
   }catch(e){}
  }
+ function docNow(){
+  try{
+   var lib=JSON.parse(localStorage.getItem('xs_lib_v1')||'[]'),cur=localStorage.getItem('xs_cur_v1')||'';
+   for(var i=0;i<lib.length;i++){if(lib[i]&&lib[i].id===cur)return String(lib[i].doc||'')}
+  }catch(e){}
+  return '';
+ }
  function subjectNow(){
   try{if(typeof summary!=='undefined'&&summary&&summary.title)return String(summary.title).trim()}catch(e){}
   try{
@@ -9324,7 +9333,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function remember(res){
   var rows=(res&&res.rows)||[];
   if(!rows.length)return;
-  var subject=subjectNow(),st=read(),changed=false;
+  var subject=subjectNow(),doc=docNow(),st=read(),changed=false;
   rows.forEach(function(row){
    var q=(row&&row.q)||{};
    var ok=row.kind==='essay'?(row.graded?(row.g>=5):null):row.ok;
@@ -9339,7 +9348,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    rec.correct=String(row.correct||(row.kind==='essay'?q.answer||'':''));
    rec.chosen=String(row.chosen||'');
    rec.why=String(q.explanation||'');
-   rec.subject=subject;rec.at=Date.now();
+   rec.subject=subject;rec.doc=doc;rec.at=Date.now();
    rec.misses=(rec.misses||0)+1;rec.streak=0;rec.step=0;rec.done=0;rec.due=Date.now()+IV[0]*DAY;
    st[id]=rec;changed=true;
   });
@@ -9364,6 +9373,25 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    it.streak=0;it.step=0;it.misses=(it.misses||0)+1;it.due=Date.now()+IV[0]*DAY;
   }
   write(st);push();
+ }
+
+ /* a deleted document takes its review questions with it, like its mistake
+   record and its mentor results; undo puts them back for fifteen seconds */
+ function forget(docId){
+  if(!docId)return null;
+  var st=read(),gone={},any=false;
+  Object.keys(st).forEach(function(k){if(st[k]&&st[k].doc===docId){gone[k]=st[k];delete st[k];any=true}});
+  if(!any)return null;
+  write(st);push();
+  try{paintCard()}catch(e){}
+  return gone;
+ }
+ function restore(gone){
+  if(!gone||!Object.keys(gone).length)return;
+  var st=read();
+  Object.keys(gone).forEach(function(k){st[k]=gone[k]});
+  write(st);push();
+  try{paintCard()}catch(e){}
  }
 
  /* ---- the card at the top of the workspace ---- */
@@ -9499,7 +9527,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
 
  /* the exam hands its graded result here the moment it is saved */
- window.__qrev={remember:remember,paint:paintCard,open:open,read:read};
+ window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow};
  var prevRemember=window.__rememberMisses;
  if(typeof prevRemember==='function'){
   window.__rememberMisses=function(res){try{prevRemember(res)}catch(e){}try{remember(res)}catch(e){}};

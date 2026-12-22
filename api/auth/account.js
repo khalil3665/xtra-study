@@ -151,6 +151,7 @@ function cleanItem(r) {
     chosen: s(r.chosen, 600),
     why: s(r.why, 2000),
     subject: s(r.subject, 120),
+    doc: s(r.doc, 40),
     at: n(r.at),
     due: n(r.due),
     step: Math.max(0, Math.min(3, n(r.step))),
