@@ -3615,6 +3615,17 @@ function sumBindingLine(){
 }
 function renderSummary(){
  const S=summary,o=$('#sumOut');
+ /* the mistakes recorded against this material. When there are any, the summary
+    offers a second exam built from them and says so in one line. */
+ let revTotal=0,revSecs=[];
+ try{const mc=missCounts();revSecs=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);revTotal=revSecs.reduce((a,k)=>a+(+mc[k]||0),0)}catch(_){}
+ const revNode=revTotal?[
+  h('button',{class:'btn ghost wide',type:'button',onclick:function(){REVIEW_FOCUS=revSecs.slice();const b=$('#goExam');if(b)b.click()}},
+   PT('امتحان على اللي غلطت فيه ('+revTotal+')','An exam on what you missed ('+revTotal+')')),
+  h('div',{class:'small',style:'margin:2px 0 12px'},
+   PT('مبني على '+(revTotal===1?'خطأ واحد':revTotal+' أخطاء')+' في '+(revSecs.length===1?'قسم واحد':revSecs.length+' أقسام')+': '+revSecs.slice(0,4).join(' · '),
+      'Built from '+(revTotal===1?'1 mistake':revTotal+' mistakes')+' in '+(revSecs.length===1?'1 section':revSecs.length+' sections')+': '+revSecs.slice(0,4).join(' · ')))]
+  :[];
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
@@ -3641,7 +3652,8 @@ function renderSummary(){
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const ok=await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here')}},PT('شارك الملخص','Share summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
-   h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'))));
+   h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'),
+   ...revNode))));
  SCREEN_LANG.sum=LANG;
 }
 
@@ -3698,12 +3710,16 @@ let score=0,done=0,total=0,essayTotal=0,essayScore=0,essayDone=0;
 /* set by «راجع أخطاءك», so the review exam asks only about the concepts he missed */
 let REVIEW_FOCUS=null;
 $('#goExam').addEventListener('click',async()=>{
- if(!(await ensureAccess()))return;
- if(reading){$('#emsg').textContent=TX('انتظر حتى تنتهي قراءة الملفات.','Wait until the files finish reading.');return}
+ /* one generation at a time: the button goes down before the first await, so a
+    second tap cannot start a second paper while this one is still building */
+ if($('#goExam').disabled)return;
+ $('#goExam').disabled=true;
+ if(!(await ensureAccess())){$('#goExam').disabled=false;return}
+ if(reading){$('#emsg').textContent=TX('انتظر حتى تنتهي قراءة الملفات.','Wait until the files finish reading.');$('#goExam').disabled=false;return}
  const t=material();
- if(t.length<30){$('#emsg').textContent='ارفع المادة أولًا.';return}
+ if(t.length<30){$('#emsg').textContent='ارفع المادة أولًا.';$('#goExam').disabled=false;return}
  const counts={tf:Math.max(0,+$('#ntf').value||0),mc:Math.max(0,+$('#nmc').value||0),es:Math.max(0,+$('#nes').value||0)};
- if(counts.tf+counts.mc+counts.es<1){$('#emsg').textContent='اختر عدد الأسئلة.';return}
+ if(counts.tf+counts.mc+counts.es<1){$('#emsg').textContent='اختر عدد الأسئلة.';$('#goExam').disabled=false;return}
  $('#goExam').disabled=true;$('#emsg').textContent='';
  const bar=progressBox('emsg');
  /* the paper appears far below this button: show the place it will appear now, so
@@ -4312,7 +4328,7 @@ function renderExam(qs,sampled,asked,restore,focus){
  /* the review offer: questions on exactly the concepts he missed, not a new exam
     on the whole document */
  const misses=(typeof missedSections==='function')?missedSections():[];
- const reviewBtn=misses.length?h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();try{$('#goExam').click()}catch(_){}}},PT('راجع أخطاءك ('+misses.length+')','Review your mistakes ('+misses.length+')')):'';
+ const reviewBtn=misses.length?h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();try{$('#goExam').click()}catch(_){}}},PT('امتحان على اللي غلطت فيه ('+misses.length+')','An exam on what you missed ('+misses.length+')')):'';
  const reviewLine=misses.length?h('div',{class:'small',style:'margin:2px 0 8px'},PT('أسئلة على ما أخطأت فيه فقط: '+misses.join(' · '),'Questions on exactly what you missed: '+misses.join(' · '))):'';
  $('#examOut').replaceChildren(sc,advice,progLine,reviewBtn,reviewLine,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
@@ -6457,7 +6473,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    if(misses.length){
     var rv=h('div',{class:'xr-review'});
     rv.append(h('div',{class:'xr-review-line'},T('راجع أخطاءك: أسئلة على ما أخطأت فيه فقط — '+misses.join(' · '),'Review your mistakes: questions on exactly what you missed — '+misses.join(' · '))));
-    rv.append(h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();var b=document.getElementById('goExam');if(b)b.click()}},T('راجع أخطاءك ('+misses.length+')','Review your mistakes ('+misses.length+')')));
+    rv.append(h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();var b=document.getElementById('goExam');if(b)b.click()}},T('امتحان على اللي غلطت فيه ('+misses.length+')','An exam on what you missed ('+misses.length+')')));
     panel.append(rv);
    }
   }catch(_){}
