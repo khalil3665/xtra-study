@@ -9,11 +9,13 @@
 //   logout    session: ends it
 //   delete    session + confirm: deletes the account and everything held about it
 //   prefs     session: remembers a small preference (the reading voice)
+//   qrev      session: reads or saves the questions he missed, so a new phone
+//             brings the review with it
 //
 // There is no email delivery in this app, so the way back into an account is a
 // recovery code the student was shown once at signup. Only its hash is stored.
 
-const { run, send, readBody, clientIp, limiterHit, limiterCount, recordSave } = require('../../lib/pi-core');
+const { run, send, readBody, clientIp, limiterHit, limiterCount, recordSave, recordGet } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 
 const TRIES_PER_IP = 20;
@@ -130,6 +132,49 @@ async function prefs(req, res, body) {
   return send(res, 200, { ok: !!ok, voice: voice });
 }
 
+/* The mistakes a student is reviewing, kept with the account. Nothing here is
+   private beyond the question text he already wrote an exam on. */
+function cleanItem(r) {
+  if (!r || typeof r !== 'object') return null;
+  const s = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+  const n = (v) => (Number.isFinite(+v) ? +v : 0);
+  const id = s(r.id, 40);
+  const q = s(r.q, 1200);
+  if (!id || !q) return null;
+  return {
+    id: id,
+    q: q,
+    type: ['tf', 'mcq', 'essay'].indexOf(String(r.type)) >= 0 ? String(r.type) : 'mcq',
+    opts: Array.isArray(r.opts) ? r.opts.slice(0, 6).map((x) => s(x, 400)) : [],
+    right: n(r.right),
+    correct: s(r.correct, 1200),
+    chosen: s(r.chosen, 600),
+    why: s(r.why, 2000),
+    subject: s(r.subject, 120),
+    at: n(r.at),
+    due: n(r.due),
+    step: Math.max(0, Math.min(3, n(r.step))),
+    streak: Math.max(0, Math.min(9, n(r.streak))),
+    misses: Math.max(0, Math.min(999, n(r.misses))),
+    seen: Math.max(0, Math.min(999, n(r.seen))),
+    done: r.done ? 1 : 0,
+  };
+}
+
+async function qrev(req, res, body) {
+  const sess = await auth.currentSession(req);
+  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
+  if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
+  if (body && Array.isArray(body.items)) {
+    const items = body.items.slice(0, 300).map(cleanItem).filter(Boolean);
+    const ok = await recordSave('qrev', uid, { items: items, at: Date.now() });
+    return send(res, 200, { ok: !!ok, count: items.length });
+  }
+  const rec = await recordGet('qrev', uid);
+  return send(res, 200, { items: rec && Array.isArray(rec.items) ? rec.items : [] });
+}
+
 /* The student's own «احذف حسابي». It needs the session it is deleting and an
    explicit confirm from the page, because there is no undo and no backup. */
 async function remove(req, res, body) {
@@ -158,6 +203,7 @@ async function main(req, res) {
   if (action === 'recovery') return recovery(req, res);
   if (action === 'delete') return remove(req, res, body);
   if (action === 'prefs') return prefs(req, res, body);
+  if (action === 'qrev') return qrev(req, res, body);
   return send(res, 400, { error: { message: 'إجراء غير معروف.' } });
 }
 

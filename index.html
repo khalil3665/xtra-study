@@ -6458,6 +6458,9 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
 
  function renderResult(res,mode,target){
   try{rememberMisses(res)}catch(_){}
+  /* the same graded result feeds مراجعة اليوم: the questions he got wrong are
+     kept here, at grading time, so the review never has to ask the model again */
+  try{if(window.__qrev&&window.__qrev.remember)window.__qrev.remember(res)}catch(_){}
   var panel=h('div',{class:'card xr'});
   var head=h('div',{class:'xr-head'},
    h('div',{class:'xr-eyebrow'},mode==='exit'?T('نتيجتك قبل ما تخرج','Your result before you leave'):T('نتيجة الامتحان','Exam result')),
@@ -8674,6 +8677,8 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  /* the reading voice: male or female, and only offered when the server says it
     has a voice service that can actually keep the promise */
  var VOICE_KEY='xs_voice',voicePref=null,ttsGoogle=false,pendingCard=null;
+ /* where the reading stopped, so a second tap carries on instead of starting over */
+ var resumeAt=0,sumSig='';
  var UNLOCK='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
  /* Which language a piece of the summary is in: the script carrying more of its
@@ -8870,6 +8875,8 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
     piece starts playing while the next one is still being made */
  function buildChunks(){
   chunks=[];started=false;
+  var sig=(items.length+'|'+items.slice(0,3).map(function(el){return String(el.textContent||'').slice(0,40)}).join('|'));
+  if(sig!==sumSig){sumSig=sig;resumeAt=0}
   var cur={text:'',spans:[],lang:'ar'};
   var flush=function(){if(cur.text){chunks.push(cur);cur={text:'',spans:[],lang:'ar'}}};
   var push=function(text,i,lang){chunks.push({text:text,spans:[i],lang:lang})};
@@ -8930,7 +8937,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  }
  function next(){
   if(!running)return;
-  if(ci+1>=chunks.length){stop();return}
+  if(ci+1>=chunks.length){ci=chunks.length;stop();return}
   playAt(ci+1);
  }
  function toggle(){
@@ -8957,9 +8964,11 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   try{window.speechSynthesis.cancel()}catch(e){}
   deviceRunning=false;
   if(note){note.hidden=true;note.textContent=''}
-  running=true;paused=false;ci=0;
+  running=true;paused=false;
+  ci=(resumeAt>0&&resumeAt<chunks.length)?resumeAt:0;
+  resumeAt=0;
   paint();
-  playAt(0);
+  playAt(ci);
  }
  /* Nothing is hidden when the sound cannot be made: one plain line says so, and
     a device that does have an Arabic voice still reads it instead. */
@@ -9015,9 +9024,10 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   if(!playBtn)return;
   playBtn.disabled=false;
   playBtn.removeAttribute('aria-disabled');
-  playBtn.textContent=running?(paused?'\u25B6 '+T('كمّل','Resume'):'\u23F8 '+T('إيقاف مؤقت','Pause')):'\u25B6 '+T('قراءة','Read');
+  var canResume=!running&&resumeAt>0&&resumeAt<chunks.length;
+  playBtn.textContent=running?(paused?'\u25B6 '+T('كمّل','Resume'):'\u23F8 '+T('إيقاف مؤقت','Pause')):'\u25B6 '+T(canResume?'كمّل':'قراءة',canResume?'Continue':'Read');
   if(lbl){
-   if(!running)lbl.textContent=T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
+   if(!running)lbl.textContent=canResume?T('كمّل من حيث وقفت','Continue where you stopped'):T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
    else if(paused)lbl.textContent=T('متوقف مؤقتًا','Paused');
    else if(deviceRunning)lbl.textContent=T('بيقرأ بصوت الجهاز','Reading with the device voice');
    else if(!started&&ci===0)lbl.textContent=T('بجهّز الصوت...','Preparing the sound...')+' 1 / '+chunks.length;
@@ -9026,6 +9036,8 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   if(stopBtn)stopBtn.hidden=!running;
  }
  function stop(){
+  /* stopped halfway keeps the place; finished or cleared starts from the top */
+  resumeAt=(running&&chunks.length&&ci<chunks.length)?ci:0;
   running=false;paused=false;started=false;deviceRunning=false;armed=false;
   try{if(audio){audio.pause();audio.removeAttribute('src');if(audio.load)audio.load()}}catch(e){}
   try{window.speechSynthesis.cancel()}catch(e){}
@@ -9218,6 +9230,289 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  });
 })();
 </script>
+<style>
+/* مراجعة اليوم: a card at the top of the workspace when something is due, and a
+   full screen that asks one question at a time. */
+#qrevCard{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 15px;margin:0 0 12px}
+#qrevCard .qrev-eyebrow{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.2px}
+#qrevCard p{margin:6px 0 11px;font-size:14.5px;line-height:1.8;color:var(--ink)}
+#qrevWrap{position:fixed;inset:0;z-index:92;background:var(--bg);display:none;overflow-y:auto;
+ padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#qrevWrap.open{display:block}
+#qrevWrap .qr-in{max-width:620px;margin:0 auto}
+.qr-head{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.qr-head h2{margin:0;font-size:17px;font-weight:800;color:var(--ink);flex:1 1 auto}
+.qr-count{font-size:13px;font-weight:800;color:var(--mute);white-space:nowrap}
+.qr-x{flex:0 0 auto;width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+ color:var(--ink);font-size:15px;line-height:1;cursor:pointer}
+.qr-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.qr-sub{font-size:12px;font-weight:800;color:var(--brand);margin:0 0 8px}
+.qr-q{margin:0 0 13px;font-size:16px;line-height:1.95;font-weight:700;color:var(--ink)}
+.qr-opt{display:block;width:100%;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--ink);
+ border-radius:12px;padding:11px 13px;margin:0 0 8px;font:inherit;font-size:14.5px;line-height:1.6;cursor:pointer}
+.qr-opt:last-child{margin-bottom:0}
+.qr-opt.ok{border-color:#2f9e6f;background:rgba(47,158,111,.10)}
+.qr-opt.bad{border-color:#c2334d;background:rgba(194,51,77,.09)}
+.qr-opt.locked{cursor:default}
+.qr-fb{margin:14px 0 0;font-size:14px;line-height:1.85;color:var(--ink)}
+.qr-fb b.good{color:#2f9e6f}
+.qr-fb b.bad{color:#c2334d}
+.qr-why{margin:8px 0 0;font-size:13.5px;line-height:1.85;color:var(--ink2)}
+.qr-next{width:100%;margin:14px 0 0}
+.qr-empty{text-align:center;padding:26px 18px}
+.qr-empty .big{font-size:34px;line-height:1;margin:0 0 10px}
+.qr-empty h3{margin:0 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
+.qr-empty p{margin:0 0 14px;font-size:14px;line-height:1.85;color:var(--ink2)}
+</style>
+<script>
+/* ---------- مراجعة اليوم: أسئلة أخطأ فيها، بترجع في وقتها ----------
+   Every wrong answer in an exam is kept with the question, the right answer, what
+   he chose and where it came from — saved at grading time, so it never needs the
+   model again and costs nothing. A question he missed comes back tomorrow, and as
+   long as he keeps answering right the gap grows: 1, 3, 7, 21 days. Two right
+   answers in a row and it leaves the list for good; one right answer does not
+   remove it, because the schedule is what earns the exit. */
+(function(){
+ var T=function(a,b){return (typeof PT==='function')?PT(a,b):a};
+ var KEY='xs_qrev_v1', IV=[1,3,7,21], DAY=24*60*60*1000, MAX=200, SESSION=5;
+ var wrap=null, session=null;
+
+ function hash(s){var h=5381,i=0;s=String(s||'');for(;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0}return (h>>>0).toString(36)}
+ function read(){try{var v=JSON.parse(localStorage.getItem(KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}}
+ function write(st){
+  try{
+   var ks=Object.keys(st);
+   if(ks.length>MAX){
+    ks.sort(function(a,b){return (st[a].at||0)-(st[b].at||0)});
+    ks.slice(0,ks.length-MAX).forEach(function(k){delete st[k]});
+   }
+   localStorage.setItem(KEY,JSON.stringify(st));
+  }catch(e){}
+ }
+ function subjectNow(){
+  try{if(typeof summary!=='undefined'&&summary&&summary.title)return String(summary.title).trim()}catch(e){}
+  try{
+   var lib=JSON.parse(localStorage.getItem('xs_lib_v1')||'[]'),cur=localStorage.getItem('xs_cur_v1')||'';
+   for(var i=0;i<lib.length;i++){if(lib[i]&&lib[i].id===cur&&lib[i].sumTitle)return String(lib[i].sumTitle).trim()}
+  }catch(e){}
+  return '';
+ }
+ function push(){
+  try{
+   fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({action:'qrev',items:read()})}).catch(function(){});
+  }catch(e){}
+ }
+ function pull(){
+  try{
+   fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'qrev'})})
+    .then(function(r){return r.ok?r.json():null}).then(function(d){
+     if(!d||!Array.isArray(d.items)||!d.items.length)return;
+     var st=read(),changed=false;
+     d.items.forEach(function(r){
+      if(!r||!r.id)return;
+      var mine=st[r.id];
+      if(!mine||(r.at||0)>(mine.at||0)){st[r.id]=r;changed=true}
+     });
+     if(changed){write(st);paintCard()}
+    }).catch(function(){});
+  }catch(e){}
+ }
+
+ /* one wrong answer, kept once, keyed on the question and where it came from */
+ function remember(res){
+  var rows=(res&&res.rows)||[];
+  if(!rows.length)return;
+  var subject=subjectNow(),st=read(),changed=false;
+  rows.forEach(function(row){
+   var q=(row&&row.q)||{};
+   var ok=row.kind==='essay'?(row.graded?(row.g>=5):null):row.ok;
+   if(ok!==false)return;
+   if(row.kind!=='essay'&&row.picked==null)return;
+   var text=String(q.q||'').trim();
+   if(!text)return;
+   var id='q'+hash(text+'|'+subject);
+   var rec=st[id]||{id:id,misses:0,seen:0,streak:0,step:0};
+   rec.q=text;rec.type=row.kind;rec.opts=Array.isArray(row.opts)?row.opts.slice(0,6):[];
+   rec.right=(row.right!=null?+row.right:0);
+   rec.correct=String(row.correct||(row.kind==='essay'?q.answer||'':''));
+   rec.chosen=String(row.chosen||'');
+   rec.why=String(q.explanation||'');
+   rec.subject=subject;rec.at=Date.now();
+   rec.misses=(rec.misses||0)+1;rec.streak=0;rec.step=0;rec.done=0;rec.due=Date.now()+IV[0]*DAY;
+   st[id]=rec;changed=true;
+  });
+  if(changed){write(st);push();paintCard()}
+ }
+
+ function dueItems(){
+  var t=Date.now(),st=read(),out=[];
+  Object.keys(st).forEach(function(k){var r=st[k];if(r&&!r.done&&r.due&&r.due<=t)out.push(r)});
+  out.sort(function(a,b){return (a.due||0)-(b.due||0)});
+  return out;
+ }
+ function apply(rec,ok){
+  var st=read(),it=st[rec.id];
+  if(!it)return;
+  it.seen=(it.seen||0)+1;
+  if(ok){
+   it.streak=(it.streak||0)+1;
+   if(it.streak>=2){delete st[it.id]}
+   else{it.step=Math.min((it.step||0)+1,IV.length-1);it.due=Date.now()+IV[it.step]*DAY}
+  }else{
+   it.streak=0;it.step=0;it.misses=(it.misses||0)+1;it.due=Date.now()+IV[0]*DAY;
+  }
+  write(st);push();
+ }
+
+ /* ---- the card at the top of the workspace ---- */
+ function paintCard(){
+  var host=document.getElementById('sum');
+  if(!host)return;
+  var card=document.getElementById('qrevCard');
+  var d=dueItems();
+  if(!d.length){if(card&&card.parentNode)card.parentNode.removeChild(card);return}
+  if(!card){
+   card=document.createElement('div');card.id='qrevCard';
+   host.insertBefore(card,host.firstChild);
+  }
+  var n=Math.min(SESSION,d.length),subs=[];
+  d.forEach(function(r){if(r.subject&&subs.indexOf(r.subject)<0)subs.push(r.subject)});
+  var subline=subs.length
+   ?(subs.slice(0,2).join(' · ')+(subs.length>2?T(' وغيرها',' and more'):''))
+   :T('من موادي','from your materials');
+  card.replaceChildren(
+   h('div',{class:'qrev-eyebrow'},T('مراجعة اليوم','Today’s review')),
+   h('p',{},T('عندك '+n+' أسئلة مستحقة من '+subline+'. خمس دقايق وخلاص.','You have '+n+' questions due from '+subline+'. Five minutes and done.')),
+   h('button',{class:'btn wide',type:'button',onclick:open},T('ابدأ المراجعة','Start the review'))
+  );
+ }
+
+ /* ---- the review screen ---- */
+ function ensureWrap(){
+  if(wrap&&wrap.parentNode)return wrap;
+  wrap=document.createElement('div');wrap.id='qrevWrap';
+  wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
+  var inner=document.createElement('div');inner.className='qr-in';wrap.appendChild(inner);
+  document.body.appendChild(wrap);
+  return wrap;
+ }
+ function open(){
+  var list=dueItems().slice(0,SESSION);
+  session={list:list,i:0,right:0,answered:null,picked:null};
+  ensureWrap().classList.add('open');
+  try{document.documentElement.style.overflow='hidden'}catch(e){}
+  draw();
+ }
+ function close(){
+  if(!wrap)return;
+  wrap.classList.remove('open');
+  try{document.documentElement.style.overflow=''}catch(e){}
+  session=null;
+  paintCard();
+ }
+ function head(){
+  var n=session.list.length;
+  return h('div',{class:'qr-head'},
+   h('h2',{},T('مراجعة اليوم','Today’s review')),
+   h('span',{class:'qr-count',dir:'ltr'},(session.i+1)+' / '+n),
+   h('button',{class:'qr-x',type:'button','aria-label':T('إغلاق','Close'),onclick:close},'✕'));
+ }
+ function draw(){
+  var inner=ensureWrap().firstChild;
+  if(!session)return;
+  if(!session.list.length){inner.replaceChildren(head(),emptyCard());return}
+  if(session.i>=session.list.length){inner.replaceChildren(head(),doneCard());return}
+  var rec=session.list[session.i];
+  var box=h('div',{class:'qr-card'});
+  if(rec.subject)box.appendChild(h('p',{class:'qr-sub'},rec.subject));
+  box.appendChild(h('p',{class:'qr-q'},rec.q));
+  if(rec.type==='essay'){
+   if(session.answered==null){
+    box.appendChild(h('button',{class:'btn wide',type:'button',onclick:function(){session.answered=true;session.picked=null;draw()}},T('شوف الإجابة','Show the answer')));
+   }else{
+    box.appendChild(h('p',{class:'qr-fb'},h('b',{},T('الإجابة النموذجية: ','Model answer: ')),rec.correct||'—'));
+    if(rec.why)box.appendChild(h('p',{class:'qr-why'},rec.why));
+    box.appendChild(h('button',{class:'btn wide qr-next',type:'button',onclick:function(){selfGrade(true)}},T('عرفت الإجابة','I knew it')));
+    box.appendChild(h('button',{class:'btn ghost wide',type:'button',style:'margin-top:8px',onclick:function(){selfGrade(false)}},T('لسه مش متأكد','Still not sure')));
+   }
+  }else{
+   var opts=rec.opts||[];
+   var locked=session.answered!=null;
+   opts.forEach(function(text,k){
+    var cls='qr-opt';
+    if(locked){
+     if(k===rec.right)cls+=' ok';
+     else if(k===session.picked)cls+=' bad';
+     cls+=' locked';
+    }
+    box.appendChild(h('button',{class:cls,type:'button',onclick:function(){pick(k)}},text));
+   });
+   if(locked){
+    var good=session.answered===true;
+    box.appendChild(h('p',{class:'qr-fb'},
+     good?h('b',{class:'good'},T('صح ✓','Right ✓')):h('b',{class:'bad'},T('الإجابة الصح: ','The right answer: ')),
+     good?'':(rec.correct||'')));
+    if(rec.why)box.appendChild(h('p',{class:'qr-why'},rec.why));
+    box.appendChild(h('button',{class:'btn wide qr-next',type:'button',onclick:next},T('التالي','Next')));
+   }
+  }
+  inner.replaceChildren(head(),box);
+ }
+ function pick(k){
+  if(!session||session.answered!=null)return;
+  var rec=session.list[session.i];
+  session.picked=k;
+  session.answered=(k===rec.right);
+  if(session.answered)session.right++;
+  apply(rec,session.answered);
+  draw();
+ }
+ function selfGrade(ok){
+  if(!session)return;
+  var rec=session.list[session.i];
+  session.answered=ok;
+  if(ok)session.right++;
+  apply(rec,ok);
+  next();
+ }
+ function next(){
+  if(!session)return;
+  session.i++;session.answered=null;session.picked=null;
+  draw();
+ }
+ function emptyCard(){
+  return h('div',{class:'qr-card qr-empty'},
+   h('p',{class:'big'},'✓'),
+   h('h3',{},T('مفيش حاجة مستحقة النهاردة','Nothing is due today')),
+   h('p',{},T('كل اللي أخطأت فيه اتراجع في وقته. اعمل امتحان على أي مادة، وأنا هجمع أخطاءك وأرجعها لك في يومها.','Everything you missed has been reviewed on time. Take an exam on any material and I will keep the mistakes and bring them back when they are due.')),
+   h('button',{class:'btn wide',type:'button',onclick:function(){close();try{show('exam')}catch(e){}}},T('روح للامتحان','Go to the exam')));
+ }
+ function doneCard(){
+  var n=session.list.length,r=session.right;
+  return h('div',{class:'qr-card qr-empty'},
+   h('p',{class:'big'},'🎉'),
+   h('h3',{},T('خلصت مراجعة النهاردة','Today’s review is done')),
+   h('p',{},T('عرفت '+r+' من '+n+'. اللي عرفت إجابته صح هيرجع بعد فترة أطول، واللي غلطت فيه هيرجع بكرة.','You knew '+r+' of '+n+'. What you got right comes back later, and what you missed comes back tomorrow.')),
+   h('button',{class:'btn wide',type:'button',onclick:close},T('تمام','Done')));
+ }
+
+ /* the exam hands its graded result here the moment it is saved */
+ window.__qrev={remember:remember,paint:paintCard,open:open,read:read};
+ var prevRemember=window.__rememberMisses;
+ if(typeof prevRemember==='function'){
+  window.__rememberMisses=function(res){try{prevRemember(res)}catch(e){}try{remember(res)}catch(e){}};
+ }
+ var prevShow=window.show;
+ if(typeof prevShow==='function'){
+  window.show=function(t){var r=prevShow.apply(this,arguments);try{if(t==='sum')paintCard()}catch(e){}return r};
+ }
+ function boot(){paintCard();pull();setTimeout(paintCard,1500)}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ else boot();
+})();
+</script>
+
 </body>
 </html>
 
