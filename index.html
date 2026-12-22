@@ -5862,10 +5862,12 @@ function wipeWork(){
   card.appendChild(eb);card.appendChild(h2);card.appendChild(p);card.appendChild(le);card.appendChild(ie);
   card.appendChild(lp);card.appendChild(ip);card.appendChild(ms);card.appendChild(duo);card.appendChild(or);
   const lg=document.createElement('p'); lg.className='small'; lg.id='authLegal'; lg.style.marginTop='10px';
+  /* the age line belongs on the sign-up screen, not in front of a returning student */
+  const ap=document.createElement('p'); ap.className='small'; ap.id='authAgeNote'; ap.style.marginTop='6px';
   const pib=document.createElement('button'); pib.className='btn wide'; pib.id='authPi'; pib.type='button';
   labPi(pib,'الدخول بحساب Pi','Sign in with Pi');
   const pip=document.createElement('p'); pip.className='small'; pip.id='authPiNote';
-  card.appendChild(guest);card.appendChild(gp);card.appendChild(pib);card.appendChild(pip);card.appendChild(lg);
+  card.appendChild(guest);card.appendChild(gp);card.appendChild(pib);card.appendChild(pip);card.appendChild(lg);card.appendChild(ap);
   /* inside Pi Browser the Pi account is the way in, so it goes above the email fields */
   if(PI_UA){card.insertBefore(pip,le);card.insertBefore(pib,le)}
   sec.appendChild(card);
@@ -5884,6 +5886,11 @@ function wipeWork(){
   h2.textContent=creating?T('إنشاء حساب بالبريد','Create an account with your email'):T('ادخل بحسابك','Sign in with your account');
   p.textContent=T('الحساب يربط اشتراكك وعملك بك. لا رسالة تأكيد على البريد: كلمة السر وحدها.','An account ties your subscription and your work to you. No emailed code: just a password.');
   go.textContent=creating?T('إنشاء الحساب','Create account'):T('تسجيل الدخول','Sign in');
+  const an=document.getElementById('authAgeNote');
+  if(an){
+   an.textContent=creating?T('إذا كان عمرك أقل من 18 سنة، استخدم التطبيق بموافقة والدك أو ولي أمرك.','If you are under 18, use the app with your parent or guardian\u2019s permission.'):'';
+   an.style.display=creating?'':'none';
+  }
   sw.textContent=creating?T('عندي حساب بالفعل','I already have an account'):T('حساب جديد','New account');
   gp.textContent=T('الضيف يستخدم كل شيء عاديًا، وعمله يُحفظ على هذا الجهاز كما هو الآن. ويمكنه تسجيل الدخول بحساب في أي وقت.','A guest can use everything, and their work is saved on this device exactly as it is now. They can sign in later any time.');
   const pib=document.getElementById('authPi'), pip=document.getElementById('authPiNote');
