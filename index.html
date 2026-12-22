@@ -4839,6 +4839,9 @@ async function piAuthenticate(want,fallback){
   try{a=await Pi.authenticate(fallback,p=>{pending=p})}catch(_){a=null}
  }
  if(!a||!a.accessToken)return null;
+ /* keep the session first: the recovery below asks the account what it holds, and
+    that path must find this session instead of starting another sign-in */
+ PI_AUTH=a; PI_AUTH_PAY=!!(needPayments||piGrantedPayments(a));
  if(pending)await handleIncomplete(pending);
  return a;
 }
@@ -4859,8 +4862,11 @@ async function postJson(url,body){
  return d;
 }
 /* a payment Pi found unfinished: complete it if it has a transaction, cancel it if it never got one */
+let PENDING_BUSY=false;
 async function handleIncomplete(p){
  if(!p||!p.identifier)return;
+ if(PENDING_BUSY)return;
+ PENDING_BUSY=true;
  try{
   if(p.transaction&&p.transaction.txid){
    await completeOnServer(p.identifier,p.transaction.txid);
@@ -4876,6 +4882,7 @@ async function handleIncomplete(p){
    subMsg(T('دفعة قديمة كانت معلّقة واتلغت. تقدر تبدأ من جديد من الباقات تحت.','An old pending payment was cancelled. You can start again from the plans below.'));
   }
  }catch(e){subMsg((e&&e.message)||T('تعذّر إكمال دفعة قديمة.','An old payment could not be completed.')+' '+payFailLine())}
+ finally{PENDING_BUSY=false}
 }
 function completeOnServer(paymentId,txid){
  return postJson('/api/pi/complete',{paymentId:paymentId,txid:txid,accessToken:PI_AUTH&&PI_AUTH.accessToken});
