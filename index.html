@@ -4787,7 +4787,7 @@ async function readEntitlement(){
 /* Every outcome ends here: a date, a plain no, or the reason it could not tell. */
 async function verifySub(opts){
  const say=!!(opts&&opts.say);
- if(SUB_BUSY)return null;
+ if(SUB_BUSY&&!(opts&&opts.force))return null;
  SUB_BUSY=true;
  const btn=document.getElementById('subCheck');
  if(btn){btn.disabled=true}
@@ -4865,7 +4865,9 @@ async function handleIncomplete(p){
   if(p.transaction&&p.transaction.txid){
    await completeOnServer(p.identifier,p.transaction.txid);
    ENT=null;
-   const e=await verifySub();
+   /* forced: this runs inside the check that found the payment, and it must
+      still read the account instead of reporting an unknown state */
+   const e=await verifySub({force:true});
    subMsg(e&&e.active
     ?T('دفعة قديمة كانت معلّقة واتكمّلت. اشتراكك سارٍ حتى '+fmtDate(e.expiresAt)+'.','An old pending payment was completed. Your subscription runs until '+fmtDate(e.expiresAt)+'.')
     :T('دفعة قديمة كانت معلّقة واتكمّلت، بس الاشتراك مش ظاهر. اضغط «تحقق من اشتراكي».','An old pending payment was completed, but no subscription shows. Press “Check my subscription”.')+' '+payFailLine());
