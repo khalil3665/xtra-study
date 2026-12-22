@@ -8899,9 +8899,12 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   if(SPEECH){
    try{window.speechSynthesis.onvoiceschanged=function(){refresh()}}catch(e){}
    /* iOS hands over its voices only after the first touch, so look again then */
-   var once=function(){refresh();document.removeEventListener('pointerdown',once,true);document.removeEventListener('touchstart',once,true)};
-   document.addEventListener('pointerdown',once,true);
-   document.addEventListener('touchstart',once,true);
+   /* some phones hand their voice list over only after a touch, so keep checking on
+      a touch while no Arabic voice is known: the control turns itself on when one
+      arrives, and the line goes away with it */
+   var onTouch=function(){if(!voice)refresh()};
+   document.addEventListener('pointerdown',onTouch,true);
+   document.addEventListener('touchstart',onTouch,true);
    var tries=0;
    (function poke(){if(voice||tries++>8)return;refresh();setTimeout(poke,400)})();
   }
