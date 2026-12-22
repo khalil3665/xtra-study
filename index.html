@@ -8604,7 +8604,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
      answer for the same line, and says a calm sentence when the quota is spent. -->
 <style>
 .rd-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;background:var(--card);
- border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm)}
+ border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm);
+ position:sticky;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:15}
 .rd-bar .rd-lbl{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:700;color:var(--mute);
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rd-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
