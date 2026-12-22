@@ -86,12 +86,13 @@
     },
     "api/exam.js": {
       "maxDuration": 60
-    },
-    "api/tts.js": {
-      "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/api/tts",
+      "destination": "/api/messages?__tts=1"
+    },
     {
       "source": "/api/exam/cleanup",
       "destination": "/api/exam?cleanup=1"

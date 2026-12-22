@@ -137,6 +137,11 @@ async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
 }
 
 module.exports = async function handler(req, res) {
+  /* /api/tts is rewritten to this function (see vercel.json): reading aloud is
+     audio, not a model call, so it leaves here at once */
+  if (req.query && req.query.__tts === '1') {
+    return require('../lib/tts')(req, res);
+  }
   if (req.method !== 'POST') {
     return send(res, 405, { error: { message: 'Method not allowed' } }, { Allow: 'POST' });
   }
