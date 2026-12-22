@@ -5503,8 +5503,8 @@ function downloadKind(kind,withKey){
    var note=document.createElement('div');
    note.style.cssText='font-size:12.5px;line-height:1.7;opacity:.85;margin-bottom:8px';
    note.textContent=ar
-    ?'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز لا يُمسَح — امسحه من زر «مسح».'
-    :'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device is not deleted — clear that with the «مسح» button.';
+    ?'حذف الحساب يمسح حسابك من الخادم: البريد وكلمة السر، والاشتراك، ودرجات الامتحانات المحفوظة مع الحساب، وطابور المراجعة المحفوظ مع الحساب، وتفضيل صوت القراءة، وجلسات الدخول، واسمك من قائمة الدخول. لا يمكن الرجوع بعدها. عملك على هذا الجهاز لا يُمسَح — امسحه من زر «مسح».'
+    :'Deleting the account removes it from the server: the email and password, the subscription, the exam scores saved with the account, the review queue saved with the account, the reading-voice preference, the sign-in sessions, and your name from the sign-in list. It cannot be undone. Your work on this device is not deleted — clear that with the «مسح» button.';
    var btn=document.createElement('button');
    btn.type='button'; btn.className='btn ghost';
    btn.style.cssText='color:#c2334d;border-color:#f0c9d1';
@@ -8154,7 +8154,7 @@ window.XSCode=function(code,after){
    var q=document.createElement('b');
    q.textContent=T('تحذف مستند «'+String(d.title||T('بدون عنوان','Untitled')).slice(0,90)+'»؟','Delete the document "'+String(d.title||'Untitled').slice(0,90)+'" ?');
    var more=document.createElement('div');more.className='small';
-   more.textContent=T('سيُحذف نصه، وكل ملخصاته وامتحاناته ومخرجات المرشدين منه. يمكن التراجع 15 ثانية.','Its text goes, with every summary, exam and mentor result built on it. Undo lasts 15 seconds.');
+   more.textContent=T('سيُحذف نصه، وكل ملخصاته وامتحاناته ومخرجات المرشدين منه، وأسئلة المراجعة التي جاءت منه. يمكن التراجع 15 ثانية.','Its text goes, with every summary, exam and mentor result built on it, and the review questions that came from it. Undo lasts 15 seconds.');
    var r=document.createElement('div');r.className='row';
    var yes=document.createElement('button');yes.type='button';yes.className='btn';yes.textContent=T('احذف','Delete');
    var no=document.createElement('button');no.type='button';no.className='btn ghost';no.textContent=T('إلغاء','Cancel');
