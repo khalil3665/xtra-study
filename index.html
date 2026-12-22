@@ -3620,7 +3620,7 @@ function renderSummary(){
  let revTotal=0,revSecs=[];
  try{const mc=missCounts();revSecs=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);revTotal=revSecs.reduce((a,k)=>a+(+mc[k]||0),0)}catch(_){}
  const revNode=revTotal?[
-  h('button',{class:'btn ghost wide',type:'button',onclick:function(){REVIEW_FOCUS=revSecs.slice();const b=$('#goExam');if(b)b.click()}},
+  h('button',{class:'btn ghost wide',type:'button',onclick:function(){REVIEW_FOCUS=revSecs.slice();const b=$('#goExam');if(b)b.click();try{show('exam')}catch(_){}}},
    PT('امتحان على اللي غلطت فيه ('+revTotal+')','An exam on what you missed ('+revTotal+')')),
   h('div',{class:'small',style:'margin:2px 0 12px'},
    PT('مبني على '+(revTotal===1?'خطأ واحد':revTotal+' أخطاء')+' في '+(revSecs.length===1?'قسم واحد':revSecs.length+' أقسام')+': '+revSecs.slice(0,4).join(' · '),
