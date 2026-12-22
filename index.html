@@ -4726,6 +4726,16 @@ try{const saved=localStorage.getItem('xs_sum');if(saved){summary=polished(JSON.p
    never be started against the main network by accident. */
 let PAY={paywall:false,paymentsReady:false,storeReady:false,sandbox:true,network:'testnet',tiers:[],loaded:false};
 let ENT=null, PI_AUTH=null, PI_AUTH_PAY=false;
+/* short alias for the two-language strings, and the ceiling on one payment
+   attempt: past this the app stops waiting and says so instead of hanging */
+const T=(a,b)=>(typeof PT==='function'?PT(a,b):a);
+const SUB_TIMEOUT_MS=90000;
+function withTimeout(pr,ms){
+ return new Promise((res,rej)=>{
+  const t=setTimeout(()=>rej(new Error('__timeout')),ms);
+  pr.then(v=>{clearTimeout(t);res(v)},e=>{clearTimeout(t);rej(e)});
+ });
+}
 function subMsg(t){const el=$('#subMsg');if(el)el.textContent=t||''}
 function fmtDate(d){try{const en=(function(){try{return localStorage.getItem('xs_lang')==='en'}catch(_){return false}})();const dt=new Date(d);return en?dt.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):arDate(dt)}catch(_){return ''}}
 function renderTiers(){
@@ -4735,6 +4745,7 @@ function renderTiers(){
  (PAY.tiers||[]).forEach(t=>{
   row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:(e)=>subscribe(t.key,e.currentTarget)},(names[t.key]||t.key)+' · '+t.amount+(PAY.sandbox?' Test-Pi':' Pi')));
  });
+ row.append(h('button',{class:'btn ghost wide',id:'subCheck',type:'button',style:'margin-top:8px',onclick:()=>verifySub({say:true})},T('تحقق من اشتراكي','Check my subscription')));
 }
 function paintNet(){
  const n=$('#netNote');if(!n)return;
@@ -4745,9 +4756,54 @@ function paintSub(){
  paintNet();
  const el=$('#subStatus');if(!el)return;
  if(!PAY.paymentsReady){el.textContent='الاشتراك غير متاح الآن. التطبيق يعمل عاديًا بالمجان.';return}
- if(ENT&&ENT.active){el.textContent='اشتراكك سارٍ حتى '+fmtDate(ENT.expiresAt)+'.';return}
- if(ENT&&ENT.expiresAt){el.textContent='اشتراكك خلص في '+fmtDate(ENT.expiresAt)+'. جدّده من الباقات تحت.';return}
- el.textContent='اختر باقة لتفعيل الاشتراك. يتم الدفع بـ Pi داخل متصفح Pi.';
+ /* a subscriber must never be told he has no plan: until the answer is in, say so */
+ if(ENT===null){el.textContent=T('جارٍ التحقق من اشتراكك…','Checking your subscription…');return}
+ if(ENT.unknown){el.textContent=T('مش عارفين نتحقق من اشتراكك دلوقتي. اضغط «تحقق من اشتراكي» تحت.','We could not check your subscription right now. Press “Check my subscription” below.');return}
+ if(ENT&&ENT.active){el.textContent=T('اشتراكك سارٍ حتى '+fmtDate(ENT.expiresAt)+'.','Your subscription runs until '+fmtDate(ENT.expiresAt)+'.');return}
+ if(ENT&&ENT.expiresAt){el.textContent=T('اشتراكك خلص في '+fmtDate(ENT.expiresAt)+'. جدّده من الباقات تحت.','Your subscription ended on '+fmtDate(ENT.expiresAt)+'. Renew from the plans below.');return}
+ el.textContent=T('اختر باقة لتفعيل الاشتراك. يتم الدفع بـ Pi داخل متصفح Pi.','Choose a plan to activate your subscription. Payment is made with Pi inside Pi Browser.');
+}
+/* One line for the worst case, so it is never invented on the spot: money left
+   his Pi wallet and no subscription showed up. He sends three facts and we
+   reconcile it by hand — there is no refund flow in the app, and we do not
+   pretend there is one. */
+function payFailLine(){
+ return T('لو الدفعة اتخصمت من Pi واشتراكك مش ظاهر: ابعت لنا على khkma@hotmail.com اسم مستخدم Pi ووقت الدفعة والمبلغ، ونراجعها بإيدينا.',
+          'If Pi charged you and no subscription shows: email khkma@hotmail.com with your Pi username, the time of the payment and the amount, and we will reconcile it by hand.');
+}
+let SUB_BUSY=false;
+/* Where the truth comes from: a signed-in account already knows its subscription
+   and answers in any browser; inside Pi Browser the Pi account answers. Outside
+   both there is nothing to ask, and that is not a "no". */
+async function readEntitlement(){
+ try{
+  const r=await fetch('/api/auth/me',{headers:{accept:'application/json'}});
+  const m=r.ok?await r.json():null;
+  if(m&&m.signedIn&&m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
+ }catch(_){}
+ if(PI_UA){const e=await entitlement();if(e)return e}
+ return null;
+}
+/* Every outcome ends here: a date, a plain no, or the reason it could not tell. */
+async function verifySub(opts){
+ const say=!!(opts&&opts.say);
+ if(SUB_BUSY)return null;
+ SUB_BUSY=true;
+ const btn=document.getElementById('subCheck');
+ if(btn){btn.disabled=true}
+ if(say)subMsg(T('بنتحقق من اشتراكك…','Checking your subscription…'));
+ let e=null,err='';
+ try{e=await readEntitlement()}catch(x){err=(x&&x.message)||''}
+ SUB_BUSY=false;
+ if(btn)btn.disabled=false;
+ if(e)ENT=e;else if(!err)ENT={active:false};else ENT={active:false,unknown:true};
+ paintSub();
+ if(!say)return e;
+ if(err)subMsg(T('مش عارفين نتحقق دلوقتي (','Could not check right now (')+err+'). '+T('جرّب تاني بعد لحظة.','Try again in a moment.'));
+ else if(!e)subMsg(T('التحقق محتاج متصفح Pi أو حساب مسجّل. افتح التطبيق من Pi Browser، أو سجّل دخولك بحسابك.','Checking needs Pi Browser or a signed-in account. Open the app in Pi Browser, or sign in to your account.'));
+ else if(e.active)subMsg(T('اشتراكك سارٍ حتى '+fmtDate(e.expiresAt)+'.','Your subscription runs until '+fmtDate(e.expiresAt)+'.'));
+ else subMsg(T('مفيش اشتراك نشط على هذا الحساب.','There is no active subscription on this account.')+' '+payFailLine());
+ return e;
 }
 function inPi(){return typeof window.Pi!=='undefined'&&!!window.Pi.createPayment}
 let PI_READY=false;
@@ -4806,9 +4862,18 @@ async function postJson(url,body){
 async function handleIncomplete(p){
  if(!p||!p.identifier)return;
  try{
-  if(p.transaction&&p.transaction.txid){await completeOnServer(p.identifier,p.transaction.txid);ENT=null}
-  else await postJson('/api/pi/complete',{paymentId:p.identifier,cancel:true,accessToken:PI_AUTH&&PI_AUTH.accessToken});
- }catch(e){subMsg(e.message)}
+  if(p.transaction&&p.transaction.txid){
+   await completeOnServer(p.identifier,p.transaction.txid);
+   ENT=null;
+   const e=await verifySub();
+   subMsg(e&&e.active
+    ?T('دفعة قديمة كانت معلّقة واتكمّلت. اشتراكك سارٍ حتى '+fmtDate(e.expiresAt)+'.','An old pending payment was completed. Your subscription runs until '+fmtDate(e.expiresAt)+'.')
+    :T('دفعة قديمة كانت معلّقة واتكمّلت، بس الاشتراك مش ظاهر. اضغط «تحقق من اشتراكي».','An old pending payment was completed, but no subscription shows. Press “Check my subscription”.')+' '+payFailLine());
+  }else{
+   await postJson('/api/pi/complete',{paymentId:p.identifier,cancel:true,accessToken:PI_AUTH&&PI_AUTH.accessToken});
+   subMsg(T('دفعة قديمة كانت معلّقة واتلغت. تقدر تبدأ من جديد من الباقات تحت.','An old pending payment was cancelled. You can start again from the plans below.'));
+  }
+ }catch(e){subMsg((e&&e.message)||T('تعذّر إكمال دفعة قديمة.','An old payment could not be completed.')+' '+payFailLine())}
 }
 function completeOnServer(paymentId,txid){
  return postJson('/api/pi/complete',{paymentId:paymentId,txid:txid,accessToken:PI_AUTH&&PI_AUTH.accessToken});
@@ -4848,9 +4913,9 @@ async function subscribe(tierKey,btn){
  try{
   const a=await ensureAuth(true);
   if(!a){subMsg('الدفع يعمل داخل متصفح Pi فقط. افتح التطبيق من Pi Browser وأعد المحاولة.');return}
-  subMsg('بنفتح صفحة الدفع...');
+  subMsg(T('بنفتح صفحة الدفع...','Opening the payment page…'));
   try{
-  await new Promise((resolve,reject)=>{
+  await withTimeout(new Promise((resolve,reject)=>{
    try{
     Pi.createPayment({amount:t.amount,memo:t.memo,metadata:{tier:t.key}},{
      onReadyForServerApproval:async(pid)=>{try{await postJson('/api/pi/approve',{paymentId:pid,accessToken:a.accessToken})}catch(e){reject(e)}},
@@ -4859,14 +4924,22 @@ async function subscribe(tierKey,btn){
      onError:(e)=>reject(e)
     });
    }catch(e){reject(e)}
-  });
+  }),SUB_TIMEOUT_MS);
   ENT=null;
-  const me=await postJson('/api/pi/me',{accessToken:a.accessToken});
-  ENT=me.entitlement||{active:false};
-  paintSub();
-  subMsg(ENT.active?'تم التفعيل. بالتوفيق في المذاكرة.':'تمت الدفعة، لكن التفعيل يحتاج لحظة. حدّث الصفحة.');
+  const e2=await verifySub();
+  subMsg(e2&&e2.active
+   ?T('تم التفعيل. اشتراكك سارٍ حتى '+fmtDate(e2.expiresAt)+'. بالتوفيق في المذاكرة.','Activated. Your subscription runs until '+fmtDate(e2.expiresAt)+'. Good luck studying.')
+   :T('تمت الدفعة، لكن الاشتراك مش ظاهر لسه. اضغط «تحقق من اشتراكي».','The payment went through, but the subscription does not show yet. Press “Check my subscription”.')+' '+payFailLine());
   }catch(e){
-   subMsg(e&&e.message==='cancel'?'الدفعة اتلغت.':(e&&e.message)||'حدثت مشكلة في الدفع. أعد المحاولة.');
+   if(e&&e.message==='__timeout'){
+    subMsg(T('الدفعة ممكن تكون تمت في Pi والتطبيق ماسمعش الرد. اضغط «تحقق من اشتراكي».','The payment may have gone through in Pi and the app did not hear back. Press “Check my subscription”.')+' '+payFailLine());
+   }else if(e&&e.message==='cancel'){
+    subMsg(T('الدفعة اتلغت. مفيش أي خصم.','The payment was cancelled. Nothing was charged.'));
+   }else{
+    subMsg(((e&&e.message)||T('حدثت مشكلة في الدفع.','Something went wrong with the payment.'))+' '+payFailLine());
+   }
+   /* whatever happened, ask the account what it really holds and paint that */
+   try{await verifySub()}catch(_){}
   }
  }finally{ workOff(btn) }
 }
@@ -4896,6 +4969,10 @@ async function loadConfig(){
  renderTiers();paintSub();
 }
 loadConfig();
+/* one check on load, after the rest of this block has run: a subscriber must see
+   his expiry line without tapping anything, and a pending Pi payment is picked
+   up here as well */
+setTimeout(function(){try{verifySub()}catch(_){}},0);
 /* ---------- اللغة: عربي / English ---------- */
 const I18N_EN={
 /* header + hero */
