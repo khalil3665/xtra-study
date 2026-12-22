@@ -8660,22 +8660,42 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  var voice=null,items=[],idx=0,running=false,paused=false,wrapping=false,note=null;
  /* the sound is made on the server and played here as a file, so a phone with no
     Arabic voice installed still reads the material */
- var CHUNKMAX=180,chunks=[],ci=0,audio=null,curUrl=null,byText={},started=false,deviceRunning=false;
+ var CHUNKMAX=180,chunks=[],ci=0,audio=null,curUrl=null,byText={},started=false,deviceRunning=false,armed=false;
  var UNLOCK='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
+ /* Which language a piece of the summary is in: the script carrying more of its
+    letters wins, so an Arabic sentence with an English term in it stays Arabic,
+    and a whole English paragraph is read by an English voice. */
+ function letters(t){
+  var s=String(t||'');
+  return { ar:(s.match(/[\u0600-\u06FF]/g)||[]).length, en:(s.match(/[A-Za-z]/g)||[]).length };
+ }
+ function langOf(t){
+  var n=letters(t);
+  return n.en>n.ar?'en':'ar';
+ }
+ /* the explain sheet is asked in the language the material itself is written in */
+ function arabicSummary(){
+  var n=letters(OUT?OUT.textContent:'');
+  return n.ar>20&&n.ar>=n.en;
+ }
+ /* anything with words in it can be read now, whichever language it is in */
+ function readableSummary(){
+  var n=letters(OUT?OUT.textContent:'');
+  return (n.ar+n.en)>20;
+ }
+ /* a voice on the phone, per language: only used when the server cannot answer */
  function arVoice(){
   if(!SPEECH)return null;
   var vs=[];try{vs=window.speechSynthesis.getVoices()||[]}catch(e){return null}
   for(var i=0;i<vs.length;i++){if(/^ar([-_]|$)/i.test(String(vs[i].lang||'')))return vs[i]}
   return null;
  }
- /* the voice is Arabic, so only an Arabic summary is worth reading: an English
-    material keeps its own language and this control stays away from it */
- function arabicSummary(){
-  var txt=OUT?OUT.textContent:'';
-  var ar=(txt.match(/[\u0600-\u06FF]/g)||[]).length;
-  var en=(txt.match(/[A-Za-z]/g)||[]).length;
-  return ar>20&&ar>=en;
+ function enVoice(){
+  if(!SPEECH)return null;
+  var vs=[];try{vs=window.speechSynthesis.getVoices()||[]}catch(e){return null}
+  for(var i=0;i<vs.length;i++){if(/^en([-_]|$)/i.test(String(vs[i].lang||'')))return vs[i]}
+  return null;
  }
  function splitSentences(t){
   var out=[],buf='',s=String(t||'').replace(/\s+/g,' ').trim();
@@ -8750,7 +8770,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
     Only a summary that is not Arabic hides the row. */
  function refresh(){
   if(!OUT)return;
-  if(!arabicSummary()){drop();return}
+  if(!readableSummary()){drop();return}
   var b=buildBar();
   if(b.parentNode!==OUT)OUT.insertBefore(b,OUT.firstChild);
   paint();
@@ -8768,8 +8788,10 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    audio=new Audio();
    audio.preload='auto';
    audio.addEventListener('playing',function(){started=true;paint()});
-   audio.addEventListener('ended',function(){if(running)next()});
-   audio.addEventListener('error',function(){if(running)fail({status:0})});
+   /* only a piece that was really loaded counts: the silent file that opens the
+      player on the tap ends at once, and that end is not the end of a sentence */
+   audio.addEventListener('ended',function(){if(running&&armed)next()});
+   audio.addEventListener('error',function(){if(running&&armed)fail({status:0})});
   }catch(e){audio=null}
   return audio;
  }
@@ -8780,6 +8802,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   try{
    if(!a.getAttribute('data-unlocked')){
     a.setAttribute('data-unlocked','1');
+    armed=false;
     a.src=UNLOCK;
     var p=a.play();if(p&&p.catch)p.catch(function(){});
    }
@@ -8789,22 +8812,27 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
     piece starts playing while the next one is still being made */
  function buildChunks(){
   chunks=[];started=false;
-  var cur={text:'',spans:[]};
-  var flush=function(){if(cur.text){chunks.push(cur);cur={text:'',spans:[]}}};
+  var cur={text:'',spans:[],lang:'ar'};
+  var flush=function(){if(cur.text){chunks.push(cur);cur={text:'',spans:[],lang:'ar'}}};
+  var push=function(text,i,lang){chunks.push({text:text,spans:[i],lang:lang})};
   items.forEach(function(el,i){
    var t=keyOf(el.textContent);
    if(!t)return;
+   var lang=langOf(t);
+   /* a sentence keeps its own language, so one piece is never half Arabic and
+      half English: the voice changes between sentences, never inside one */
    if(t.length>CHUNKMAX){
     flush();
     var words=t.split(' '),buf='';
     words.forEach(function(w){
-     if(buf&&(buf.length+w.length+1)>CHUNKMAX){chunks.push({text:buf,spans:[i]});buf=w}
+     if(buf&&(buf.length+w.length+1)>CHUNKMAX){push(buf,i,lang);buf=w}
      else buf+=(buf?' ':'')+w;
     });
-    if(buf)chunks.push({text:buf,spans:[i]});
+    if(buf)push(buf,i,lang);
     return;
    }
-   if(cur.text&&(cur.text.length+t.length+1)>CHUNKMAX)flush();
+   if(cur.text&&((cur.text.length+t.length+1)>CHUNKMAX||cur.lang!==lang))flush();
+   cur.lang=lang;
    cur.text+=(cur.text?' ':'')+t;cur.spans.push(i);
   });
   flush();
@@ -8813,15 +8841,16 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   var c=chunks[i];
   if(!c)return Promise.reject(new Error('no chunk'));
   if(c.blob)return Promise.resolve(c.blob);
-  if(byText[c.text]){c.blob=byText[c.text];return Promise.resolve(c.blob)}
-  return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:c.text})})
+  var key=(c.lang||'ar')+'|'+c.text;
+  if(byText[key]){c.blob=byText[key];return Promise.resolve(c.blob)}
+  return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:c.text,lang:c.lang||'ar'})})
    .then(function(r){
     if(!r.ok){var e=new Error('tts '+r.status);e.status=r.status;throw e}
     return r.blob();
    })
    .then(function(b){
     if(!b||b.size<800)throw new Error('empty audio');
-    byText[c.text]=b;c.blob=b;return b;
+    byText[key]=b;c.blob=b;return b;
    });
  }
  function playAt(i){
@@ -8832,6 +8861,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    if(!running||ci!==i)return;
    if(curUrl){try{URL.revokeObjectURL(curUrl)}catch(e){}}
    curUrl=URL.createObjectURL(b);
+   armed=true;
    a.src=curUrl;
    var p=a.play();
    if(p&&p.catch)p.catch(function(e){fail(e)});
@@ -8846,6 +8876,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   playAt(ci+1);
  }
  function toggle(){
+  window.__tg='clicked';
   unlock();
   if(running){
    var a=makeAudio();
@@ -8859,9 +8890,12 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    paint();return;
   }
   collect();
+  window.__tg='collected:'+items.length;
   if(!items.length)return;
   buildChunks();
+  window.__tg='chunks:'+chunks.length;
   if(!chunks.length)return;
+  window.__tg='go:'+chunks.length;
   try{window.speechSynthesis.cancel()}catch(e){}
   deviceRunning=false;
   if(note){note.hidden=true;note.textContent=''}
@@ -8875,8 +8909,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   var wasDevice=deviceRunning;
   running=false;paused=false;deviceRunning=false;
   try{if(audio)audio.pause()}catch(_){}
-  if(!wasDevice&&SPEECH){voice=arVoice()}
-  if(voice&&!wasDevice){deviceFallback();return}
+  if(!wasDevice&&SPEECH&&(arVoice()||enVoice())){deviceFallback();return}
   paint();
   if(note){
    note.hidden=false;
@@ -8889,16 +8922,17 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  /* the last resort, only when the server could not answer and the phone has an
     Arabic voice of its own */
  function deviceFallback(){
-  if(!voice){paint();return}
   deviceRunning=true;running=true;paused=false;started=true;
   if(note){note.hidden=false;note.textContent=T('الصوت من الجهاز.','Sound from the device.')}
   paint();
   var say=function(k){
    if(!deviceRunning||k>=items.length){deviceRunning=false;running=false;paint();return}
    markSpan(k);
+   var lg=langOf(items[k].textContent);
+   var v=lg==='en'?enVoice():arVoice();
    var u=new SpeechSynthesisUtterance(items[k].textContent);
-   u.lang=voice.lang||'ar-SA';u.rate=.95;
-   try{u.voice=voice}catch(e){}
+   u.lang=(v&&v.lang)||(lg==='en'?'en-US':'ar-SA');u.rate=.95;
+   try{if(v)u.voice=v}catch(e){}
    u.onend=function(){if(deviceRunning)say(k+1)};
    u.onerror=function(){deviceRunning=false;running=false;paint()};
    try{window.speechSynthesis.speak(u)}catch(e){deviceRunning=false;running=false;paint()}
@@ -8934,7 +8968,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   if(stopBtn)stopBtn.hidden=!running;
  }
  function stop(){
-  running=false;paused=false;started=false;deviceRunning=false;
+  running=false;paused=false;started=false;deviceRunning=false;armed=false;
   try{if(audio){audio.pause();audio.removeAttribute('src');if(audio.load)audio.load()}}catch(e){}
   try{window.speechSynthesis.cancel()}catch(e){}
   if(curUrl){try{URL.revokeObjectURL(curUrl)}catch(e){}curUrl=null}
