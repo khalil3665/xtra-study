@@ -1122,6 +1122,12 @@ body .drop.over{outline-style:solid;outline-color:rgba(var(--tile-acc),.85)}
 .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brand) 20%,var(--card));border-color:color-mix(in srgb,var(--brand) 55%,var(--line))}
 .sw[aria-checked="true"] .knob{inset-inline-start:calc(100% - 25px);background:var(--brand);opacity:1}
 .sw:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+/* the reading voice: two plain options, the chosen one filled */
+.vseg{display:flex;gap:6px;flex:0 0 auto}
+.vseg button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;
+ padding:7px 13px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;line-height:1}
+.vseg button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.vseg button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 
 /* who is signed in: one quiet line under the header, carrying the account's own name */
 body #whoLine{display:flex;align-items:center;gap:5px;margin:9px 0 0;max-width:100%;
@@ -5543,6 +5549,10 @@ function downloadKind(kind,withKey){
    try{
     if(which==='set' && setCard && !setCard.querySelector('.xs-del-row')) setCard.appendChild(buildDeleteRow());
    }catch(_){}
+   /* the reading voice, when the project has a voice service that offers one */
+   try{
+    if(which==='set' && setCard && window.XSVoice) window.XSVoice.attach(setCard);
+   }catch(_){}
    setTimeout(function(){try{sheet.focus({preventScroll:true})}catch(_){try{sheet.focus()}catch(__){}}},80);
   }
   function close(){
@@ -8661,6 +8671,9 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  /* the sound is made on the server and played here as a file, so a phone with no
     Arabic voice installed still reads the material */
  var CHUNKMAX=180,chunks=[],ci=0,audio=null,curUrl=null,byText={},started=false,deviceRunning=false,armed=false;
+ /* the reading voice: male or female, and only offered when the server says it
+    has a voice service that can actually keep the promise */
+ var VOICE_KEY='xs_voice',voicePref=null,ttsGoogle=false,pendingCard=null;
  var UNLOCK='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
  /* Which language a piece of the summary is in: the script carrying more of its
@@ -8751,6 +8764,51 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    });
   }finally{wrapping=false}
  }
+ /* The choice itself. A device remembers it in its own storage, and a signed-in
+    account remembers it too, so it follows him to another device. */
+ function prefVoice(){
+  if(voicePref==='male'||voicePref==='female')return voicePref;
+  try{var v=localStorage.getItem(VOICE_KEY);if(v==='male'||v==='female'){voicePref=v;return v}}catch(e){}
+  return 'female';
+ }
+ function setPrefVoice(v){
+  if(v!=='male'&&v!=='female')return;
+  voicePref=v;
+  try{localStorage.setItem(VOICE_KEY,v)}catch(e){}
+  /* a new voice means new sound: what was made for the old one is dropped */
+  byText={};
+  chunks.forEach(function(c){c.blob=null});
+  if(running||deviceRunning)stop();
+  if(note){note.hidden=true;note.textContent=''}
+  fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'prefs',voice:v})}).catch(function(){});
+ }
+ /* The row in Settings. It is built only when the server says the choice is
+    real, so a project without the voice key shows nothing at all. */
+ function attachVoiceRow(card){
+  if(!card)return;
+  if(!ttsGoogle){pendingCard=card;return}
+  if(card.querySelector('#xsVoiceRow'))return;
+  var ar=String(document.documentElement.lang||'ar').toLowerCase().indexOf('en')!==0;
+  var row=document.createElement('div');row.className='sndrow';row.id='xsVoiceRow';
+  var tx=document.createElement('div');tx.className='sndtx';
+  var b=document.createElement('b');b.textContent=ar?'الصوت':'Voice';
+  var sp=document.createElement('span');sp.textContent=ar?'صوت القراءة بصوت عالٍ':'The voice that reads aloud';
+  tx.appendChild(b);tx.appendChild(sp);
+  var seg=document.createElement('div');seg.className='vseg';
+  [['male',ar?'راجل':'Male'],['female',ar?'ست':'Female']].forEach(function(pair){
+   var btn=document.createElement('button');btn.type='button';btn.textContent=pair[1];
+   btn.setAttribute('aria-pressed',prefVoice()===pair[0]?'true':'false');
+   btn.addEventListener('click',function(){
+    setPrefVoice(pair[0]);
+    [].slice.call(seg.children).forEach(function(x){x.setAttribute('aria-pressed',x===btn?'true':'false')});
+   });
+   seg.appendChild(btn);
+  });
+  row.appendChild(tx);row.appendChild(seg);
+  card.insertBefore(row,card.firstChild);
+ }
+ window.XSVoice={attach:attachVoiceRow,ready:function(){return ttsGoogle},get:prefVoice};
+
  function buildBar(){
   if(bar)return bar;
   bar=document.createElement('div');bar.className='rd-bar';bar.id='rdBar';
@@ -8843,7 +8901,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   if(c.blob)return Promise.resolve(c.blob);
   var key=(c.lang||'ar')+'|'+c.text;
   if(byText[key]){c.blob=byText[key];return Promise.resolve(c.blob)}
-  return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:c.text,lang:c.lang||'ar'})})
+  return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:c.text,lang:c.lang||'ar',gender:prefVoice()})})
    .then(function(r){
     if(!r.ok){var e=new Error('tts '+r.status);e.status=r.status;throw e}
     return r.blob();
@@ -9062,6 +9120,22 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    if(!t)return;e.preventDefault();openExplain(t);
   });
   decorate();refresh();
+  /* Is there a voice service behind the choice? Until the answer is yes, the
+     Settings row is not offered at all. */
+  fetch('/api/pi/config').then(function(r){return r.ok?r.json():null}).then(function(d){
+   if(d&&d.tts&&d.tts.google===true){
+    ttsGoogle=true;
+    if(pendingCard)attachVoiceRow(pendingCard);
+   }
+  }).catch(function(){});
+  /* and what did he choose on another device? The device's own answer wins. */
+  fetch('/api/auth/me',{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(m){
+   if(!m||(m.voice!=='male'&&m.voice!=='female'))return;
+   var local=null;try{local=localStorage.getItem(VOICE_KEY)}catch(e){}
+   if(local==='male'||local==='female')return;
+   voicePref=m.voice;
+   try{localStorage.setItem(VOICE_KEY,m.voice)}catch(e){}
+  }).catch(function(){});
   /* the device voice is only the fallback now, so nothing waits for it */
   if(SPEECH){
    voice=arVoice();

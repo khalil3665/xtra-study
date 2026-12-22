@@ -23,6 +23,9 @@ async function main(req, res) {
     storeMode: storeMode(),
     sandbox: sandbox,
     network: sandbox ? 'testnet' : 'mainnet',
+    /* the male/female choice exists only when the Google voice key is on the
+       project; without it the page must not offer a choice it cannot keep */
+    tts: { google: !!String(process.env.GOOGLE_TTS_API_KEY || '').trim(), voices: ['male', 'female'] },
   });
 };
 

@@ -8,11 +8,12 @@
 //   recovery  session: makes a fresh recovery code and returns it once
 //   logout    session: ends it
 //   delete    session + confirm: deletes the account and everything held about it
+//   prefs     session: remembers a small preference (the reading voice)
 //
 // There is no email delivery in this app, so the way back into an account is a
 // recovery code the student was shown once at signup. Only its hash is stored.
 
-const { run, send, readBody, clientIp, limiterHit, limiterCount } = require('../../lib/pi-core');
+const { run, send, readBody, clientIp, limiterHit, limiterCount, recordSave } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 
 const TRIES_PER_IP = 20;
@@ -116,6 +117,19 @@ async function logout(req, res) {
   return send(res, 200, { signedIn: false, ended: ended });
 }
 
+/* One small preference, kept with the account so the choice follows the student
+   to another device. Nothing here is private: it is which voice reads to him. */
+async function prefs(req, res, body) {
+  const sess = await auth.currentSession(req);
+  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
+  if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
+  const voice = String((body && body.voice) || '').toLowerCase();
+  if (voice !== 'male' && voice !== 'female') return send(res, 400, { error: { message: 'صوت غير معروف.' } });
+  const ok = await recordSave('prefs', uid, { voice: voice, at: Date.now() });
+  return send(res, 200, { ok: !!ok, voice: voice });
+}
+
 /* The student's own «احذف حسابي». It needs the session it is deleting and an
    explicit confirm from the page, because there is no undo and no backup. */
 async function remove(req, res, body) {
@@ -143,6 +157,7 @@ async function main(req, res) {
   if (action === 'password') return password(req, res, body);
   if (action === 'recovery') return recovery(req, res);
   if (action === 'delete') return remove(req, res, body);
+  if (action === 'prefs') return prefs(req, res, body);
   return send(res, 400, { error: { message: 'إجراء غير معروف.' } });
 }
 

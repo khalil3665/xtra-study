@@ -1,6 +1,6 @@
 // Who is signed in, if anyone. The email is returned; nothing secret is.
 
-const { run, send } = require('../../lib/pi-core');
+const { run, send, recordGet } = require('../../lib/pi-core');
 const auth = require('../../lib/auth-core');
 const visits = require('../../lib/visits');
 
@@ -15,6 +15,17 @@ async function main(req, res) {
     try { await visits.touchSeen(sess.entUid || '', sess.username || null); } catch (e) { /* best effort */ }
   }
   const ent = await auth.sessionEntitlement(sess);
+  /* the reading voice he chose, if he chose one on any device */
+  let voice = null;
+  try {
+    const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
+    if (uid) {
+      const pref = await recordGet('prefs', uid);
+      if (pref && (pref.voice === 'male' || pref.voice === 'female')) voice = pref.voice;
+    }
+  } catch (e) {
+    /* a missing preference is not a failed sign-in */
+  }
   return send(res, 200, {
     signedIn: true,
     configured: true,
@@ -24,6 +35,7 @@ async function main(req, res) {
     /* whether this account has a recovery code, so the app can offer to make one
        instead of promising a way back that does not exist */
     hasRecovery: !!sess.rec,
+    voice: voice,
     entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null },
   });
 };
