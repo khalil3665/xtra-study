@@ -8658,6 +8658,10 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
  var OUT=null,bar=null,playBtn=null,stopBtn=null,lbl=null;
  var SPEECH=(typeof window.speechSynthesis!=='undefined')&&(typeof window.SpeechSynthesisUtterance==='function');
  var voice=null,items=[],idx=0,running=false,paused=false,wrapping=false,note=null;
+ /* the sound is made on the server and played here as a file, so a phone with no
+    Arabic voice installed still reads the material */
+ var CHUNKMAX=180,chunks=[],ci=0,audio=null,curUrl=null,byText={},started=false,deviceRunning=false;
+ var UNLOCK='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
 
  function arVoice(){
   if(!SPEECH)return null;
@@ -8738,15 +8742,15 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   playBtn.addEventListener('click',toggle);
   stopBtn.addEventListener('click',function(){stop()});
   bar.appendChild(lbl);bar.appendChild(playBtn);bar.appendChild(stopBtn);bar.appendChild(note);
+  makeAudio();
   return bar;
  }
- /* A device without an Arabic voice is not a reason to say nothing: the row stays,
-    the control is off, and one line says what is missing and where to add it. Only
-    a summary that is not Arabic hides the row, because an Arabic voice cannot read it. */
+ /* The row is there for every Arabic summary, whether or not the device has a
+    voice of its own: the reading now comes from the server as an audio file.
+    Only a summary that is not Arabic hides the row. */
  function refresh(){
   if(!OUT)return;
   if(!arabicSummary()){drop();return}
-  voice=SPEECH?arVoice():null;
   var b=buildBar();
   if(b.parentNode!==OUT)OUT.insertBefore(b,OUT.firstChild);
   paint();
@@ -8756,73 +8760,189 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   stop();
  }
  function collect(){items=[].slice.call(OUT.querySelectorAll('.rd-s'))}
+
+ /* ---- the player ---- */
+ function makeAudio(){
+  if(audio)return audio;
+  try{
+   audio=new Audio();
+   audio.preload='auto';
+   audio.addEventListener('playing',function(){started=true;paint()});
+   audio.addEventListener('ended',function(){if(running)next()});
+   audio.addEventListener('error',function(){if(running)fail({status:0})});
+  }catch(e){audio=null}
+  return audio;
+ }
+ /* A phone only lets sound start inside the tap that asked for it, and the sound
+    arrives a moment later: the tap opens the player with a silent file first. */
+ function unlock(){
+  var a=makeAudio();if(!a)return;
+  try{
+   if(!a.getAttribute('data-unlocked')){
+    a.setAttribute('data-unlocked','1');
+    a.src=UNLOCK;
+    var p=a.play();if(p&&p.catch)p.catch(function(){});
+   }
+  }catch(e){}
+ }
+ /* one short piece per request: every speech route caps the length, and a short
+    piece starts playing while the next one is still being made */
+ function buildChunks(){
+  chunks=[];started=false;
+  var cur={text:'',spans:[]};
+  var flush=function(){if(cur.text){chunks.push(cur);cur={text:'',spans:[]}}};
+  items.forEach(function(el,i){
+   var t=keyOf(el.textContent);
+   if(!t)return;
+   if(t.length>CHUNKMAX){
+    flush();
+    var words=t.split(' '),buf='';
+    words.forEach(function(w){
+     if(buf&&(buf.length+w.length+1)>CHUNKMAX){chunks.push({text:buf,spans:[i]});buf=w}
+     else buf+=(buf?' ':'')+w;
+    });
+    if(buf)chunks.push({text:buf,spans:[i]});
+    return;
+   }
+   if(cur.text&&(cur.text.length+t.length+1)>CHUNKMAX)flush();
+   cur.text+=(cur.text?' ':'')+t;cur.spans.push(i);
+  });
+  flush();
+ }
+ function audioFor(i){
+  var c=chunks[i];
+  if(!c)return Promise.reject(new Error('no chunk'));
+  if(c.blob)return Promise.resolve(c.blob);
+  if(byText[c.text]){c.blob=byText[c.text];return Promise.resolve(c.blob)}
+  return fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:c.text})})
+   .then(function(r){
+    if(!r.ok){var e=new Error('tts '+r.status);e.status=r.status;throw e}
+    return r.blob();
+   })
+   .then(function(b){
+    if(!b||b.size<800)throw new Error('empty audio');
+    byText[c.text]=b;c.blob=b;return b;
+   });
+ }
+ function playAt(i){
+  var a=makeAudio();
+  if(!a){fail({status:0});return}
+  ci=i;mark(i);paint();
+  audioFor(i).then(function(b){
+   if(!running||ci!==i)return;
+   if(curUrl){try{URL.revokeObjectURL(curUrl)}catch(e){}}
+   curUrl=URL.createObjectURL(b);
+   a.src=curUrl;
+   var p=a.play();
+   if(p&&p.catch)p.catch(function(e){fail(e)});
+   /* the next piece is asked for while this one plays, so the reading does not
+      stop between sentences */
+   if(i+1<chunks.length)audioFor(i+1).catch(function(){});
+  }).catch(function(e){fail(e)});
+ }
+ function next(){
+  if(!running)return;
+  if(ci+1>=chunks.length){stop();return}
+  playAt(ci+1);
+ }
  function toggle(){
-  if(!SPEECH||!voice)return;
+  unlock();
   if(running){
-   try{
-    if(window.speechSynthesis.paused){window.speechSynthesis.resume();paused=false}
-    else{window.speechSynthesis.pause();paused=true}
-   }catch(e){}
+   var a=makeAudio();
+   if(paused){
+    paused=false;
+    if(a){var p=a.play();if(p&&p.catch)p.catch(function(){})}
+   }else{
+    paused=true;
+    try{a.pause()}catch(e){}
+   }
    paint();return;
   }
   collect();
   if(!items.length)return;
-  if(idx>=items.length)idx=0;
-  running=true;paused=false;speak(idx);
- }
- function speak(i){
-  if(i>=items.length){stop();return}
-  idx=i;mark(i);
-  var u=new SpeechSynthesisUtterance(items[i].textContent);
-  u.lang=voice.lang||'ar-SA';u.rate=.95;
-  try{u.voice=voice}catch(e){} /* a browser that hands back an odd voice object still speaks */
-  u.onend=function(){if(running)speak(i+1)};
-  u.onerror=function(e){var er=e&&e.error;if(er==='interrupted'||er==='canceled')return;stop()};
+  buildChunks();
+  if(!chunks.length)return;
+  try{window.speechSynthesis.cancel()}catch(e){}
+  deviceRunning=false;
+  if(note){note.hidden=true;note.textContent=''}
+  running=true;paused=false;ci=0;
   paint();
-  try{window.speechSynthesis.speak(u)}catch(e){stop()}
+  playAt(0);
+ }
+ /* Nothing is hidden when the sound cannot be made: one plain line says so, and
+    a device that does have an Arabic voice still reads it instead. */
+ function fail(e){
+  var wasDevice=deviceRunning;
+  running=false;paused=false;deviceRunning=false;
+  try{if(audio)audio.pause()}catch(_){}
+  if(!wasDevice&&SPEECH){voice=arVoice()}
+  if(voice&&!wasDevice){deviceFallback();return}
+  paint();
+  if(note){
+   note.hidden=false;
+   var st=e&&e.status;
+   note.textContent=(st===429)
+    ? T('الصوت مش متاح دلوقتي. جرّب تاني بعد شوية.','The sound is not available right now. Try again in a little while.')
+    : T('مش قدرت أجهّز الصوت. جرّب تاني.','Could not prepare the sound. Try again.');
+  }
+ }
+ /* the last resort, only when the server could not answer and the phone has an
+    Arabic voice of its own */
+ function deviceFallback(){
+  if(!voice){paint();return}
+  deviceRunning=true;running=true;paused=false;started=true;
+  if(note){note.hidden=false;note.textContent=T('الصوت من الجهاز.','Sound from the device.')}
+  paint();
+  var say=function(k){
+   if(!deviceRunning||k>=items.length){deviceRunning=false;running=false;paint();return}
+   markSpan(k);
+   var u=new SpeechSynthesisUtterance(items[k].textContent);
+   u.lang=voice.lang||'ar-SA';u.rate=.95;
+   try{u.voice=voice}catch(e){}
+   u.onend=function(){if(deviceRunning)say(k+1)};
+   u.onerror=function(){deviceRunning=false;running=false;paint()};
+   try{window.speechSynthesis.speak(u)}catch(e){deviceRunning=false;running=false;paint()}
+  };
+  say(0);
  }
  function mark(i){
+  var c=chunks[i];if(!c)return;
+  markSpan(c.spans[0]);
+ }
+ function markSpan(k){
   items.forEach(function(x){if(x)x.classList.remove('rd-now')});
-  var el=items[i];if(!el)return;
-  el.classList.add('rd-now');
-  try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){try{el.scrollIntoView()}catch(_){}}
+  var c=chunks[ci];
+  if(c&&running&&!deviceRunning)c.spans.forEach(function(n){if(items[n])items[n].classList.add('rd-now')});
+  var el=items[k];
+  if(el){
+   el.classList.add('rd-now');
+   try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){try{el.scrollIntoView()}catch(_){}}
+  }
  }
  function paint(){
   if(!playBtn)return;
-  if(!voice){
-   playBtn.disabled=true;
-   playBtn.setAttribute('aria-disabled','true');
-   playBtn.textContent='\u25B6 '+T('قراءة','Read');
-   if(lbl)lbl.textContent=T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
-   if(stopBtn)stopBtn.hidden=true;
-   if(note){
-    note.hidden=false;
-    note.innerHTML='';
-    note.appendChild(document.createTextNode(T('الصوت العربي غير مثبّت على هذا الجهاز. ','The Arabic voice is not installed on this device. ')));
-    var a=document.createElement('b');a.textContent=T('أندرويد:','Android:');
-    note.appendChild(a);
-    note.appendChild(document.createTextNode(T(' الإعدادات ← اللغة والإدخال ← تحويل النص إلى كلام ← تثبيت الصوت العربي. ',' Settings → System → Languages & input → Text-to-speech → install an Arabic voice. ')));
-    var i=document.createElement('b');i.textContent=T('آيفون:','iPhone:');
-    note.appendChild(i);
-    note.appendChild(document.createTextNode(T(' الإعدادات ← إمكانية الوصول ← المحتوى المنطوق ← الأصوات ← العربية.',' Settings → Accessibility → Spoken Content → Voices → Arabic.')));
-   }
-   return;
-  }
   playBtn.disabled=false;
   playBtn.removeAttribute('aria-disabled');
-  if(note)note.hidden=true;
   playBtn.textContent=running?(paused?'\u25B6 '+T('كمّل','Resume'):'\u23F8 '+T('إيقاف مؤقت','Pause')):'\u25B6 '+T('قراءة','Read');
-  if(lbl)lbl.textContent=(running&&items.length)?(T('بيقرأ','Reading')+' '+(idx+1)+' / '+items.length):T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
+  if(lbl){
+   if(!running)lbl.textContent=T('قراءة الملخص بصوت عالٍ','Read the summary aloud');
+   else if(paused)lbl.textContent=T('متوقف مؤقتًا','Paused');
+   else if(deviceRunning)lbl.textContent=T('بيقرأ بصوت الجهاز','Reading with the device voice');
+   else if(!started&&ci===0)lbl.textContent=T('بجهّز الصوت...','Preparing the sound...')+' 1 / '+chunks.length;
+   else lbl.textContent=T('بيقرأ','Reading')+' '+(ci+1)+' / '+chunks.length;
+  }
   if(stopBtn)stopBtn.hidden=!running;
  }
  function stop(){
-  running=false;paused=false;
+  running=false;paused=false;started=false;deviceRunning=false;
+  try{if(audio){audio.pause();audio.removeAttribute('src');if(audio.load)audio.load()}}catch(e){}
   try{window.speechSynthesis.cancel()}catch(e){}
+  if(curUrl){try{URL.revokeObjectURL(curUrl)}catch(e){}curUrl=null}
   items.forEach(function(x){if(x)x.classList.remove('rd-now')});
   paint();
  }
 
- /* ---- اشرح أبسط: one line, one short paragraph, cached ---- */
+/* ---- اشرح أبسط: one line, one short paragraph, cached ---- */
  var EX={},EXBUSY=false,EXKEY='xs_explain_v1',EXMAX=240;
  try{EX=JSON.parse(localStorage.getItem(EXKEY)||'{}')||{}}catch(e){EX={}}
  function saveEx(){
@@ -8880,10 +9000,22 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   OUT=document.getElementById('sumOut');
   if(!OUT){setTimeout(boot,300);return}
   var timer=null;
-  var mo=new MutationObserver(function(){
+  /* The bar lives inside the summary, and painting it is itself a change to the
+     summary: a change that came from the bar must not be read as new material
+     arriving, or the reading would stop the moment it starts. */
+  var mo=new MutationObserver(function(recs){
    if(wrapping)return;
+   var outside=false;
+   for(var i=0;i<recs.length;i++){
+    var t=recs[i].target;
+    if(!(bar&&(t===bar||(t.nodeType===1?bar.contains(t):bar.contains(t.parentNode))))){outside=true;break}
+   }
+   if(!outside)return;
    clearTimeout(timer);
-   timer=setTimeout(function(){decorate();refresh()},60);
+   timer=setTimeout(function(){
+    if(running||deviceRunning)stop();
+    decorate();refresh();
+   },60);
   });
   mo.observe(OUT,{childList:true,subtree:true});
   OUT.addEventListener('click',function(e){
@@ -8896,17 +9028,10 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
    if(!t)return;e.preventDefault();openExplain(t);
   });
   decorate();refresh();
+  /* the device voice is only the fallback now, so nothing waits for it */
   if(SPEECH){
-   try{window.speechSynthesis.onvoiceschanged=function(){refresh()}}catch(e){}
-   /* iOS hands over its voices only after the first touch, so look again then */
-   /* some phones hand their voice list over only after a touch, so keep checking on
-      a touch while no Arabic voice is known: the control turns itself on when one
-      arrives, and the line goes away with it */
-   var onTouch=function(){if(!voice)refresh()};
-   document.addEventListener('pointerdown',onTouch,true);
-   document.addEventListener('touchstart',onTouch,true);
-   var tries=0;
-   (function poke(){if(voice||tries++>8)return;refresh();setTimeout(poke,400)})();
+   voice=arVoice();
+   try{window.speechSynthesis.onvoiceschanged=function(){voice=arVoice()}}catch(e){}
   }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
