@@ -17,6 +17,27 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<!-- iOS launch screen: the app colour and the mark, not a white flash -->
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1170x2532-dark.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1179x2556.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1179x2556-dark.png" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1290x2796.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1290x2796-dark.png" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1284x2778.png" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1284x2778-dark.png" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1125x2436.png" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1125x2436-dark.png" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1242x2688.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1242x2688-dark.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-828x1792.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-828x1792-dark.png" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-750x1334-dark.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1668x2388.png" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-1668x2388-dark.png" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-2048x2732.png" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:light)">
+<link rel="apple-touch-startup-image" href="/assets/splash/startup-2048x2732-dark.png" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (prefers-color-scheme:dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="XTRA STUDY — لخّص منهجك وامتحن نفسك">
 <meta property="og:description" content="ارفع المحاضرات أو الكتاب، واحصل على ملخص مرتب بالمصطلحات، واختبر نفسك بأسئلة على مقاس المنهج.">
@@ -8574,6 +8595,77 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {});
   });
 }
+</script>
+<!-- iOS has no install prompt: the only door is Share -> Add to Home Screen.
+     This card says so once, on iOS Safari, outside the installed app, and never
+     again after it is dismissed. Android, Pi Browser and other iOS browsers get
+     their own install flow (or none), so the card stays out of their way. -->
+<style>
+#iosInstall{position:fixed;inset-inline:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+ z-index:70;display:none;align-items:flex-start;gap:10px;max-width:520px;margin:0 auto;
+ background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;
+ box-shadow:0 14px 34px -18px rgba(37,20,90,.5);color:var(--ink);font-size:13.5px;line-height:1.5}
+#iosInstall.show{display:flex}
+#iosInstall .ii-tx{flex:1 1 auto;min-width:0}
+#iosInstall .ii-t1{margin:0 0 3px;font-weight:800;font-size:14px;color:var(--ink)}
+#iosInstall .ii-t2{margin:0;color:var(--ink2)}
+#iosInstall .ii-t2 svg{vertical-align:-2px;margin:0 2px}
+#iosInstall .ii-x{flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);
+ background:var(--bg);color:var(--mute);font-size:13px;line-height:1;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;padding:0}
+#iosInstall .ii-x:hover{background:var(--brand-soft);color:var(--brand)}
+body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
+</style>
+<div id="iosInstall" dir="rtl">
+ <div class="ii-tx">
+  <p class="ii-t1">ثبّت التطبيق على شاشتك الرئيسية</p>
+  <p class="ii-t2">اضغط زر المشاركة <svg width="13" height="15" viewBox="0 0 13 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 1v8"></path><path d="M3.6 3.6L6.5 1l2.9 2.6"></path><path d="M2 6.5v5.6c0 .5.4.9.9.9h7.2c.5 0 .9-.4.9-.9V6.5"></path></svg> في سفاري، ثم اختر <span style="white-space:nowrap">«إضافة إلى الشاشة الرئيسية»</span>.</p>
+ </div>
+ <button class="ii-x" id="iosInstallX" type="button" aria-label="إغلاق">✕</button>
+</div>
+<script>
+/* Add to Home Screen, said once. The rules:
+   - iOS only (iPhone, iPad, and iPadOS 13+ which calls itself a Mac);
+   - Safari only, because every other iOS browser is Safari underneath without
+     the Share menu item, and Pi Browser is its own thing;
+   - never inside the installed app (navigator.standalone or display-mode);
+   - never again once dismissed, which is what the stored flag is for. */
+(function(){
+ var KEY='xtra.ios.install.dismissed';
+ var ua=navigator.userAgent||'';
+ function wasDismissed(){try{return localStorage.getItem(KEY)==='1'}catch(e){return false}}
+ function installed(){
+  try{
+   if(navigator.standalone===true)return true;
+   if(!window.matchMedia)return false;
+   var m=['(display-mode: standalone)','(display-mode: fullscreen)','(display-mode: minimal-ui)'];
+   for(var i=0;i<m.length;i++){if(window.matchMedia(m[i]).matches)return true}
+  }catch(e){}
+  return false;
+ }
+ function isIOS(){
+  if(/iPad|iPhone|iPod/.test(ua))return true;
+  return /Macintosh/.test(ua)&&navigator.maxTouchPoints>1;
+ }
+ function otherBrowser(){
+  return /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|YaBrowser|SamsungBrowser|Mercury|GSA\/|PiBrowser|Pi Browser|FBAN|FBAV|Instagram|Line\/|Twitter/i.test(ua);
+ }
+ if(/Android/i.test(ua))return;
+ if(!isIOS())return;
+ if(otherBrowser())return;
+ if(installed())return;
+ if(wasDismissed())return;
+ var card=document.getElementById('iosInstall');
+ if(!card)return;
+ card.classList.add('show');
+ document.body.classList.add('ios-install-on');
+ var x=document.getElementById('iosInstallX');
+ if(x)x.addEventListener('click',function(){
+  try{localStorage.setItem(KEY,'1')}catch(e){}
+  card.classList.remove('show');
+  document.body.classList.remove('ios-install-on');
+ });
+})();
 </script>
 </body>
 </html>
