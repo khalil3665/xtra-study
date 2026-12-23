@@ -81,7 +81,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
     </div>
     <section class="card">
       <h1>آخر اللي دخلوا</h1>
-      <p class="sub">الأحدث أولًا: اسم الحساب، وآخر وقت شفناه، وإيه اللي استخدمه لما يكون استخدم حاجة — ملخص، امتحان، تصحيح، خطة، مرشد. أعداد فقط، من غير أي نص من مادته ولا سؤاله ولا إجابته. وبيُحفظ آخر ٦٠ يوم وآخر ٢٠٠ حساب بس.</p>
+      <p class="sub">الأحدث أولًا: اسم الحساب، وآخر وقت شفناه، وإيه اللي استخدمه لما يكون استخدم حاجة — رفع، ملخص، امتحان، تصحيح، خطة، مرشد. أعداد فقط، من غير أي نص من مادته ولا سؤاله ولا إجابته. وبيُحفظ آخر ٦٠ يوم وآخر ٢٠٠ حساب بس.</p>
       <div id="people"></div>
     </section>
     <section class="card">
@@ -176,7 +176,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   var meta=document.createElement('div'); meta.className='meta';
   var when=document.createElement('span'); when.textContent=fmt(new Date(p.at).toISOString()); meta.appendChild(when);
   var showed=false;
-  [['ملخص',p.summary],['امتحان',p.exam],['تصحيح',p.graded],['خطة',p.plan],['مرشد',p.mentor]].forEach(function(kv){
+  [['رفع',p.upload],['ملخص',p.summary],['امتحان',p.exam],['تصحيح',p.graded],['خطة',p.plan],['مرشد',p.mentor]].forEach(function(kv){
    if(!kv[1])return;
    showed=true;
    var s=document.createElement('span'); var b=document.createElement('b'); b.textContent=String(kv[1]);
