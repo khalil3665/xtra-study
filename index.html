@@ -3248,22 +3248,46 @@ async function rawCall(prompt,maxTokens,lang){
   if(r.status>=500){await new Promise(s=>setTimeout(s,900));continue}
   break;
  }
- const d=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error((d.error&&d.error.message)||('HTTP '+r.status));e.status=r.status;e.detail=(d.error&&d.error.detail)||'';throw e}
- if(d.stop_reason==='max_tokens')throw new Error('انقطع الرد قبل اكتماله. قلّل عدد الأسئلة أو المادة وأعد المحاولة');
+ const d=await r.json().catch(()=>null);
+ if(!r.ok){
+  const msg=(d&&d.error&&d.error.message)||(r.status===429
+   ?PT('الخدمة مزدحمة الآن. انتظر نصف دقيقة وأعد المحاولة.','The service is busy right now. Wait half a minute and try again.')
+   :r.status>=500
+    ?PT('الخدمة مشغولة الآن. أعد المحاولة بعد قليل.','The service is busy right now. Try again in a moment.')
+    :PT('تعذّر إرسال الطلب. أعد المحاولة.','The request could not be sent. Try again.'));
+  const e=new Error(msg);e.status=r.status;e.detail=(d&&d.error&&d.error.detail)||'';throw e;
+ }
+ if(!d)throw badReply();  /* a 200 that is not our JSON at all */
+ if(d.stop_reason==='max_tokens')throw new Error(PT('انقطع الرد قبل اكتماله. قلّل عدد الأسئلة أو المادة وأعد المحاولة.','The reply was cut off before it finished. Use fewer questions or less material and try again.'));
  return (d.content||[]).map(x=>x.text||'').join('');
 }
 /* a field the model sent in the wrong shape must not become a JS crash:
    anything that is not a list becomes a list (a lone string becomes one item) */
 function arr(x){return Array.isArray(x)?x:(typeof x==='string'&&x.trim()?[x]:[])}
+/* A reply the app cannot read is never the student's problem to decode: the
+   message says what to do, and the caller gets one more attempt first. */
+function badReply(){
+ const e=new Error(PT('رد الخدمة مش واضح. جرّب تاني — ولو اتكرر، قلّل عدد الأسئلة أو قسّم المادة على أجزاء.','The service reply was unclear. Try again — and if it repeats, use fewer questions or split the material into parts.'));
+ e.badReply=true;
+ return e;
+}
 function parseJSON(txt){
- const clean=txt.replace(/```json|```/g,'').trim();
+ const clean=String(txt||'').replace(/```json|```/g,'').trim();
  try{return JSON.parse(clean)}catch(e){}
  const a=clean.indexOf('{'),b=clean.lastIndexOf('}');
- if(a<0||b<=a)throw new Error('الرد ليس JSON صالحًا. أعد المحاولة');
- try{return JSON.parse(clean.slice(a,b+1))}catch(e){throw new Error('الرد ليس JSON صالحًا. أعد المحاولة')}
+ if(a<0||b<=a)throw badReply();
+ try{return JSON.parse(clean.slice(a,b+1))}catch(e){throw badReply()}
 }
-async function ask(prompt,maxTokens,lang){return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
+async function ask(prompt,maxTokens,lang){
+ try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
+ catch(e){
+  if(!e||!e.badReply)throw e;
+  /* a reply that cannot be read is usually one bad generation, not a broken
+     service: ask once more before the student hears about it */
+  try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
+  catch(e2){throw (e2&&e2.badReply)?badReply():e2}
+ }
+}
 
 /* ---------- تقسيم المادة الطويلة ---------- */
 function plan(t){
@@ -5088,7 +5112,7 @@ const I18N_EN={
 'أهلًا! ارفع ملف المنهج أو الصق النص، واضغط «لخّص المحتوى». المنهج الطويل يُقسَّم إلى أجزاء تلقائيًا.':'Welcome. Upload your material or paste the text, then tap "Summarise". Long material is split into parts automatically.',
 'إغلاق':'Close',
 'تعذّر: ':'Failed: ','تعذّر الرد: ':'Reply failed: ','تعذّر التصحيح: ':'Grading failed: ','تعذّر الشرح: ':'Explanation failed: ',
-'الرد ليس JSON صالحًا. أعد المحاولة':'The reply was not valid JSON. Try again.',
+'رد الخدمة مش واضح. جرّب تاني — ولو اتكرر، قلّل عدد الأسئلة أو قسّم المادة على أجزاء.':'The service reply was unclear. Try again — and if it repeats, use fewer questions or split the material into parts.',
 'انقطع الرد قبل اكتماله. قلّل عدد الأسئلة أو المادة وأعد المحاولة':'The reply was cut off. Ask for fewer questions or less material, then try again.',
 'الخدمة مزدحمة الآن (حد مجاني محدود). انتظر نصف دقيقة وأعد المحاولة.':'The service is busy right now (free tier limit). Wait about half a minute and try again.',
 'الطلبات كثيرة من الجهاز نفسه. انتظر قليلًا وأعد المحاولة.':'Too many requests from this device. Wait a moment and try again.',
