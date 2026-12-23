@@ -3278,6 +3278,15 @@ function parseJSON(txt){
  if(a<0||b<=a)throw badReply();
  try{return JSON.parse(clean.slice(a,b+1))}catch(e){throw badReply()}
 }
+/* every model call a student waits on goes through one of these two: one quiet
+   retry, then a sentence he can act on */
+async function modelText(prompt,maxTokens,lang){
+ let t=await rawCall(prompt,maxTokens,lang);
+ if(String(t||'').trim())return t;
+ t=await rawCall(prompt,maxTokens,lang);
+ if(String(t||'').trim())return t;
+ throw badReply();
+}
 async function ask(prompt,maxTokens,lang){
  try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
  catch(e){
@@ -4403,7 +4412,7 @@ function explainBtn(q,rightText){
  const out=h('div',{class:'exp',hidden:''});
  const b=h('button',{class:'btn ghost',style:'margin-top:8px',onclick:async()=>{
   b.disabled=true;out.hidden=false;out.textContent='جاري الشرح...';
-  try{out.textContent=await rawCall('أنت مرشد دراسي. اشرح ببساطة وبنفس لغة السؤال ليه الإجابة الصحيحة هي "'+rightText+'" في السؤال: '+q.q+'\nمع تشبيه أو مثال قصير، وبدون مقدمات.',800)}
+  try{out.textContent=await modelText('أنت مرشد دراسي. اشرح ببساطة وبنفس لغة السؤال ليه الإجابة الصحيحة هي "'+rightText+'" في السؤال: '+q.q+'\nمع تشبيه أو مثال قصير، وبدون مقدمات.',800)}
   catch(e){out.textContent='تعذّر الشرح: '+(e.message||'')}
   b.disabled=false;
  }},'اشرحلي أكتر');
@@ -4697,7 +4706,7 @@ function chatUI(M,note){
   try{
    const secs=((summary&&summary.sections)||[]).map(x=>String(x.heading||'')).filter(Boolean);
    const secList=secs.length?('\n\nأقسام ملخص الطالب:\n- '+secs.join('\n- ')):'';
-   const a=await rawCall('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
+   const a=await modelText('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
    /* the app only shows a section name that really exists in his own summary, so a
       citation can never be something the model made up */
    let said='',body=a;
@@ -9183,7 +9192,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   var prompt=ar
    ? 'اشرح الجملة التالية لطالب عمره 10 سنين، بالعربية الفصحى المبسطة ومن غير أي عامية، بكلام سهل وبمثال قريب من حياته، في فقرة واحدة قصيرة (سطرين أو ثلاثة). اكتب الفقرة بس، من غير عنوان ولا مقدمات ولا نقاط.\n\nالجملة: «'+text+'»'
    : 'Explain the sentence below to a 10-year-old, in plain words and with one example from his own life, in one short paragraph of two or three sentences. Return only the paragraph: no title, no preamble, no bullets.\n\nSentence: "'+text+'"';
-  return rawCall(prompt,400,{lang:ar?'ar':'en',fromMaterial:false}).then(function(t){return String(t||'').trim()});
+  return modelText(prompt,400,{lang:ar?'ar':'en',fromMaterial:false}).then(function(t){return String(t||'').trim()});
  }
  function openExplain(el){
   var text=keyOf(el.textContent);
