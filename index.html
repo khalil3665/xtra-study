@@ -2686,7 +2686,7 @@ const IMG_MAX=30*1024*1024;
 const PHOTOS={};
 function paintPhotoStrip(){
  const box=document.getElementById('photoStrip');if(!box)return;
- const names=Object.keys(PHOTOS).filter(function(n){return texts[n]!==undefined});
+ const names=Object.keys(PHOTOS);
  box.replaceChildren();
  if(!names.length){box.hidden=true;return}
  box.hidden=false;
@@ -3012,7 +3012,12 @@ async function readAll(files){
  const ok=files.length-errs.length;
  if(ok)bar.done(TX('تمت قراءة الملفات: ','Files read: ')+ok+' / '+files.length);else bar.fail();
  renderFiles();
- if(errs.length)$('#fmsg').append(h('div',{class:'err'},'تعذّر: '+errs.map(e=>e.name+': '+e.msg).join(' — ')));
+ if(errs.length){
+  const photoOnly=errs.every(function(e){return /^الصورة مش واضحة|^The photo is not clear/.test(String(e.msg||''))});
+  $('#fmsg').append(h('div',{class:'err'},photoOnly
+   ?String(errs[0].msg)
+   :'تعذّر: '+errs.map(e=>e.name+': '+e.msg).join(' — ')));
+ }
  /* a scanned file gets the review card instead of a toast: the card is the message,
     and a toast on top of it only covers the text he is meant to read */
  if(ocrReady.length)showOcrReview(ocrReady[0]);
