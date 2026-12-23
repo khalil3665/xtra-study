@@ -9571,6 +9571,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function push(){
   try{
+   /* a guest has nothing on the server to write to, so the app does not ask */
+   var a=(typeof window.__authState==='function')?window.__authState():null;
+   if(!whoTok()&&!(a&&a.signedIn))return;
    var g=readGone(),gone=[];
    Object.keys(g).forEach(function(k){gone.push({id:k,at:g[k]})});
    fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},
