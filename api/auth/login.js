@@ -42,7 +42,8 @@ async function main(req, res) {
   try { await people.note(rec.entUid || auth.accountUid(rec.id), rec.email); } catch (e) { /* the list is not the sign-in */ }
   if (!sess) return send(res, 502, { error: { message: 'مشكلة مؤقتة في فتح الجلسة. أعد المحاولة.' } });
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
-  return send(res, 200, { signedIn: true, email: rec.email });
+  return send(res, 200, { signedIn: true,
+    who: auth.whoToken(rec.entUid || auth.accountUid(rec.id)), email: rec.email });
 };
 
 /* Anything that throws, including a store that answers with an error, becomes

@@ -70,6 +70,9 @@ async function main(req, res) {
     kind: 'pi',
     uid: user.uid,
     username: user.username || null,
+    /* the owner's usage counts need to know whose they are even when the cookie
+       cannot travel (the app runs inside PiNet's frame) */
+    who: auth.whoToken(user.uid),
     entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null, storeConfigured: !!ent.configured },
   });
 };

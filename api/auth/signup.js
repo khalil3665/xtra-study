@@ -40,7 +40,8 @@ async function main(req, res) {
   res.setHeader('set-cookie', auth.cookieHeader(sess.cookie, Math.floor(auth.SESSION_MS / 1000)));
   /* the recovery code is shown once, here, and never again: the app tells the
      student to keep it, because without an email there is no other way back */
-  return send(res, 200, { signedIn: true, email: rec.email, recovery: made.code || null });
+  return send(res, 200, { signedIn: true,
+    who: auth.whoToken(rec.entUid || auth.accountUid(rec.id)), email: rec.email, recovery: made.code || null });
 };
 
 /* Anything that throws, including a store that answers with an error, becomes

@@ -3344,7 +3344,13 @@ function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'
    with no material, no name and no device on it. Fired and forgotten, so a slow
    or missing store can never slow a request or fail one. */
 let PASTE_COUNTED='';
-function count(what){try{fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event:what}),keepalive:true}).catch(function(){})}catch(_){}}
+function count(what){
+ try{
+  let who='';
+  try{who=localStorage.getItem('xs_who')||''}catch(_){}
+  fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(who?{event:what,who:who}:{event:what}),keepalive:true}).catch(function(){});
+ }catch(_){}
+}
 async function rawCall(prompt,maxTokens,lang){
  const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
  const payload={prompt:prompt+langDirective(lang),max_tokens:maxTokens||8000};
@@ -6273,6 +6279,7 @@ function wipeWork(){
    const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
    if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    AUTH={kind:'email',email:(r.data&&r.data.email)||e.trim().toLowerCase()};
+   try{if(r.data&&r.data.who)localStorage.setItem('xs_who',String(r.data.who))}catch(_){}
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
@@ -6343,6 +6350,7 @@ function wipeWork(){
    if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    const d=r.data||{};
    AUTH={kind:'pi',uid:d.uid||null,username:d.username||null,email:''};
+   try{if(d.who)localStorage.setItem('xs_who',String(d.who))}catch(_){}
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
    msg('');
