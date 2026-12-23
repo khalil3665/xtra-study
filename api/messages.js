@@ -25,6 +25,9 @@ const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 
 const MAX_OUTPUT_TOKENS = 8000; // hard cap per request, whatever the client asks for
 const MAX_PROMPT_CHARS = 200000;
+/* a 1600px JPEG at a sensible quality lands near 200–400KB; 4MB of base64 is
+   roomy for one page and still far inside the function's body limit */
+const MAX_IMAGE_B64 = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 45000; // Vercel kills the function at 60s
 /* A real session is a long material in six chunks, its exam in six more, a few
    mentor answers and the essay grades: size the ceiling for that, not for one
@@ -224,6 +227,23 @@ module.exports = async function handler(req, res) {
     return send(res, outVoice.status, outVoice.body);
   }
 
+  /* A photo of a page: the student's own picture, compressed on his device and
+     sent only so the model can read it. It is not written anywhere on our side —
+     it lives in this request and nothing else. */
+  let image = null;
+  if (body.image && typeof body.image === 'object') {
+    const mime = String(body.image.mime || '').toLowerCase().split(';')[0].trim();
+    const data = typeof body.image.data === 'string' ? body.image.data.replace(/\s+/g, '') : '';
+    if (['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].indexOf(mime) < 0) {
+      return send(res, 400, { error: { message: 'صيغة الصورة غير مدعومة. جرّب JPG أو PNG.' } });
+    }
+    if (!data) return send(res, 400, { error: { message: 'الصورة وصلت فاضية. جرّب صورة تانية.' } });
+    if (data.length > MAX_IMAGE_B64 || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+      return send(res, 413, { error: { message: 'الصورة كبيرة على الإرسال. جرّب صورة أصغر أو أقل دقة.' } });
+    }
+    image = { mime: mime === 'image/jpg' ? 'image/jpeg' : mime, data: data };
+  }
+
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   if (!prompt.trim()) {
     return send(res, 400, { error: { message: 'لا محتوى في الطلب.' } });
@@ -245,7 +265,7 @@ module.exports = async function handler(req, res) {
        the fallback can be checked on the deployed app itself. It changes nothing
        else: the request still goes to the second model for real. */
     const forceQuota = req.headers['x-xtra-test-quota'] === '1';
-    out = await model.ask(prompt, maxTokens, { forceQuota: forceQuota });
+    out = await model.ask(prompt, maxTokens, { forceQuota: forceQuota, image: image });
   } else {
     return send(res, 500, { error: { message: 'مفتاح الخدمة غير مُهيَّأ على الخادم.' } });
   }

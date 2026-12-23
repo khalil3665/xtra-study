@@ -125,6 +125,11 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 .dropnote{display:block;font-size:12.5px;color:var(--mute);margin:-2px 0 9px}
 /* the image path is its own control: a document tap must never land in the
    camera, and an image tap must never be filtered down to documents */
+.photostrip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.photostrip .ph{position:relative;width:74px;height:74px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);background:var(--card)}
+.photostrip .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.photostrip .ph button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,15,45,.72);color:#fff;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.photostrip .ph span{position:absolute;bottom:0;inset-inline:0;font-size:9.5px;text-align:center;color:#fff;background:rgba(20,15,45,.6);padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dropimgs{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;transition:.2s;text-align:start}
 .dropimgs:hover{border-color:var(--brand);background:var(--brand-soft)}
 .dropimgs .ico{width:38px;height:38px;border-radius:12px;margin:0;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);border:0;box-shadow:none;flex:0 0 auto}
@@ -2306,18 +2311,33 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
         الملفات. الصور ليها الخانة اللي تحت. -->
    <input id="fileDocs" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json,text/html" class="vhidden">
   </label>
-  <label class="dropimgs" id="dropImgs">
-   <span class="ico" aria-hidden="true">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-     <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>
-    </svg>
-   </span>
-   <span class="dropimgs-tx">
-    <b>صور من الكاميرا أو المعرض</b>
-    <span>صورة أو أكثر للمادة نفسها، وتُجمع في مستند واحد</span>
-   </span>
-   <input id="fileImgs" type="file" multiple accept="image/*" class="vhidden">
-  </label>
+  <div class="row" id="photoRow" style="gap:8px;margin-top:8px">
+   <label class="dropimgs" id="dropCam" style="flex:1;min-width:0">
+    <span class="ico" aria-hidden="true">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>
+     </svg>
+    </span>
+    <span class="dropimgs-tx">
+     <b>صوّر الصفحة</b>
+     <span>الكاميرا</span>
+    </span>
+    <input id="fileCam" type="file" accept="image/*" capture="environment" class="vhidden">
+   </label>
+   <label class="dropimgs" id="dropGal" style="flex:1;min-width:0">
+    <span class="ico" aria-hidden="true">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l3 3.5"/>
+     </svg>
+    </span>
+    <span class="dropimgs-tx">
+     <b>من المعرض</b>
+     <span>صورة أو أكثر</span>
+    </span>
+    <input id="fileGal" type="file" accept="image/*" multiple class="vhidden">
+   </label>
+  </div>
+  <div class="photostrip" id="photoStrip" hidden></div>
   <p class="pnote" id="pnote">تُعالَج بـ Google Gemini API على الخطة المجانية، وقد تستخدمها Google لتحسين خدماتها وقد يراجعها أشخاص. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
@@ -2661,6 +2681,33 @@ const IMG_EXT=['jpg','jpeg','png','webp','bmp','gif'];
    good JPEG. The format is decided from the name first, then the MIME type, then
    the first bytes of the file, so a missing dot cannot cost him the upload. */
 const IMG_MAX=30*1024*1024;
+/* the compressed photo of each page he chose, so he can see what will be sent and
+   take it back before generating anything */
+const PHOTOS={};
+function paintPhotoStrip(){
+ const box=document.getElementById('photoStrip');if(!box)return;
+ const names=Object.keys(PHOTOS).filter(function(n){return texts[n]!==undefined});
+ box.replaceChildren();
+ if(!names.length){box.hidden=true;return}
+ box.hidden=false;
+ names.forEach(function(n,i){
+  const cell=document.createElement('div');cell.className='ph';
+  const im=document.createElement('img');im.src=PHOTOS[n];im.alt='';cell.appendChild(im);
+  const cap=document.createElement('span');cap.textContent=TX('صفحة ','Page ')+(i+1);cell.appendChild(cap);
+  const x=document.createElement('button');x.type='button';x.textContent='✕';
+  x.setAttribute('aria-label',TX('احذف الصورة','Remove the photo'));
+  x.onclick=function(){
+   try{delete texts[n]}catch(_){}
+   try{delete PHOTOS[n]}catch(_){}
+   try{delete FILEKIND[n]}catch(_){}
+   try{delete FILEPAGES[n]}catch(_){}
+   paintPhotoStrip();
+   try{toast({kind:'ok',title:TX('الصورة اتشالت','Photo removed'),sub:TX('مش هتتدخل في الملخص ولا الامتحان.','It will not be used in the summary or the exam.')})}catch(_){}
+  };
+  cell.appendChild(x);
+  box.appendChild(cell);
+ });
+}
 const MIME_KIND={
  'image/jpeg':'jpg','image/jpg':'jpg','image/pjpeg':'jpg','image/png':'png','image/webp':'webp',
  'image/gif':'gif','image/bmp':'bmp','image/x-ms-bmp':'bmp',
@@ -2716,7 +2763,70 @@ function ocrWorker(lang){
   logger:()=>{}
  });
 }
+/* A photo is shrunk on the device before anything leaves it: 1600px on the long
+   side and JPEG, which keeps one page near 200–400KB instead of several megabytes.
+   That is what keeps the request inside the body limit and keeps the free quota
+   from being spent on pixels the model does not need. */
+function photoJPEG(f,maxSide,quality){
+ return new Promise(function(res,rej){
+  const url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=function(){
+   try{
+    const side=Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height)||1;
+    const k=Math.min(1,(maxSide||1600)/side);
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round((img.naturalWidth||img.width)*k));
+    cv.height=Math.max(1,Math.round((img.naturalHeight||img.height)*k));
+    const ctx=cv.getContext('2d');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,cv.width,cv.height);
+    cv.toBlob(function(b){
+     URL.revokeObjectURL(url);
+     if(!b)return rej(new Error(TX('تعذّر تجهيز الصورة. جرّب صورة تانية.','The image could not be prepared. Try another one.')));
+     const rd=new FileReader();
+     rd.onload=function(){res({blob:b,data:String(rd.result||'').split(',').pop(),w:cv.width,h:cv.height})};
+     rd.onerror=function(){rej(new Error(TX('تعذّر قراءة الصورة. جرّب صورة تانية.','The image could not be read. Try another one.')))};
+     rd.readAsDataURL(b);
+    },'image/jpeg',quality||0.82);
+   }catch(e){URL.revokeObjectURL(url);rej(e)}
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);rej(new Error(TX('هذه الصورة غير قابلة للقراءة — الملف تالف أو ليس صورة. جرّب صورة أخرى.','This image cannot be read — the file is damaged or not an image. Try another one.')))};
+  img.src=url;
+ });
+}
+/* The model reads the page itself. Print or handwriting, it is asked to work from
+   what it can actually read and to say so plainly when it cannot — that answer is
+   the one line the student sees, and he retakes the photo. */
+async function readPhotoByModel(f,onProg){
+ onProg(.25,TX('بجهّز الصورة','Preparing the image'));
+ const j=await photoJPEG(f,1600,0.82);
+ try{PHOTOS[f.name]='data:image/jpeg;base64,'+j.data;paintPhotoStrip()}catch(_){}
+ onProg(.55,TX('بقرأ الصورة','Reading the page'));
+ const prompt='هذه صورة صفحة من مادة دراسية. اقرأ كل النص الظاهر فيها كما هو، وحافظ على ترتيب الأسطر والعناوين والقوائم، وبنفس لغة الصفحة (عربي أو إنجليزي). قد تكون مطبوعة أو مكتوبة بخط اليد. اكتب النص فقط بدون أي تعليق. لو الصورة غير واضحة أو مموّهة أو ليست مادة دراسية، اكتب كلمة واحدة بالضبط: UNREADABLE';
+ const r=await fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:prompt,max_tokens:4000,image:{mime:'image/jpeg',data:j.data}})});
+ const d=await r.json().catch(()=>null);
+ if(!r.ok)throw new Error((d&&d.error&&d.error.message)||TX('الخدمة مشغولة الآن. جرّب تاني بعد لحظة.','The service is busy right now. Try again in a moment.'));
+ const text=((d&&d.content)||[]).map(function(x){return x&&x.text?x.text:''}).join('').trim();
+ onProg(.9,TX('خلصت قراءة الصورة','Finished reading the page'));
+ if(!text||/^UNREADABLE/i.test(text.replace(/[^A-Za-z]/g,''))||text.replace(/\s+/g,'').length<25){
+  throw new Error(TX('الصورة مش واضحة. قرّب الكاميرا من الصفحة، خلّي الإضاءة أحسن، وصوّرها تاني.','The photo is not clear. Move the camera closer, use better light, and take it again.'));
+ }
+ return text;
+}
 async function readImage(f,onProg){
+ /* the model reads the photo; the on-device reader stays as the fallback for the
+    times the service itself is out, so a busy model never blocks a page */
+ try{return await readPhotoByModel(f,onProg)}
+ catch(e){
+  const msg=String((e&&e.message)||'');
+  const unreadable=/مش واضحة|not clear/.test(msg);
+  if(unreadable)throw e;
+  onProg(.6,TX('الخدمة مشغولة — بقرأ الصورة على الجهاز','Service busy — reading the page on the device'));
+  return readImageOnDevice(f,onProg);
+ }
+}
+async function readImageOnDevice(f,onProg){
  onProg(.3,TX('بقرأ الصورة','Reading the image'));
  await ensureLib('tesseract');
  if(!window.Tesseract)throw new Error('مكتبة قراءة الصور غير محمّلة، تأكد من الإنترنت وأعد المحاولة');
@@ -3181,7 +3291,7 @@ function uploadToast(files,errs){
 }
 /* two pickers, two handlers: the document one opens the files app, the image one
    opens the camera and the gallery, and neither can be routed to the other */
-['#fileDocs','#fileImgs'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''})});
+['#fileDocs','#fileCam','#fileGal'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''})});
 ['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over')}));
 $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});

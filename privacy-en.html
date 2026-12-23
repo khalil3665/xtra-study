@@ -58,7 +58,8 @@ footer a{color:var(--brand);text-decoration:none}
  <h2>1. What you upload</h2>
  <ul>
   <li>You can upload lecture or textbook files (PDF, Word, PowerPoint, plain text, CSV, JSON, HTML) or paste the text into the box provided.</li>
-  <li>The files themselves are never uploaded to any server. Reading the file and pulling the text out of it happen inside the browser on your device.</li>
+  <li>The files themselves are never uploaded to any server. Reading the file and pulling the text out of it happen inside the browser on your device. Photos you take with the camera or pick from the gallery are the one exception, described next.</li>
+  <li><b>Photos of pages</b>: if you photograph a page of study material, the app compresses it on your device first (1600 pixels on the long side at most, as JPEG), then the image goes from your device to the app server on Vercel, which passes it to the Google Gemini API so the text can be read from it, and the text comes back to your device. The app does not keep the photo: it is not written to any storage on our side, not written to the operations log, and does not survive the request. The text read from it is treated like the text of any document: it is stored on your device for the summary, the exam and the mentors to work on.</li>
   <li>For files you upload or study material you paste, only the extracted or pasted text leaves your device, and that is what gets summarised and what the exam is built from.</li>
  </ul>
 
