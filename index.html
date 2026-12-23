@@ -9701,6 +9701,10 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   var enough=total>=5&&list.some(function(t){return t.wrong>=2||t.misses>=3});
   return {enough:enough,total:total,all:list,top:enough?list.slice(0,3):[]};
  }
+ /* Arabic counts read as counts, not as a number with a noun glued on */
+ function arTimes(n){return n===1?'مرة واحدة':(n===2?'مرتين':(n<=10?n+' مرات':n+' مرة'))}
+ function arQs(n){return n===1?'سؤال واحد':(n===2?'سؤالين':(n<=10?n+' أسئلة':n+' سؤالًا'))}
+ function enTimes(n){return n===1?'once':(n===2?'twice':n+' times')}
  function arJoin(a){
   if(!a||!a.length)return '';
   if(a.length===1)return a[0];
@@ -9913,8 +9917,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
     t.top.forEach(function(x){
      map.append(h('div',{class:'qr-map-row'},
       h('b',{},x.name),
-      h('span',{dir:'auto'},T('أخطأت فيها '+(x.misses===1?'مرة واحدة':x.misses+' مرات')+' من '+x.q+' سؤال',
-                             'missed '+x.misses+(x.misses===1?' time':' times')+' out of '+x.q+' questions'))));
+      h('span',{dir:'auto'},T('أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q),
+                             'missed '+enTimes(x.misses)+' out of '+x.q+(x.q===1?' question':' questions')))));
     });
     card.append(map);
    }else{
