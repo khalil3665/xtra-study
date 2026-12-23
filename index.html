@@ -4272,6 +4272,18 @@ async function buildPaper(t,counts,diff,onProgress,focus,correction){
       :' ركّز أسئلة الجزء ده على الأقسام دي لأن الطالب غلط فيها قبل كده: '+focus.join(' · ')+'. خلي أغلب الأسئلة منها، وحط في كل سؤال حقل section فيه رقم القسم واسمه.')
    :(en?' Put a section field in every question with the section number and name from the material.'
       :' حط في كل سؤال حقل section فيه رقم القسم واسمه من المادة.');
+  /* what the account already knows he is weak in, so the next paper spends its
+     questions there. With no history the note is empty and the paper is exactly
+     what it was before. */
+  const weakNote=(function(){
+   try{
+    var t=(window.__qrev&&window.__qrev.topics)?window.__qrev.topics():null;
+    if(!t||!t.enough||!t.top||!t.top.length)return '';
+    var nm=t.top.map(function(x){return x.name});
+    return en?(' Weight the questions toward these topics, where his results are weakest: '+nm.join(' \u00b7 ')+'. Most of the questions should come from them, with the rest of the material still represented.')
+             :(' خلي نسبة أكبر من الأسئلة في المواضيع دي لأن نتيجته فيها أضعف: '+nm.join(' \u00b7 ')+'، وخلي أغلب الأسئلة منها مع تمثيل لباقي المادة.');
+   }catch(_){return ''}
+  })();
   const avoidNote=(avoid&&avoid.length)
    ?(en?' These questions are already in the exam: do not repeat them, write new and different ones:\n- '+avoid.slice(0,10).join('\n- ')
       :' الأسئلة دي موجودة بالفعل في الامتحان، فما تعيدهاش واعمل أسئلة جديدة مختلفة:\n- '+avoid.slice(0,10).join('\n- '))
@@ -4281,9 +4293,9 @@ async function buildPaper(t,counts,diff,onProgress,focus,correction){
       :' مهم جدًا: الامتحان لازم يكون بلغة المادة نفسها، وهي العربية. الأسئلة والاختيارات والشرح والإجابة النموذجية كلها بالعربية، ومن غير أي ترجمة. دي محاولة تانية لأن الأولى رجعت بلغة تانية.')
    :'';
   const prompt=en
-   ?'You are a university exam writer. Write questions from the material below at '+(DIFF_EN[diff]||'medium')+' level, in the same language as the material.'+partNote+focusNote+avoidNote+fixNote
+   ?'You are a university exam writer. Write questions from the material below at '+(DIFF_EN[diff]||'medium')+' level, in the same language as the material.'+partNote+focusNote+weakNote+avoidNote+fixNote
     +' The exact number required: '+tf+' true/false, '+mc+' multiple choice (4 options), '+es+' essay. Return JSON only: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"model answer","explanation":""}]} where answer in mcq is the index of the correct option starting at 0.\n\nMaterial:\n'+parts[i]
-   :'أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+avoidNote+fixNote
+   :'أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+weakNote+avoidNote+fixNote
     +' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i];
   const r=await ask(prompt,8000,spec);
   let added=0;
@@ -6739,6 +6751,22 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
     rv.append(h('div',{class:'xr-review-line'},T('راجع أخطاءك: أسئلة على ما أخطأت فيه فقط — '+misses.join(' · '),'Review your mistakes: questions on exactly what you missed — '+misses.join(' · '))));
     rv.append(h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();var b=document.getElementById('goExam');if(b)b.click()}},T('امتحان على اللي غلطت فيه ('+misses.length+')','An exam on what you missed ('+misses.length+')')));
     panel.append(rv);
+   }
+  }catch(_){}
+
+  /* where he is weakest, and what to do about it — or the truth that there is
+     not enough history to say yet */
+  try{
+   var wl=(window.__qrev&&window.__qrev.weakLine)?window.__qrev.weakLine():'';
+   if(wl){
+    var wbox=h('div',{class:'xr-weak'},h('p',{},wl));
+    var tp=(window.__qrev.topics)?window.__qrev.topics():null;
+    if(tp&&tp.enough&&tp.top.length){
+     wbox.append(h('button',{class:'btn ghost wide',type:'button',onclick:function(){
+      var b=document.getElementById('goExam');if(b)b.click();
+     }},T('امتحان على أضعف نقطتين','An exam on my weakest topics')));
+    }
+    panel.append(wbox);
    }
   }catch(_){}
 
@@ -9486,8 +9514,19 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 /* مراجعة اليوم: a card at the top of the workspace when something is due, and a
    full screen that asks one question at a time. */
 #qrevCard{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 15px;margin:0 0 12px}
-#qrevCard .qrev-eyebrow{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.2px}
+#qrevCard .qrev-eyebrow,.qr-map-h{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.2px}
 #qrevCard p{margin:6px 0 11px;font-size:14.5px;line-height:1.8;color:var(--ink)}
+.qr-weak{margin:6px 0 0;font-size:13.5px;line-height:1.75;color:var(--ink2);background:#f4f2ff;border:1px solid var(--line);border-radius:12px;padding:8px 11px}
+.qr-map{margin:12px 0 4px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.qr-map-h{padding:9px 12px;background:#f7f6fc;border-bottom:1px solid var(--line)}
+.qr-map-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.qr-map-row:last-child{border-bottom:0}
+.qr-map-row b{color:var(--ink);font-weight:700}
+.qr-map-row span{font-size:12.5px;color:#6a6482;text-align:end}
+.qr-map-none{margin:10px 0 0;font-size:13.5px;color:var(--ink2)}
+.xr-weak{margin:12px 0 4px;border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:#f9f8ff}
+.xr-weak p{margin:0 0 9px;font-size:14px;line-height:1.8;color:var(--ink)}
+.xr-weak p:last-child{margin:0}
 #qrevWrap{position:fixed;inset:0;z-index:92;background:var(--bg);display:none;overflow-y:auto;
  padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 18px)}
 #qrevWrap.open{display:block}
@@ -9642,6 +9681,45 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   if(changed){write(st);push();paintCard()}
  }
 
+ /* ---- خريطة الضعف: إيه اللي بيغلط فيه فعلًا، بالموضوع ----
+    من طابور المراجعة اللي الحساب بيحفظه أصلًا (مادة كل سؤال وعدد مرات الخطأ)، ومن
+    غير أي جمع جديد: لا نص مادة ولا إجابات. والضيف بيتبني له نفس الخريطة على جهازه. */
+ function topics(){
+  var st=read(),by={},total=0;
+  Object.keys(st).forEach(function(k){
+   var r=st[k];if(!r)return;total++;
+   var name=String(r.subject||'').trim();
+   if(!name)return;
+   var t=by[name]||(by[name]={name:name,q:0,misses:0,wrong:0,due:0});
+   t.q++;
+   t.misses+=Math.min(3,Number(r.misses)||1);
+   if(!r.done)t.wrong++;
+   if(!r.done&&r.due&&r.due<=Date.now())t.due++;
+  });
+  var list=Object.keys(by).map(function(k){return by[k]});
+  list.sort(function(a,b){return (b.misses-a.misses)||(b.wrong-a.wrong)||(b.q-a.q)});
+  var enough=total>=5&&list.some(function(t){return t.wrong>=2||t.misses>=3});
+  return {enough:enough,total:total,all:list,top:enough?list.slice(0,3):[]};
+ }
+ function arJoin(a){
+  if(!a||!a.length)return '';
+  if(a.length===1)return a[0];
+  if(a.length===2)return a[0]+' و'+a[1];
+  return a.slice(0,-1).join('، ')+' و'+a[a.length-1];
+ }
+ /* the one honest line: his weakest two or three, or the truth that there is not
+    enough history yet to name anyone */
+ function weakLine(){
+  var t=topics();
+  if(t.enough&&t.top.length){
+   var nm=t.top.map(function(x){return x.name});
+   return T('أضعف نقطتك دلوقتي: '+arJoin(nm)+'. ذاكرهم قبل الامتحان الجاي، وابدأ بأسئلتهم في مراجعة اليوم.',
+            'Your weakest topics right now: '+nm.join(' · ')+'. Study them before the next exam, starting with their questions in today\u2019s review.');
+  }
+  return T('لسه محتاج امتحان كمان أو اتنين عشان أقدر أقولك أضعف نقطتك بصراحة — من غير تخمين.',
+           'One or two more exams and I can tell you honestly where you are weakest, without guessing.');
+ }
+
  function dueItems(){
   var t=Date.now(),st=read(),out=[];
   Object.keys(st).forEach(function(k){var r=st[k];if(r&&!r.done&&r.due&&r.due<=t)out.push(r)});
@@ -9738,10 +9816,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function head(live){
   var n=session.list.length;
-  return h('div',{class:'qr-head'},
+  var t=topics();
+  var box=h('div',{class:'qr-head'},
    h('h2',{},T('مراجعة اليوم','Today’s review')),
    live?h('span',{class:'qr-count',dir:'ltr'},(session.i+1)+' / '+n):h('span'),
    h('button',{class:'qr-x',type:'button','aria-label':T('إغلاق','Close'),onclick:close},'✕'));
+  if(t.enough&&t.top.length){
+   var nm=t.top.map(function(x){return x.name});
+   box.append(h('p',{class:'qr-weak'},T('أضعف نقطتك: '+arJoin(nm)+' — بنبدأ بيها.','Weakest right now: '+nm.join(' · ')+' — starting there.')));
+  }
+  return box;
  }
  function draw(){
   var inner=ensureWrap().firstChild;
@@ -9815,15 +9899,34 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function doneCard(){
   var n=session.list.length,r=session.right;
-  return h('div',{class:'qr-card qr-empty'},
+  var card=h('div',{class:'qr-card qr-empty'},
    h('div',{class:'qr-badge'},'✓'),
    h('h3',{},T('خلصت مراجعة النهاردة','Today’s review is done')),
-   h('p',{},T('عرفت '+r+' من '+n+'. اللي عرفت إجابته صح هيرجع بعد فترة أطول، واللي غلطت فيه هيرجع بكرة.','You knew '+r+' of '+n+'. What you got right comes back later, and what you missed comes back tomorrow.')),
-   h('button',{class:'btn wide',type:'button',onclick:close},T('تمام','Done')));
+   h('p',{},T('عرفت '+r+' من '+n+'. اللي عرفت إجابته صح هيرجع بعد فترة أطول، واللي غلطت فيه هيرجع بكرة.','You knew '+r+' of '+n+'. What you got right comes back later, and what you missed comes back tomorrow.')));
+  /* the map, so "what am I weak in" has an answer on the screen and not only in a
+     model prompt */
+  try{
+   var t=topics();
+   if(t.enough&&t.top.length){
+    var map=h('div',{class:'qr-map'});
+    map.append(h('div',{class:'qr-map-h'},T('خريطة الضعف','Weakness map')));
+    t.top.forEach(function(x){
+     map.append(h('div',{class:'qr-map-row'},
+      h('b',{},x.name),
+      h('span',{dir:'auto'},T('أخطأت فيها '+(x.misses===1?'مرة واحدة':x.misses+' مرات')+' من '+x.q+' سؤال',
+                             'missed '+x.misses+(x.misses===1?' time':' times')+' out of '+x.q+' questions'))));
+    });
+    card.append(map);
+   }else{
+    card.append(h('p',{class:'qr-map-none'},weakLine()));
+   }
+  }catch(_){}
+  card.append(h('button',{class:'btn wide',type:'button',onclick:close},T('تمام','Done')));
+  return card;
  }
 
  /* the exam hands its graded result here the moment it is saved */
- window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow};
+ window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow,topics:topics,weakLine:weakLine};
  var prevRemember=window.__rememberMisses;
  if(typeof prevRemember==='function'){
   window.__rememberMisses=function(res){try{prevRemember(res)}catch(e){}try{remember(res)}catch(e){}};
