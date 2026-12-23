@@ -8,7 +8,35 @@ async function main(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!auth.ready()) return send(res, 200, { signedIn: false, configured: false });
   const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 200, { signedIn: false, configured: true });
+  if (!sess) {
+    /* no cookie: inside PiNet's frame the page carries a signed token instead.
+       It names the account, so the same answer can be given without one — and a
+       forged or expired token resolves to nobody, exactly like no cookie. */
+    const uid = auth.whoRead((req.query && req.query.who) || '');
+    if (!uid) return send(res, 200, { signedIn: false, configured: true });
+    let voice = null;
+    try {
+      const pref = await recordGet('prefs', uid);
+      if (pref && (pref.voice === 'male' || pref.voice === 'female')) voice = pref.voice;
+    } catch (e) { /* a missing preference is not a failed sign-in */ }
+    let ent = { active: false, expiresAt: null };
+    try {
+      const { getEntitlement } = require('../../lib/pi-core');
+      const got = await getEntitlement(uid);
+      ent = { active: !!got.active, expiresAt: got.expiresAt || null };
+    } catch (e) { /* a missing subscription is not a failed sign-in */ }
+    return send(res, 200, {
+      who: auth.whoToken(uid),
+      signedIn: true,
+      configured: true,
+      kind: 'pi',
+      email: '',
+      username: null,
+      hasRecovery: false,
+      voice: voice,
+      entitlement: { active: !!ent.active, expiresAt: ent.expiresAt || null },
+    });
+  }
   // A Pi session that came back on its own keeps "last seen" honest without
   // counting as a new sign-in. Never blocks the answer.
   if ((sess.kind || 'email') === 'pi') {
@@ -27,7 +55,7 @@ async function main(req, res) {
     /* a missing preference is not a failed sign-in */
   }
   return send(res, 200, {
-    who: auth.whoToken(String((sess && (sess.entUid || sess.uid)) || '')),
+    who: auth.whoToken(String((sess && (sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : ''))) || '')),
     signedIn: true,
     configured: true,
     kind: sess.kind || 'email',

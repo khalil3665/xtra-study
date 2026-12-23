@@ -122,9 +122,9 @@ async function logout(req, res) {
 /* One small preference, kept with the account so the choice follows the student
    to another device. Nothing here is private: it is which voice reads to him. */
 async function prefs(req, res, body) {
-  const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
-  const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
+  const who = await auth.accountFrom(req, body);
+  if (!who) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  const uid = who.acct;
   if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
   const voice = String((body && body.voice) || '').toLowerCase();
   if (voice !== 'male' && voice !== 'female') return send(res, 400, { error: { message: 'صوت غير معروف.' } });
@@ -164,9 +164,9 @@ function cleanItem(r) {
 }
 
 async function qrev(req, res, body) {
-  const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
-  const uid = String((sess.entUid || (sess.uid ? auth.accountUid(sess.uid) : '')) || '');
+  const who = await auth.accountFrom(req, body);
+  if (!who) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  const uid = who.acct;
   if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
   const rec = await recordGet('qrev', uid).catch(function () { return null; });
   const kept = rec && Array.isArray(rec.items) ? rec.items : [];

@@ -195,7 +195,7 @@ module.exports = async function handler(req, res) {
     return send(res, 200, { ok: true, counted: !!took });
   }
 
-  const paid = await paidAccess(req);
+  const paid = await paidAccess(req, body);
   if (!paid.ok) return send(res, paid.status, { error: { message: paid.message } });
 
   let headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';

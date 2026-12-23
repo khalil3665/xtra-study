@@ -305,7 +305,7 @@ async function finishPaperNow(req, res, uid, body) {
     // keeps their objective score and the essay counts as not graded.
     let allowed = true;
     if (paywallOn()) {
-      const paid = await paidAccess(req);
+      const paid = await paidAccess(req, body);
       allowed = !!paid.ok;
     }
     if (allowed) {
@@ -369,23 +369,28 @@ async function main(req, res) {
   if (wantsCleanup(req)) return cleanup(req, res);
   if (!auth.ready()) return send(res, 503, { error: { message: 'الحساب غير مُهيَّأ على الخادم بعد.' } });
 
-  const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 401, { error: { message: 'تحتاج تسجيل الدخول ليُحفظ النتيجة مع حسابك.' } });
-  const id = uidOf(sess);
-  if (!id) return send(res, 401, { error: { message: 'محتاج تسجيل دخول.' } });
-
   if (req.method === 'GET') {
-    const rec = await recordGet('exams', id);
+    /* a read carries no body, so the signed token may arrive in the query */
+    const who = await auth.accountFrom(req, { who: (req.query && req.query.who) || '' });
+    if (!who) return send(res, 401, { error: { message: 'تحتاج تسجيل الدخول ليُحفظ النتيجة مع حسابك.' } });
+    const id0 = who.uid;
+    if (!id0) return send(res, 401, { error: { message: 'محتاج تسجيل دخول.' } });
+    const rec0 = await recordGet('exams', id0);
     return send(res, 200, {
-      result: (rec && rec.last) || null,
-      best: (rec && rec.best) || null,
-      count: Number(rec && rec.count) || 0,
+      result: (rec0 && rec0.last) || null,
+      best: (rec0 && rec0.best) || null,
+      count: Number(rec0 && rec0.count) || 0,
     });
   }
+  const early = readBody(req);
+  const who = await auth.accountFrom(req, early);
+  if (!who) return send(res, 401, { error: { message: 'تحتاج تسجيل الدخول ليُحفظ النتيجة مع حسابك.' } });
+  const id = who.uid;
+  if (!id) return send(res, 401, { error: { message: 'محتاج تسجيل دخول.' } });
 
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
 
-  const body = readBody(req);
+  const body = early || readBody(req);
   if (!body) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
   if (body.action === 'start') return startPaper(req, res, id, body);
   if (body.examId) return finishPaper(req, res, id, body);

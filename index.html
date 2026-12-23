@@ -3344,6 +3344,9 @@ function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'
    with no material, no name and no device on it. Fired and forgotten, so a slow
    or missing store can never slow a request or fail one. */
 let PASTE_COUNTED='';
+/* the signed token that names the account when the cookie cannot travel (the app
+   runs inside PiNet's frame); it is verified on the server, never trusted here */
+function whoTok(){try{return localStorage.getItem('xs_who')||''}catch(_){return ''}}
 function count(what){
  try{
   let who='';
@@ -4931,7 +4934,7 @@ let SUB_BUSY=false;
    both there is nothing to ask, and that is not a "no". */
 async function readEntitlement(){
  try{
-  const r=await fetch('/api/auth/me',{headers:{accept:'application/json'}});
+  const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{accept:'application/json'}});
   const m=r.ok?await r.json():null;
   if(m&&m.signedIn){
    try{if(m.who)localStorage.setItem('xs_who',String(m.who))}catch(_){}
@@ -5113,7 +5116,7 @@ async function entitlement(){
  if(ENT)return ENT;
  if(!PAY.paymentsReady)return ENT={active:false};
  /* a signed-in session already knows the subscription: no Pi prompt needed */
- try{const r=await fetch('/api/auth/me');const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
+ try{const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''));const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
  const a=await ensureAuth();
  if(!a)return ENT={active:false};
  try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});try{if(d&&d.who)localStorage.setItem('xs_who',String(d.who))}catch(_){}ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
@@ -6460,7 +6463,7 @@ function wipeWork(){
  async function boot(){
   build();
   let me=null,answered=false;
-  try{ const r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}}); answered=r.ok; me=await r.json() }catch(_){ me=null }
+  try{ const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{'accept':'application/json'}}); answered=r.ok; me=await r.json() }catch(_){ me=null }
   if(answered&&me&&me.signedIn){
    /* the cookie from the last visit still checks out: back in, no Pi prompt */
    AUTH={kind:me.kind||'email',email:me.email||'',username:me.username||null};
@@ -6620,7 +6623,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    });
    var want=qs;
    fetch('/api/exam',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({action:'start',questions:questions})})
+    body:JSON.stringify({action:'start',questions:questions,who:whoTok()})})
     .then(function(r){return r.ok?r.json():null})
     .then(function(d){if(d&&d.examId&&PAPER.for===want)PAPER.id=d.examId})
     .catch(function(){});
@@ -6632,7 +6635,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
    if(!a||!a.signedIn)return;
    if(!PAPER.id)return; /* مفيش ورقة مفتوحة على السيرفر: مفيش حاجة تتحفظ */
    fetch('/api/exam',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({examId:PAPER.id,answers:examAnswers||{}})})
+    body:JSON.stringify({examId:PAPER.id,answers:examAnswers||{},who:whoTok()})})
     .then(function(res){return res.ok?res.json():null})
     .then(function(d){
      if(!d||!d.result)return;
@@ -6655,7 +6658,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
   try{
    var a=(typeof window.__authState==='function')?window.__authState():null;
    if(!a||!a.signedIn)return;
-   fetch('/api/exam',{headers:{accept:'application/json'},cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+   fetch('/api/exam'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{accept:'application/json'},cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d||!d.result)return;
     var loc=localResult();
     if(!loc||String(d.result.at||'')>String(loc.at||'')){
@@ -8192,7 +8195,7 @@ window.XSCode=function(code,after){
   E=window.XSSheet.el;
   var has=false;
   try{
-   var r=await fetch('/api/auth/me',{headers:{'accept':'application/json'}});
+   var r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{'accept':'application/json'}});
    var d=await r.json();
    has=!!(d&&d.hasRecovery);
   }catch(_){}
@@ -9032,7 +9035,7 @@ body.has-work .rd-bar{top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) +
   chunks.forEach(function(c){c.blob=null});
   if(running||deviceRunning)stop();
   if(note){note.hidden=true;note.textContent=''}
-  fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'prefs',voice:v})}).catch(function(){});
+  fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'prefs',voice:v,who:whoTok()})}).catch(function(){});
  }
  /* The row in Settings. It is built only when the server says the choice is
     real, so a project without the voice key shows nothing at all. */
@@ -9571,12 +9574,12 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var g=readGone(),gone=[];
    Object.keys(g).forEach(function(k){gone.push({id:k,at:g[k]})});
    fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({action:'qrev',items:Object.values(read()).slice(0,300),gone:gone.slice(0,300)})}).catch(function(){});
+    body:JSON.stringify({action:'qrev',who:whoTok(),items:Object.values(read()).slice(0,300),gone:gone.slice(0,300)})}).catch(function(){});
   }catch(e){}
  }
  function pull(){
   try{
-   fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'qrev'})})
+   fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'qrev',who:whoTok()})})
     .then(function(r){return r.ok?r.json():null}).then(function(d){
      if(!d)return;
      var st=read(),gone=readGone(),changed=false;
