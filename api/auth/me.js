@@ -12,7 +12,7 @@ async function main(req, res) {
     /* no cookie: inside PiNet's frame the page carries a signed token instead.
        It names the account, so the same answer can be given without one — and a
        forged or expired token resolves to nobody, exactly like no cookie. */
-    const uid = auth.whoRead((req.query && req.query.who) || '');
+    const uid = await auth.whoValid((req.query && req.query.who) || '');
     if (!uid) return send(res, 200, { signedIn: false, configured: true });
     let voice = null;
     try {

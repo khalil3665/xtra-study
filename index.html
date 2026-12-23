@@ -4940,6 +4940,7 @@ async function readEntitlement(){
    try{if(m.who)localStorage.setItem('xs_who',String(m.who))}catch(_){}
    if(m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
   }
+  if(m&&m.signedIn===false){try{localStorage.removeItem('xs_who')}catch(_){}}
  }catch(_){}
  if(PI_UA){const e=await entitlement();if(e)return e}
  return null;
@@ -5767,8 +5768,8 @@ function downloadKind(kind,withKey){
     clearTimeout(timer); armed=false; btn.disabled=true;
     btn.textContent=ar?'بيحذف...':'Deleting…';
     try{
-     const r=await fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',confirm:true})});
-     if(r.ok){ location.reload(); return; }
+     const r=await fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'delete',confirm:true,who:whoTok()})});
+     if(r.ok){ try{localStorage.removeItem('xs_who')}catch(_){}; location.reload(); return; }
      const d=await r.json().catch(function(){return {}});
      note.textContent=(d&&d.error&&d.error.message)||(ar?'تعذّر الحذف. أعد المحاولة.':'Could not delete. Try again.');
     }catch(_){ note.textContent=ar?'تعذّر الوصول إلى الخادم.':'Could not reach the server.'; }
@@ -6374,7 +6375,8 @@ function wipeWork(){
 
  async function signOut(){
   const b=document.getElementById('acctChip'); if(b)b.disabled=true;
-  try{ await post('/api/auth/logout') }catch(_){}
+  try{ await post('/api/auth/logout',{who:whoTok()}) }catch(_){}
+  try{ localStorage.removeItem('xs_who') }catch(_){}
   AUTH=null;
   try{localStorage.setItem('xs_guest','1');localStorage.removeItem('xs_had_session')}catch(_){}
   syncChip(); setScreen(false); show('up');

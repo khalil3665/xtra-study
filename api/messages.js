@@ -188,7 +188,7 @@ module.exports = async function handler(req, res) {
         let uid = sess ? String(sess.entUid || sess.uid || '') : '';
         /* inside PiNet's frame the session cookie does not travel, so the page
            carries a signed token naming the account instead */
-        if (!uid && body.who) uid = auth.whoRead(body.who);
+        if (!uid && body.who) uid = await auth.whoValid(body.who);
         if (uid) await people.act(uid, body.event);
       }
     } catch (e) { /* a list is never worth a failed request */ }

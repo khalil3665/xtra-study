@@ -112,11 +112,18 @@ async function recovery(req, res) {
   return send(res, 200, { recovery: code });
 }
 
-async function logout(req, res) {
+async function logout(req, res, body) {
   let ended = false;
   try { ended = await auth.endSession(req); } catch (e) { /* the cookie is cleared below either way */ }
+  /* inside PiNet's frame there is no cookie to end, so the signed token the page
+     carries is what ends the session: every token minted before now is refused */
+  let tokenEnded = false;
+  try {
+    const who = await auth.accountFrom(req, body);
+    if (who && who.via === 'token') tokenEnded = await auth.killTokens(who.acct);
+  } catch (e) { /* the page clears its copy either way */ }
   res.setHeader('set-cookie', auth.clearCookieHeader());
-  return send(res, 200, { signedIn: false, ended: ended });
+  return send(res, 200, { signedIn: false, ended: ended, tokenEnded: tokenEnded });
 }
 
 /* One small preference, kept with the account so the choice follows the student
@@ -214,10 +221,14 @@ async function qrev(req, res, body) {
 /* The student's own «احذف حسابي». It needs the session it is deleting and an
    explicit confirm from the page, because there is no undo and no backup. */
 async function remove(req, res, body) {
-  const sess = await auth.currentSession(req);
-  if (!sess) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  /* the same door as everything else: the cookie when it travels, the signed
+     token when it does not, and an explicit confirm either way */
+  const who = await auth.accountFrom(req, body);
+  if (!who) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
   if (!body || body.confirm !== true) return send(res, 400, { error: { message: 'الحذف محتاج تأكيد.' } });
+  const sess = who.sess || { uid: who.uid, entUid: who.uid, kind: 'pi' };
   const out = await auth.deleteAccount(sess);
+  if (who.via === 'token') { try { await auth.killTokens(who.acct); } catch (e) { /* records are gone */ } }
   res.setHeader('set-cookie', auth.clearCookieHeader());
   if (!out.ok) {
     return send(res, 502, { error: { message: 'تعذّر إتمام الحذف كاملًا. أعد المحاولة، وإن تكرر راسلنا على بريد الخصوصية.' } });
@@ -232,7 +243,7 @@ async function main(req, res) {
   const fromQuery = /[?&](?:action|a)=([a-z]+)/.exec(url);
   const action = String((body && body.action) || (fromQuery ? fromQuery[1] : '')).toLowerCase();
 
-  if (action === 'logout') return logout(req, res);
+  if (action === 'logout') return logout(req, res, body);
   if (!auth.ready()) return notReady(res);
   if (action === 'recover') return recover(req, res, body);
   if (action === 'password') return password(req, res, body);
