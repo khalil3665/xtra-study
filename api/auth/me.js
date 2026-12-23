@@ -27,6 +27,7 @@ async function main(req, res) {
     /* a missing preference is not a failed sign-in */
   }
   return send(res, 200, {
+    who: auth.whoToken(String((sess && (sess.entUid || sess.uid)) || '')),
     signedIn: true,
     configured: true,
     kind: sess.kind || 'email',

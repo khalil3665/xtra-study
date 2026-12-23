@@ -4933,7 +4933,10 @@ async function readEntitlement(){
  try{
   const r=await fetch('/api/auth/me',{headers:{accept:'application/json'}});
   const m=r.ok?await r.json():null;
-  if(m&&m.signedIn&&m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
+  if(m&&m.signedIn){
+   try{if(m.who)localStorage.setItem('xs_who',String(m.who))}catch(_){}
+   if(m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
+  }
  }catch(_){}
  if(PI_UA){const e=await entitlement();if(e)return e}
  return null;
@@ -5113,7 +5116,7 @@ async function entitlement(){
  try{const r=await fetch('/api/auth/me');const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
  const a=await ensureAuth();
  if(!a)return ENT={active:false};
- try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
+ try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});try{if(d&&d.who)localStorage.setItem('xs_who',String(d.who))}catch(_){}ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
  return ENT;
 }
 /* البوابة: مكان واحد بس. لو PAYWALL_ENABLED مش متظبط، كل حاجة زي ما هي. */

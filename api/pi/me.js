@@ -14,6 +14,7 @@ async function main(req, res) {
   return send(res, 200, {
     uid: user.uid,
     username: user.username,
+    who: require('../../lib/auth-core').whoToken(user.uid),
     entitlement: {
       active: ent.active,
       expiresAt: ent.expiresAt,
