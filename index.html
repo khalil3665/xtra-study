@@ -9582,6 +9582,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function pull(){
   try{
+   /* a guest has no queue on the server to read, so the app does not ask */
+   var a=(typeof window.__authState==='function')?window.__authState():null;
+   if(!whoTok()&&!(a&&a.signedIn))return;
    fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'qrev',who:whoTok()})})
     .then(function(r){return r.ok?r.json():null}).then(function(d){
      if(!d)return;
