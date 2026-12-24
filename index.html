@@ -3347,7 +3347,14 @@ window.__markA=(window.__markA||0)+1;
  function mark(){opened=true;help.hidden=true}
  ['#fileDocs','#fileCam','#fileGal'].forEach(function(s){var el=$(s);if(!el)return;el.addEventListener('change',mark);el.addEventListener('cancel',mark)});
  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')opened=true});
- function watch(){opened=false;clearTimeout(timer);timer=setTimeout(function(){if(opened)return;if(document.visibilityState==='visible'&&document.hasFocus()){say();help.hidden=false}},1600)}
+ /* the line is for the framed case only: that is where Pi Browser drops the picker,
+    and it must never turn up for someone in a normal browser tab. */
+ var framed=false;try{framed=window.top!==window.self}catch(_){framed=true}
+ function watch(){opened=false;clearTimeout(timer);timer=setTimeout(function(){
+  if(opened||!framed)return;
+  if(document.visibilityState!=='visible')return;
+  say();help.hidden=false;
+ },2000)}
  pairs.forEach(function(p){var b=$('#'+p[0]);if(b)b.addEventListener('click',watch)});
  openBtn.addEventListener('click',function(){
   var t='';try{t=(typeof whoTok==='function'?whoTok():'')||''}catch(_){}
