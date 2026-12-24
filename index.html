@@ -330,6 +330,8 @@ body{background:var(--bg);line-height:1.7}
  .hbtn{padding:6px 7px;font-size:11px}
 }
 .pnote{font-size:11.5px;line-height:1.65;color:var(--mute);margin:10px 2px 0;text-align:start;font-weight:500}
+.chooserhelp{margin-top:10px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);border-radius:14px;background:var(--brand-soft);font-size:13px;line-height:1.65;color:var(--ink2);text-align:start;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.chooserhelp .btn{font-size:13.5px;padding:9px 16px}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
@@ -505,7 +507,7 @@ nav.steps button.on .n{background:rgba(255,255,255,.18);border-color:transparent
 /* ================= mobile pass: touch targets, safe areas, viewport units ================= */
 html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
 button,.btn,.hbtn,.opt,.drop,.mbtn,.fcard,label.drop,textarea{-webkit-tap-highlight-color:transparent}
-button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop{touch-action:manipulation}
+button,.btn,.hbtn,.opt,.mbtn,.fcard,label.drop,#drop,#dropCam,#dropGal{touch-action:manipulation}
 .vhidden{position:absolute!important;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;padding:0;margin:-1px}
 /* header actions: a real 44px target on every screen, not a 28px icon */
 .hbtn{min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -2302,7 +2304,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <div class="card">
   <span class="eyebrow">الخطوة 1</span>
   <h2>ارفع مادة المذاكرة</h2>
-  <label class="drop" id="drop">
+  <div class="drop" id="drop" role="button" tabindex="0" aria-label="ارفع ملفات المنهج">
    <span class="ico" aria-hidden="true">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="color:var(--brand)">
      <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>
@@ -2317,10 +2319,10 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
    <!-- الملفات ليها خانة لوحدها، والـaccept بتاعها مفيهوش أي نوع صورة: الخلط بين
         الاتنين هو اللي كان بيودّي الضغطة على أندرويد للكاميرا والمعرض بدل تطبيق
         الملفات. الصور ليها الخانة اللي تحت. -->
+   </div>
    <input id="fileDocs" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json,text/html" class="vhidden">
-  </label>
   <div class="row" id="photoRow" style="gap:8px;margin-top:8px">
-   <label class="dropimgs" id="dropCam" style="flex:1;min-width:0">
+   <div class="dropimgs" id="dropCam" role="button" tabindex="0" style="flex:1;min-width:0">
     <span class="ico" aria-hidden="true">
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>
@@ -2330,9 +2332,9 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
      <b>صوّر الصفحة</b>
      <span>الكاميرا</span>
     </span>
+    </div>
     <input id="fileCam" type="file" accept="image/*" capture="environment" class="vhidden">
-   </label>
-   <label class="dropimgs" id="dropGal" style="flex:1;min-width:0">
+   <div class="dropimgs" id="dropGal" role="button" tabindex="0" style="flex:1;min-width:0">
     <span class="ico" aria-hidden="true">
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l3 3.5"/>
@@ -2342,10 +2344,14 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
      <b>من المعرض</b>
      <span>صورة أو أكثر</span>
     </span>
+    </div>
     <input id="fileGal" type="file" accept="image/*" multiple class="vhidden">
-   </label>
   </div>
   <div class="photostrip" id="photoStrip" hidden></div>
+  <div class="chooserhelp" id="chooserHelp" hidden>
+   <span id="chooserHelpTx">متصفح باي مش بيفتح قائمة الملفات جوه الصفحة المدمجة. افتح التطبيق في تاب لوحده، وهتفضل مسجّل دخول.</span>
+   <button type="button" class="btn ghost" id="chooserOpen">افتح التطبيق في تاب</button>
+  </div>
   <p class="pnote" id="pnote">تُعالَج بـ Google Gemini API على الخطة المجانية، وقد تستخدمها Google لتحسين خدماتها وقد يراجعها أشخاص. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
@@ -3308,6 +3314,51 @@ function uploadToast(files,errs){
 ['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over')}));
 $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
+/* ---------- the chooser has to open from the tap itself ----------
+   Pi Browser is an Android webview, and inside the PiNet frame it did not open the
+   file chooser when the tap travelled label -> input: the tap landed, the input got
+   the click, and the chooser never appeared. So every visible control is now its own
+   button that calls the input's click() inside the same tap, which is the path a
+   webview honours. If the chooser still does not appear, the card says so plainly
+   and offers the app in its own tab, signed in, where it does open. */
+window.__markA=(window.__markA||0)+1;
+(function(){
+ window.__markB=(window.__markB||0)+1;
+ var pairs=[['drop','fileDocs'],['dropCam','fileCam'],['dropGal','fileGal']];
+ pairs.forEach(function(p){
+  var b=$('#'+p[0]), inp=$('#'+p[1]);
+  if(!b||!inp)return;
+  function fire(e){
+   if(e&&e.target===inp)return;
+   if(e&&e.preventDefault)e.preventDefault();
+   try{inp.click()}catch(_){}
+  }
+  b.addEventListener('click',fire);window.__markC=(window.__markC||0)+1;
+  b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(e)}});
+ });
+ var help=$('#chooserHelp'), openBtn=$('#chooserOpen'), tx=$('#chooserHelpTx'), timer=null, opened=false;
+ if(!help||!openBtn)return;
+ /* the wording is set when it is shown, not at load: the language switch is
+    initialised later in this same block, and reading it here would stop the block. */
+ function say(){
+  if(tx)tx.textContent=TX('متصفح باي مش بيفتح قائمة الملفات جوه الصفحة المدمجة. افتح التطبيق في تاب لوحده، وهتفضل مسجّل دخول.','Pi Browser is not opening the file picker inside the embedded page. Open the app in its own tab and you stay signed in.');
+  openBtn.textContent=TX('افتح التطبيق في تاب','Open the app in its own tab');
+ }
+ function mark(){opened=true;help.hidden=true}
+ ['#fileDocs','#fileCam','#fileGal'].forEach(function(s){var el=$(s);if(!el)return;el.addEventListener('change',mark);el.addEventListener('cancel',mark)});
+ document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')opened=true});
+ function watch(){opened=false;clearTimeout(timer);timer=setTimeout(function(){if(opened)return;if(document.visibilityState==='visible'&&document.hasFocus()){say();help.hidden=false}},1600)}
+ pairs.forEach(function(p){var b=$('#'+p[0]);if(b)b.addEventListener('click',watch)});
+ openBtn.addEventListener('click',function(){
+  var t='';try{t=(typeof whoTok==='function'?whoTok():'')||''}catch(_){}
+  var u=location.origin+'/'+(t?('?t='+encodeURIComponent(t)):'');
+  var w=null;
+  try{w=window.open(u,'_blank','noopener')}catch(_){}
+  if(w)return;
+  try{if(window.top&&window.top!==window.self){window.top.location.href=u;return}}catch(_){}
+  location.href=u;
+ });
+})();
 
 function material(){return (Object.values(texts).join('\n\n')+'\n\n'+$('#paste').value.trim()).trim()}
 /* ---------- the material's own language ----------
