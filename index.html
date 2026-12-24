@@ -2273,6 +2273,18 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 }catch(e){}})()</script>
 </head>
 <body>
+ <div class="camsheet" id="camSheet" hidden>
+  <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
+   <video id="camVideo" playsinline autoplay muted></video>
+   <div class="camrow">
+    <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
+    <button type="button" class="btn ghost" id="camClose">إلغاء</button>
+   </div>
+   <button type="button" class="btn ghost" id="camDevice" hidden>استخدم كاميرا الجهاز</button>
+   <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
+  </div>
+ </div>
+
 <noscript><div style="padding:18px;font:15px/1.6 system-ui,sans-serif;text-align:center;background:#f4f3fb;color:#171528">XTRA STUDY محتاج JavaScript. فعّله في المتصفح وحدّث الصفحة.<br>XTRA STUDY needs JavaScript. Turn it on in your browser and reload.</div></noscript>
 <div class="wrap">
 
@@ -10233,17 +10245,6 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 </script>
 
 
- <div class="camsheet" id="camSheet" hidden>
-  <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
-   <video id="camVideo" playsinline autoplay muted></video>
-   <div class="camrow">
-    <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
-    <button type="button" class="btn ghost" id="camClose">إلغاء</button>
-   </div>
-   <button type="button" class="btn ghost" id="camDevice" hidden>استخدم كاميرا الجهاز</button>
-   <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
-  </div>
- </div>
 
 </body>
 </html>
