@@ -332,6 +332,14 @@ body{background:var(--bg);line-height:1.7}
 .pnote{font-size:11.5px;line-height:1.65;color:var(--mute);margin:10px 2px 0;text-align:start;font-weight:500}
 .chooserhelp{margin-top:10px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);border-radius:14px;background:var(--brand-soft);font-size:13px;line-height:1.65;color:var(--ink2);text-align:start;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
 .chooserhelp .btn{font-size:13.5px;padding:9px 16px}
+.chooserbtns{display:flex;gap:8px;flex-wrap:wrap}
+.camsheet{position:fixed;inset:0;z-index:120;background:rgba(12,10,24,.88);display:flex;align-items:center;justify-content:center;padding:14px}
+.camsheet[hidden]{display:none!important}
+.cambox{width:100%;max-width:520px;background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
+.cambox video{width:100%;max-height:60vh;border-radius:14px;background:#000;object-fit:contain}
+.camrow{display:flex;gap:8px}
+.camrow .btn{flex:1}
+.cammsg{font-size:12.5px;color:var(--mute);line-height:1.6;min-height:1.1em}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
@@ -2350,7 +2358,20 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
   <div class="photostrip" id="photoStrip" hidden></div>
   <div class="chooserhelp" id="chooserHelp" hidden>
    <span id="chooserHelpTx">متصفح باي مش بيفتح قائمة الملفات جوه الصفحة المدمجة. افتح التطبيق في تاب لوحده، وهتفضل مسجّل دخول.</span>
-   <button type="button" class="btn ghost" id="chooserOpen">افتح التطبيق في تاب</button>
+   <div class="chooserbtns">
+    <button type="button" class="btn" id="camOpen">صوّر جوه التطبيق</button>
+    <button type="button" class="btn ghost" id="chooserOpen">افتح التطبيق في تاب</button>
+   </div>
+  </div>
+  <div class="camsheet" id="camSheet" hidden>
+   <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
+    <video id="camVideo" playsinline autoplay muted></video>
+    <div class="camrow">
+     <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
+     <button type="button" class="btn ghost" id="camClose">إلغاء</button>
+    </div>
+    <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
+   </div>
   </div>
   <p class="pnote" id="pnote">تُعالَج بـ Google Gemini API على الخطة المجانية، وقد تستخدمها Google لتحسين خدماتها وقد يراجعها أشخاص. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
@@ -3343,6 +3364,7 @@ window.__markA=(window.__markA||0)+1;
  function say(){
   if(tx)tx.textContent=TX('متصفح باي مش بيفتح قائمة الملفات جوه الصفحة المدمجة. افتح التطبيق في تاب لوحده، وهتفضل مسجّل دخول.','Pi Browser is not opening the file picker inside the embedded page. Open the app in its own tab and you stay signed in.');
   openBtn.textContent=TX('افتح التطبيق في تاب','Open the app in its own tab');
+  if(camOpen)camOpen.textContent=TX('صوّر جوه التطبيق','Take the photo in the app');
  }
  function mark(){opened=true;help.hidden=true}
  ['#fileDocs','#fileCam','#fileGal'].forEach(function(s){var el=$(s);if(!el)return;el.addEventListener('change',mark);el.addEventListener('cancel',mark)});
@@ -3356,6 +3378,50 @@ window.__markA=(window.__markA||0)+1;
   say();help.hidden=false;
  },2000)}
  pairs.forEach(function(p){var b=$('#'+p[0]);if(b)b.addEventListener('click',watch)});
+ /* ---------- the camera inside the page ----------
+  A file chooser is the webview's to open or to drop. The camera does not have to
+  depend on it: when the picker does not appear, this takes the photo right here,
+  with the frame's camera permission, and feeds it into the same reading path. */
+ var camOpen=$('#camOpen'), sheet=$('#camSheet'), vid=$('#camVideo'), shot=$('#camShot'), camClose=$('#camClose'), camMsg=$('#camMsg'), stream=null;
+ function camStop(){
+  try{if(stream)stream.getTracks().forEach(function(t){t.stop()})}catch(_){}
+  stream=null;
+  try{if(vid)vid.srcObject=null}catch(_){}
+  if(sheet)sheet.hidden=true;
+ }
+ function camSay(a,b){if(camMsg)camMsg.textContent=TX(a,b)}
+ async function camStart(){
+  if(!sheet||!vid)return;
+  camSay('','');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+   camSay('المتصفح مش بيسمح بالكاميرا هنا. افتح التطبيق في تاب لوحده.','This browser does not allow the camera here. Open the app in its own tab.');
+   return;
+  }
+  sheet.hidden=false;
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+   vid.srcObject=stream;
+   try{await vid.play()}catch(_){}
+  }catch(e){
+   camSay('مش قادر أفتح الكاميرا. اسمح بالكاميرا من إعدادات المتصفح، أو افتح التطبيق في تاب لوحده.','Could not open the camera. Allow the camera in the browser, or open the app in its own tab.');
+  }
+ }
+ function camTake(){
+  if(!vid||!vid.videoWidth)return;
+  var w=Math.min(1600,vid.videoWidth),h=Math.round(vid.videoHeight*w/vid.videoWidth);
+  var c=document.createElement('canvas');c.width=w;c.height=h;
+  try{c.getContext('2d').drawImage(vid,0,0,w,h)}catch(_){camSay('الصورة مطلعتش. جرّب تاني.','The photo did not come out. Try again.');return}
+  c.toBlob(function(b){
+   if(!b){camSay('الصورة مطلعتش. جرّب تاني.','The photo did not come out. Try again.');return}
+   var f=new File([b],'camera-'+Date.now()+'.jpg',{type:'image/jpeg'});
+   camStop();
+   if(help)help.hidden=true;
+   try{addFiles([f])}catch(_){}
+  },'image/jpeg',0.86);
+ }
+ if(camOpen)camOpen.addEventListener('click',function(e){if(e)e.preventDefault();camStart()});
+ if(shot)shot.addEventListener('click',function(e){if(e)e.preventDefault();camTake()});
+ if(camClose)camClose.addEventListener('click',function(e){if(e)e.preventDefault();camStop()});
  openBtn.addEventListener('click',function(){
   var t='';try{t=(typeof whoTok==='function'?whoTok():'')||''}catch(_){}
   var u=location.origin+'/'+(t?('?t='+encodeURIComponent(t)):'');
