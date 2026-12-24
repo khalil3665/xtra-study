@@ -2370,6 +2370,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
      <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
      <button type="button" class="btn ghost" id="camClose">إلغاء</button>
     </div>
+    <button type="button" class="btn ghost" id="camDevice" hidden>استخدم كاميرا الجهاز</button>
     <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
    </div>
   </div>
@@ -3342,9 +3343,7 @@ $('#drop').addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)a
    button that calls the input's click() inside the same tap, which is the path a
    webview honours. If the chooser still does not appear, the card says so plainly
    and offers the app in its own tab, signed in, where it does open. */
-window.__markA=(window.__markA||0)+1;
 (function(){
- window.__markB=(window.__markB||0)+1;
  var pairs=[['drop','fileDocs'],['dropCam','fileCam'],['dropGal','fileGal']];
  pairs.forEach(function(p){
   var b=$('#'+p[0]), inp=$('#'+p[1]);
@@ -3354,7 +3353,13 @@ window.__markA=(window.__markA||0)+1;
    if(e&&e.preventDefault)e.preventDefault();
    try{inp.click()}catch(_){}
   }
-  b.addEventListener('click',fire);window.__markC=(window.__markC||0)+1;
+  if(p[0]==='dropCam'){
+   /* الكاميرا ليها طريقها: كاميرا الصفحة نفسها، مش نية كاميرا من المتصفح */
+   b.addEventListener('click',function(e){if(e&&e.preventDefault)e.preventDefault();camStart()});
+   b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();camStart()}});
+   return;
+  }
+  b.addEventListener('click',fire);
   b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(e)}});
  });
  var help=$('#chooserHelp'), openBtn=$('#chooserOpen'), tx=$('#chooserHelpTx'), timer=null, opened=false;
@@ -3390,20 +3395,35 @@ window.__markA=(window.__markA||0)+1;
   if(sheet)sheet.hidden=true;
  }
  function camSay(a,b){if(camMsg)camMsg.textContent=TX(a,b)}
+ var camDevice=$('#camDevice');
+ function camShowDevice(on){if(camDevice)camDevice.hidden=!on}
+ function camReason(e){
+  var n=(e&&e.name)||'';
+  if(n==='NotAllowedError'||n==='SecurityError')return TX('المتصفح رافض يدّي الكاميرا للتطبيق. اسمح بالكاميرا من إعدادات الموقع في المتصفح، أو استخدم كاميرا الجهاز.','The browser is refusing the camera to the app. Allow the camera in the site settings, or use the device camera.');
+  if(n==='NotFoundError'||n==='OverconstrainedError'||n==='DevicesNotFoundError')return TX('مفيش كاميرا متاحة على الجهاز ده. استخدم كاميرا الجهاز لو موجودة، أو ارفع صورة من المعرض.','No camera is available on this device. Use the device camera if there is one, or pick a photo from the gallery.');
+  if(n==='NotReadableError'||n==='TrackStartError')return TX('الكاميرا مشغولة في تطبيق تاني. اقفله وجرّب تاني.','The camera is busy in another app. Close it and try again.');
+  return TX('مش قادر أفتح الكاميرا. استخدم كاميرا الجهاز، أو ارفع صورة من المعرض.','Could not open the camera. Use the device camera, or pick a photo from the gallery.');
+ }
  async function camStart(){
-  if(!sheet||!vid)return;
+  if(!sheet||!vid)return false;
   camSay('','');
+  camShowDevice(false);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-   camSay('المتصفح مش بيسمح بالكاميرا هنا. افتح التطبيق في تاب لوحده.','This browser does not allow the camera here. Open the app in its own tab.');
-   return;
+   sheet.hidden=false;
+   camSay('المتصفح ده مش بيدعم الكاميرا جوه الصفحة. استخدم كاميرا الجهاز.','This browser does not support the camera inside the page. Use the device camera.');
+   camShowDevice(true);
+   return false;
   }
   sheet.hidden=false;
   try{
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
    vid.srcObject=stream;
    try{await vid.play()}catch(_){}
+   return true;
   }catch(e){
-   camSay('مش قادر أفتح الكاميرا. اسمح بالكاميرا من إعدادات المتصفح، أو افتح التطبيق في تاب لوحده.','Could not open the camera. Allow the camera in the browser, or open the app in its own tab.');
+   camSay(camReason(e),'');
+   camShowDevice(true);
+   return false;
   }
  }
  function camTake(){
@@ -3422,6 +3442,12 @@ window.__markA=(window.__markA||0)+1;
  if(camOpen)camOpen.addEventListener('click',function(e){if(e)e.preventDefault();camStart()});
  if(shot)shot.addEventListener('click',function(e){if(e)e.preventDefault();camTake()});
  if(camClose)camClose.addEventListener('click',function(e){if(e)e.preventDefault();camStop()});
+ if(camDevice)camDevice.addEventListener('click',function(e){
+  if(e)e.preventDefault();
+  camStop();
+  var inp=$('#fileCam');
+  if(inp)try{inp.click()}catch(_){}
+ });
  openBtn.addEventListener('click',function(){
   var t='';try{t=(typeof whoTok==='function'?whoTok():'')||''}catch(_){}
   var u=location.origin+'/'+(t?('?t='+encodeURIComponent(t)):'');
