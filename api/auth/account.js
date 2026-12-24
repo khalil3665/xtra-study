@@ -237,6 +237,25 @@ async function remove(req, res, body) {
   return send(res, 200, { deleted: true, removed: out.removed });
 }
 
+/* اليوم اللي بيشتغل عليه: خطة واحدة لكل حساب، بتاريخها. لو التاريخ اتغيّر،
+   الصفحة بتعمل خطة جديدة. مفيش نص مادة ولا إجابة بيتحفظوا هنا: الخطة نفسها بس. */
+async function plan(req, res, body) {
+  const who = await auth.accountFrom(req, body);
+  if (!who) return send(res, 401, { error: { message: 'لازم تسجل دخول الأول.' } });
+  const uid = who.acct;
+  if (!uid) return send(res, 400, { error: { message: 'لا يوجد حساب.' } });
+  if (body && body.plan && typeof body.plan === 'object') {
+    const day = String(body.day || '').slice(0, 10);
+    const done = body.done && typeof body.done === 'object' ? body.done : {};
+    const plan = { days: Array.isArray(body.plan.days) ? body.plan.days.slice(0, 60) : [],
+      tips: Array.isArray(body.plan.tips) ? body.plan.tips.slice(0, 20) : [] };
+    const ok = await recordSave('plan', uid, { day: day, plan: plan, done: done, at: Date.now() }, 8 * 24 * 60 * 60);
+    return send(res, 200, { ok: !!ok });
+  }
+  const rec = await recordGet('plan', uid).catch(function () { return null; });
+  return send(res, 200, { day: (rec && rec.day) || null, plan: (rec && rec.plan) || null, done: (rec && rec.done) || {} });
+}
+
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   const body = readBody(req);
@@ -252,6 +271,7 @@ async function main(req, res) {
   if (action === 'delete') return remove(req, res, body);
   if (action === 'prefs') return prefs(req, res, body);
   if (action === 'qrev') return qrev(req, res, body);
+  if (action === 'plan') return plan(req, res, body);
   return send(res, 400, { error: { message: 'إجراء غير معروف.' } });
 }
 

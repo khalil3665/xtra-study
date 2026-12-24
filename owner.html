@@ -79,6 +79,11 @@ button{font:inherit;font-weight:700;cursor:pointer}
       <div class="tot"><div class="n" id="t24">0</div><div class="k">آخر ٢٤ ساعة</div></div>
       <div class="tot"><div class="n" id="t7">0</div><div class="k">آخر ٧ أيام</div></div>
     </div>
+    <section class="card" id="sinceCard">
+      <h1>اللي اتغير من آخر مرة</h1>
+      <p class="sub" id="sinceWhen"></p>
+      <div id="sinceBody"></div>
+    </section>
     <section class="card">
       <h1>آخر اللي دخلوا</h1>
       <p class="sub">الأحدث أولًا: اسم الحساب، وآخر وقت شفناه، وإيه اللي استخدمه لما يكون استخدم حاجة — رفع، ملخص، امتحان، تصحيح، خطة، مرشد. أعداد فقط، من غير أي نص من مادته ولا سؤاله ولا إجابته. وبيُحفظ آخر ٦٠ يوم وآخر ٢٠٠ حساب بس.</p>
@@ -248,12 +253,46 @@ button{font:inherit;font-weight:700;cursor:pointer}
 
  async function load(){
   var r;
-  try{ r=await fetch('/api/owner/visits',{headers:{accept:'application/json'},cache:'no-store'}) }
+  try{ r=await fetch('/api/owner/visits?view=1',{headers:{accept:'application/json'},cache:'no-store'}) }
   catch(_){ showGate(); say('تعذّر الوصول إلى الخادم.'); return }
   if(r.status===401){ showGate(); return }
   if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return }
   var d={}; try{ d=await r.json() }catch(_){}
-  showPanel(); render(d); loadStats(); loadPeople();
+  showPanel(); render(d); renderSince(d&&d.since); loadStats(); loadPeople();
+ }
+
+ /* what changed since the last time he looked, in his words, with the window on
+    the page so it is never a mystery */
+ function renderSince(sn){
+  var when=$('sinceWhen'), body=$('sinceBody');
+  if(!when||!body)return;
+  body.replaceChildren();
+  if(!sn){ when.textContent='تعذّر حساب الفرق الآن. القايمة تحت زي ما هي.'; return }
+  if(sn.firstVisit){
+   when.textContent='دي أول مرة تفتح الصفحة على المتصفح ده، فمفيش فترة سابقة أقارن بيها. من المرة الجاية هتلاقي هنا اللي اتغير.';
+   return;
+  }
+  when.textContent='من آخر مرة فتحت الصفحة: '+fmt(new Date(sn.since).toISOString())+' — وده اللي حصل بعدها.';
+  function block(title,rows){
+   var wrap=document.createElement('div'); wrap.className='meta'; wrap.style.margin='0 0 10px';
+   var h=document.createElement('div'); h.textContent=title; h.style.fontWeight='800'; h.style.margin='0 0 4px';
+   wrap.appendChild(h);
+   if(!rows.length){ var e=document.createElement('div'); e.textContent='محدش.'; e.style.opacity='.7'; wrap.appendChild(e); return wrap }
+   rows.forEach(function(r){
+    var line=document.createElement('div'); line.textContent=r; wrap.appendChild(line);
+   });
+   return wrap;
+  }
+  body.appendChild(block('دخلوا أول مرة', (sn.first||[]).map(function(x){return x.name})));
+  body.appendChild(block('رجعوا تاني', (sn.back||[]).map(function(x){return x.name})));
+  var did=(sn.did||[]).map(function(x){
+   var bits=[];
+   if(x.uploads)bits.push(x.uploads+' رفع');
+   if(x.summaries)bits.push(x.summaries+' ملخص');
+   if(x.exams)bits.push(x.exams+' امتحان');
+   return x.name+': '+bits.join(' · ');
+  });
+  body.appendChild(block('اللي عملوه في الفترة دي', did));
  }
 
  async function login(){

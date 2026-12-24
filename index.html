@@ -4007,6 +4007,31 @@ function mentorSave(kind,r){
   localStorage.setItem(MENTOR_KEY,payload);
  }catch(_){}
 }
+/* خطة اليوم: بتتحفظ للحساب بتاريخها، وبتفضل في الجهاز كمان للضيف أو لو النت قطع.
+   بكرة التاريخ بيتغيّر، فالخطة الجديدة تبدأ من أول وجديد. */
+function planToday(){try{return new Date().toISOString().slice(0,10)}catch(_){return ''}}
+function planDevice(){try{var v=JSON.parse(localStorage.getItem('xs_plan_day_v1')||'null');return (v&&v.day&&v.plan)?v:null}catch(_){return null}}
+function planDeviceSet(v){try{localStorage.setItem('xs_plan_day_v1',JSON.stringify(v))}catch(_){}}
+async function planLoad(){
+ try{
+  if(whoTok()){
+   const r=await fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'plan',who:whoTok()})});
+   const d=r.ok?await r.json():null;
+   if(d&&d.day&&d.plan)return {day:d.day,plan:d.plan,done:d.done||{}};
+  }
+ }catch(_){}
+ return planDevice();
+}
+function planSave(plan,done){
+ if(!plan)return;
+ const rec={day:planToday(),plan:plan,done:done||{}};
+ planDeviceSet(rec);
+ try{
+  if(whoTok())fetch('/api/auth/account',{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({action:'plan',who:whoTok(),day:rec.day,plan:plan,done:rec.done})}).catch(function(){});
+ }catch(_){}
+}
+
 function mentorLoad(kind){
  if(!kind)return null;
  try{const doc=mentorStore()[mentorDocKey()];const rec=doc&&doc[kind];return (rec&&rec.r)?rec:null}catch(_){return null}
@@ -4778,17 +4803,41 @@ async function openMentorView(id){
      في طابور المراجعة. ومن غير تاريخ كفاية ترجع زي ما كانت بالظبط. */
   let smart='';
   try{smart=(window.__qrev&&window.__qrev.planHint)?window.__qrev.planHint():''}catch(_){smart=''}
-  const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))),x.check?h('div',{class:'tip'},'✓ ',x.check):'')),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
+  /* الخطة بتفضل لليوم كله: ترجع لها، وتعلّم اللي خلصته، والإثبات الصغير يبان
+     إنه اتعمل. وبكرة خطة جديدة. */
+  let curPlan=null,curDone={};
+  const planRender=(r,done)=>{
+   curPlan=r;curDone=done||{};
+   const tickOf=(ix,hasCheck)=>{
+    const on=!!curDone[ix];
+    return h('button',{class:'btn ghost',type:'button',style:'margin-top:8px',onclick:function(){
+     curDone[ix]=!curDone[ix];
+     planSave(curPlan,curDone);
+     const out=$('#mres'); if(out)out.replaceChildren(planRender(curPlan,curDone));
+    }},on?T('✓ خلصتها','✓ Done'):T('علّم إنك خلصت','Mark it done'));
+   };
+   return h('div',{},arr(r.days).map((x,ix)=>h('div',{class:'sec'},
+     h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),
+     h('ul',{},arr(x.tasks).map(t=>h('li',{},t))),
+     x.check?h('div',{class:'tip'},(curDone[ix]?'✓ ':'')+x.check):'',
+     tickOf(ix,!!x.check))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
+  };
   const planLine=h('div',{class:'planrun',hidden:''});
+  const planPrompt='ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+smart+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""],"check":""}],"tips":[""]}\n\nالمادة:\n'+M.text;
+  const planGen=r=>{planSave(r,{});return planRender(r,{})};
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,focusLine,h('div',{class:'row'},
    h('div',{},h('label',{class:'fld'},'عدد الأيام المتاحة'),d),
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
-   h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
-    'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+smart+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""],"check":""}],"tips":[""]}\n\nالمادة:\n'+M.text,
-    planRender,'plan',true,planLine)},'أنشئ الخطة')),planLine));
+   h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',planPrompt,planGen,'plan',true,planLine)},'أنشئ الخطة')),planLine));
   /* his plan is his work: it is on the screen the moment he opens the mentor,
      not one tap away behind a button that would rebuild it */
-  try{if(mentorLoad('plan'))runGen('خطة المذاكرة','',planRender,'plan')}catch(_){}
+  planLoad().then(function(saved){
+   if(saved&&saved.day===planToday()&&saved.plan){
+    const out=$('#mres'); if(out)out.replaceChildren(planRender(saved.plan,saved.done||{}));
+   }else{
+    runGen('خطة المذاكرة',planPrompt,planGen,'plan',true,planLine);
+   }
+  }).catch(function(){ runGen('خطة المذاكرة',planPrompt,planGen,'plan',true,planLine) });
   return true;
  }
  const G={

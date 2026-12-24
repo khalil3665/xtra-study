@@ -5,7 +5,7 @@
 // Nothing here answers without the owner cookie except the key check itself, and
 // the key never leaves the server.
 
-const { run, send, readBody } = require('../lib/pi-core');
+const { run, send, readBody, recordGet, recordSave } = require('../lib/pi-core');
 const owner = require('../lib/owner');
 const visits = require('../lib/visits');
 const stats = require('../lib/stats');
@@ -43,6 +43,43 @@ function logout(req, res) {
   return send(res, 200, { ok: true });
 }
 
+/* ---- what changed since he last looked ----
+   The page keeps a small snapshot of the list it showed him last time. The next
+   time he opens it, the difference is the answer to «مين دخل التطبيق؟» — and the
+   window it covers is written on the page, so it is never a mystery. The snapshot
+   moves only when the page asks for it as a view (?view=1), never when the list is
+   read by anything else. */
+const SNAP_KIND = 'ownerview';
+const SNAP_ID = 'main';
+
+function snapOf(rows) {
+  const out = {};
+  (rows || []).forEach(function (r) {
+    if (!r || !r.uid) return;
+    out[r.uid] = { u: r.name || null, t: Number(r.at) || 0,
+      up: Number(r.upload) || 0, su: Number(r.summary) || 0, ex: Number(r.exam) || 0 };
+  });
+  return out;
+}
+
+/* the diff, kept pure so it can be tested without a store or a key */
+function sinceRows(prev, rows, sinceMs) {
+  const before = (prev && prev.rows) || {};
+  const out = { since: Number(sinceMs) || 0, firstVisit: !(Number(sinceMs) > 0), first: [], back: [], did: [] };
+  (rows || []).forEach(function (r) {
+    if (!r || !r.uid) return;
+    const b = before[r.uid];
+    const name = r.name || '—';
+    if (!b) { out.first.push({ name: name, at: Number(r.at) || 0 }); return; }
+    if ((Number(r.at) || 0) > out.since) out.back.push({ name: name, at: Number(r.at) || 0 });
+    const up = Math.max(0, (Number(r.upload) || 0) - (Number(b.up) || 0));
+    const su = Math.max(0, (Number(r.summary) || 0) - (Number(b.su) || 0));
+    const ex = Math.max(0, (Number(r.exam) || 0) - (Number(b.ex) || 0));
+    if (up || su || ex) out.did.push({ name: name, uploads: up, summaries: su, exams: ex });
+  });
+  return out;
+}
+
 async function list(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
   if (!owner.current(req)) return send(res, 401, { error: { message: 'محتاج المفتاح.' } });
@@ -51,6 +88,18 @@ async function list(req, res) {
     out = await visits.listVisits();
   } catch (e) {
     return send(res, 502, { error: { message: 'تعذّرت قراءة الزيارات الآن.' } });
+  }
+  /* the window only exists when the page itself is looking */
+  if (String((req.query && req.query.view) || '') === '1') {
+    try {
+      const rows = (await people.list(200)).people || [];
+      let prev = null;
+      try { prev = await recordGet(SNAP_KIND, SNAP_ID); } catch (e) { prev = null; }
+      out.since = sinceRows(prev, rows, prev && prev.at ? prev.at : 0);
+      try { await recordSave(SNAP_KIND, SNAP_ID, { at: Date.now(), rows: snapOf(rows) }); } catch (e) { /* the next look simply uses the older window */ }
+    } catch (e) {
+      out.since = null;
+    }
   }
   return send(res, 200, out);
 }
