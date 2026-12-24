@@ -9770,17 +9770,6 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  /* the one honest line: his weakest two or three, or the truth that there is not
     enough history yet to name anyone */
- function weakLine(){
-  var t=topics();
-  if(t.enough&&t.top.length){
-   var nm=t.top.map(function(x){return x.name});
-   return T('أضعف نقطتك دلوقتي: '+arJoin(nm)+'. ذاكرهم قبل الامتحان الجاي، وابدأ بأسئلتهم في مراجعة اليوم.',
-            'Your weakest topics right now: '+nm.join(' · ')+'. Study them before the next exam, starting with their questions in today\u2019s review.');
-  }
-  return T('لسه محتاج امتحان كمان أو اتنين عشان أقدر أقولك أضعف نقطتك بصراحة — من غير تخمين.',
-           'One or two more exams and I can tell you honestly where you are weakest, without guessing.');
- }
-
  function dueItems(){
   var t=Date.now(),st=read(),out=[];
   Object.keys(st).forEach(function(k){var r=st[k];if(r&&!r.done&&r.due&&r.due<=t)out.push(r)});
