@@ -2363,17 +2363,6 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
     <button type="button" class="btn ghost" id="camOpen">صوّر جوه التطبيق</button>
    </div>
   </div>
-  <div class="camsheet" id="camSheet" hidden>
-   <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
-    <video id="camVideo" playsinline autoplay muted></video>
-    <div class="camrow">
-     <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
-     <button type="button" class="btn ghost" id="camClose">إلغاء</button>
-    </div>
-    <button type="button" class="btn ghost" id="camDevice" hidden>استخدم كاميرا الجهاز</button>
-    <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
-   </div>
-  </div>
   <p class="pnote" id="pnote">تُعالَج بـ Google Gemini API على الخطة المجانية، وقد تستخدمها Google لتحسين خدماتها وقد يراجعها أشخاص. لا ترفع مواد سرية.</p>
   <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
   <label class="fld" for="paste">أو الصق نص المنهج هنا</label>
@@ -10242,6 +10231,19 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  else boot();
 })();
 </script>
+
+
+ <div class="camsheet" id="camSheet" hidden>
+  <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
+   <video id="camVideo" playsinline autoplay muted></video>
+   <div class="camrow">
+    <button type="button" class="btn" id="camShot">صوّر الصفحة</button>
+    <button type="button" class="btn ghost" id="camClose">إلغاء</button>
+   </div>
+   <button type="button" class="btn ghost" id="camDevice" hidden>استخدم كاميرا الجهاز</button>
+   <div class="cammsg" id="camMsg" role="status" aria-live="polite"></div>
+  </div>
+ </div>
 
 </body>
 </html>
