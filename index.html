@@ -4279,7 +4279,7 @@ async function buildPaper(t,counts,diff,onProgress,focus,correction){
    try{
     var t=(window.__qrev&&window.__qrev.topics)?window.__qrev.topics():null;
     if(!t||!t.enough||!t.top||!t.top.length)return '';
-    var nm=t.top.map(function(x){return x.name});
+    var nm=t.top.map(function(x){return topicName(x,t.mode)});
     return en?(' Weight the questions toward these topics, where his results are weakest: '+nm.join(' \u00b7 ')+'. Most of the questions should come from them, with the rest of the material still represented.')
              :(' خلي نسبة أكبر من الأسئلة في المواضيع دي لأن نتيجته فيها أضعف: '+nm.join(' \u00b7 ')+'، وخلي أغلب الأسئلة منها مع تمثيل لباقي المادة.');
    }catch(_){return ''}
@@ -4766,13 +4766,24 @@ async function openMentorView(id){
   const counts=missCounts();
   const reason=x=>counts[x]?('غلطت في '+fmtNum(counts[x])+' سؤال هنا'):'';
   const focusLine=focus.length?h('div',{class:'msg'},'تبدأ هذه الخطة بالأقسام التي أخطأت فيها سابقًا: '+focus.map(x=>x+(reason(x)?' ('+reason(x)+')':'')).join(' · ')+'.'):'';
-  const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))))),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
+  /* الخطة بتبني اليوم من بياناته هو: أضعف مواضيعه من خريطة الضعف، واللي مستحق
+     في طابور المراجعة. ومن غير تاريخ كفاية ترجع زي ما كانت بالظبط. */
+  let smart='';
+  try{
+   const tp=(window.__qrev&&window.__qrev.topics)?window.__qrev.topics():null;
+   const due=(window.__qrev&&window.__qrev.due)?window.__qrev.due().length:0;
+   if(tp&&tp.enough&&tp.top.length){
+    const rows=tp.top.map(x=>'- '+topicName(x,tp.mode)+' (أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q)+(x.due?'، منها '+arTimes(x.due)+' مستحقة النهاردة':'')+')');
+    smart=' ابنِ الخطة من بياناته دي: ابدأ اليوم الأول بالمراجعة المستحقة في طابور المراجعة'+(due?' ('+arQs(due)+' مستحقة)':'')+'، وبعدها أعِد قراءة أضعف مواضيعه بالترتيب، وحدّد لكل بند وقته بالدقايق، وخلي آخر كل يوم حاجة صغيرة تثبت إنها ثبتت (خمسة أسئلة قصيرة، أو يشرح الفكرة في تلات سطور). وحط لكل يوم حقل check فيه الإثبات الصغير ده. مواضيعه:'+'\n'+rows.join('\n');
+   }
+  }catch(_){}
+  const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))),x.check?h('div',{class:'tip'},'✓ ',x.check):'')),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
   const planLine=h('div',{class:'planrun',hidden:''});
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,focusLine,h('div',{class:'row'},
    h('div',{},h('label',{class:'fld'},'عدد الأيام المتاحة'),d),
    h('div',{},h('label',{class:'fld'},'ساعات المذاكرة يوميًا'),hr),
    h('button',{class:'btn',onclick:()=>runGen('خطة المذاكرة',
-    'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""]}],"tips":[""]}\n\nالمادة:\n'+M.text,
+    'ضع خطة مذاكرة لمدة '+(+d.value||7)+' يوم بمعدل '+(+hr.value||2)+' ساعة يوميًا للمادة التالية، وتنتهي بمراجعة وامتحان تجريبي،'+(focus.length?' وابدأ باليوم الأول بالقسم اللي الطالب غلّط فيه أكتر من غيره، وهو: '+focus[0]+(counts[focus[0]]?' (غلط في '+counts[focus[0]]+' سؤال هنا)':'')+'، وبعده باقي الأقسام اللي غلّط فيها بنفس الترتيب: '+focus.slice(1).join(' · ')+'، وادّيها وقت أطول. الأقسام اللي لسه ما اتحلتش تجي بعد دي كلها.':'')+smart+LN+' أعد JSON فقط: {"days":[{"day":1,"focus":"","tasks":["",""],"check":""}],"tips":[""]}\n\nالمادة:\n'+M.text,
     planRender,'plan',true,planLine)},'أنشئ الخطة')),planLine));
   /* his plan is his work: it is on the screen the moment he opens the mentor,
      not one tap away behind a button that would rebuild it */
@@ -9519,6 +9530,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 .qr-weak{margin:6px 0 0;font-size:13.5px;line-height:1.75;color:var(--ink2);background:#f4f2ff;border:1px solid var(--line);border-radius:12px;padding:8px 11px}
 .qr-map{margin:12px 0 4px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .qr-map-h{padding:9px 12px;background:#f7f6fc;border-bottom:1px solid var(--line)}
+.qr-map-doc{padding:8px 12px 6px;background:#fbfaff;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:800;color:var(--ink)}
 .qr-map-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
 .qr-map-row:last-child{border-bottom:0}
 .qr-map-row b{color:var(--ink);font-weight:700}
@@ -9673,7 +9685,11 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    rec.correct=String(row.correct||(row.kind==='essay'?q.answer||'':''));
    rec.chosen=String(row.chosen||'');
    rec.why=String(q.explanation||'');
-   rec.subject=subject;rec.doc=doc;rec.at=Date.now();rec.mod=rec.at;
+   rec.subject=subject;rec.doc=doc;
+   /* القسم اللي السؤال جه منه: الحقل موجود في ورقة الامتحان أصلًا، فبنحفظه مع
+      السؤال عشان الخريطة تعرف الموضوع نفسه مش المادة كلها */
+   rec.section=String(q.section||'').trim().slice(0,120);
+   rec.at=Date.now();rec.mod=rec.at;
    if(rec.id){var gg=readGone();if(gg[rec.id]){delete gg[rec.id];writeGone(gg)}}
    rec.misses=(rec.misses||0)+1;rec.streak=0;rec.step=0;rec.done=0;rec.due=Date.now()+IV[0]*DAY;
    st[id]=rec;changed=true;
@@ -9684,24 +9700,63 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  /* ---- خريطة الضعف: إيه اللي بيغلط فيه فعلًا، بالموضوع ----
     من طابور المراجعة اللي الحساب بيحفظه أصلًا (مادة كل سؤال وعدد مرات الخطأ)، ومن
     غير أي جمع جديد: لا نص مادة ولا إجابات. والضيف بيتبني له نفس الخريطة على جهازه. */
+ /* ---- خريطة الضعف: إيه اللي بيغلط فيه فعلًا ----
+    الطبقة الأولى هي المادة (عنوان الملخص)، وجوّاها القسم اللي السؤال جه منه لو
+    الامتحان كتبه. مادة من غير أقسام تفضل زي ما هي: صف واحد باسمها. وكل ده من
+    طابور المراجعة اللي الحساب بيحفظه أصلًا، من غير أي جمع جديد. */
+ function tally(t,r){
+  t.q++;
+  t.misses+=Math.min(3,Number(r.misses)||1);
+  if(!r.done)t.wrong++;
+  if(!r.done&&r.due&&r.due<=Date.now())t.due++;
+ }
  function topics(){
-  var st=read(),by={},total=0;
+  var st=read(),byDoc={},bySec={},total=0;
   Object.keys(st).forEach(function(k){
    var r=st[k];if(!r)return;total++;
-   var name=String(r.subject||'').trim();
-   if(!name)return;
-   var t=by[name]||(by[name]={name:name,q:0,misses:0,wrong:0,due:0});
-   t.q++;
-   t.misses+=Math.min(3,Number(r.misses)||1);
-   if(!r.done)t.wrong++;
-   if(!r.done&&r.due&&r.due<=Date.now())t.due++;
+   var doc=String(r.subject||'').trim();
+   if(!doc)return;
+   var d=byDoc[doc]||(byDoc[doc]={name:doc,doc:doc,q:0,misses:0,wrong:0,due:0});
+   tally(d,r);
+   var sec=String(r.section||'').trim();
+   if(sec&&sec!==doc){
+    var key=doc+'|'+sec;
+    var t=bySec[key]||(bySec[key]={name:sec,doc:doc,q:0,misses:0,wrong:0,due:0});
+    tally(t,r);
+   }
   });
-  var list=Object.keys(by).map(function(k){return by[k]});
-  list.sort(function(a,b){return (b.misses-a.misses)||(b.wrong-a.wrong)||(b.q-a.q)});
-  var enough=total>=5&&list.some(function(t){return t.wrong>=2||t.misses>=3});
-  return {enough:enough,total:total,all:list,top:enough?list.slice(0,3):[]};
+  var bySort=function(a,b){return (b.misses-a.misses)||(b.wrong-a.wrong)||(b.q-a.q)};
+  var enoughOne=function(t){return t.wrong>=2||t.misses>=3};
+  var secs=Object.keys(bySec).map(function(k){return bySec[k]}).filter(enoughOne).sort(bySort);
+  var docs=Object.keys(byDoc).map(function(k){return byDoc[k]}).filter(enoughOne).sort(bySort);
+  var mode=secs.length?'section':(docs.length?'document':'none');
+  var top=(mode==='section'?secs:docs).slice(0,3);
+  var groups=[];
+  top.forEach(function(t){
+   var g=null;
+   for(var i=0;i<groups.length;i++){if(groups[i].doc===t.doc){g=groups[i];break}}
+   if(!g){g={doc:t.doc,rows:[]};groups.push(g)}
+   g.rows.push(t);
+  });
+  var enough=total>=5&&mode!=='none';
+  return {enough:enough,total:total,mode:mode,top:enough?top:[],groups:enough?groups:[],all:docs};
  }
- /* Arabic counts read as counts, not as a number with a noun glued on */
+ /* اسم الموضوع زي ما الطالب يشوفه: القسم، ومعه المادة لما يكون في أكتر من مادة */
+ function topicName(t,mode){
+  return mode==='section'?(t.doc?t.name+' ('+t.doc+')':t.name):t.name;
+ }
+ /* one honest line: his weakest two or three, or the truth that there is not
+    enough history yet to name anyone */
+ function weakLine(){
+  var t=topics();
+  if(t.enough&&t.top.length){
+   var nm=t.top.map(function(x){return topicName(x,t.mode)});
+   return T('أضعف نقطتك دلوقتي: '+arJoin(nm)+'. ذاكرهم قبل الامتحان الجاي، وابدأ بأسئلتهم في مراجعة اليوم.',
+            'Your weakest topics right now: '+nm.join(' · ')+'. Study them before the next exam, starting with their questions in today\u2019s review.');
+  }
+  return T('لسه محتاج امتحان كمان أو اتنين عشان أقدر أقولك أضعف نقطتك بصراحة — من غير تخمين.',
+           'One or two more exams and I can tell you honestly where you are weakest, without guessing.');
+ }
  function arTimes(n){return n===1?'مرة واحدة':(n===2?'مرتين':(n<=10?n+' مرات':n+' مرة'))}
  function arQs(n){return n===1?'سؤال واحد':(n===2?'سؤالين':(n<=10?n+' أسئلة':n+' سؤالًا'))}
  function enTimes(n){return n===1?'once':(n===2?'twice':n+' times')}
@@ -9826,7 +9881,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    live?h('span',{class:'qr-count',dir:'ltr'},(session.i+1)+' / '+n):h('span'),
    h('button',{class:'qr-x',type:'button','aria-label':T('إغلاق','Close'),onclick:close},'✕'));
   if(t.enough&&t.top.length){
-   var nm=t.top.map(function(x){return x.name});
+   var nm=t.top.map(function(x){return topicName(x,t.mode)});
    box.append(h('p',{class:'qr-weak'},T('أضعف نقطتك: '+arJoin(nm)+' — بنبدأ بيها.','Weakest right now: '+nm.join(' · ')+' — starting there.')));
   }
   return box;
@@ -9914,11 +9969,14 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    if(t.enough&&t.top.length){
     var map=h('div',{class:'qr-map'});
     map.append(h('div',{class:'qr-map-h'},T('خريطة الضعف','Weakness map')));
-    t.top.forEach(function(x){
-     map.append(h('div',{class:'qr-map-row'},
-      h('b',{},x.name),
-      h('span',{dir:'auto'},T('أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q),
-                             'missed '+enTimes(x.misses)+' out of '+x.q+(x.q===1?' question':' questions')))));
+    t.groups.forEach(function(g){
+     if(t.mode==='section')map.append(h('div',{class:'qr-map-doc'},g.doc));
+     g.rows.forEach(function(x){
+      map.append(h('div',{class:'qr-map-row'},
+       h('b',{},t.mode==='section'?x.name:x.name),
+       h('span',{dir:'auto'},T('أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q),
+                              'missed '+enTimes(x.misses)+' out of '+x.q+(x.q===1?' question':' questions')))));
+     });
     });
     card.append(map);
    }else{
@@ -9930,7 +9988,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
 
  /* the exam hands its graded result here the moment it is saved */
- window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow,topics:topics,weakLine:weakLine};
+ window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow,topics:topics,weakLine:weakLine,due:dueItems};
  var prevRemember=window.__rememberMisses;
  if(typeof prevRemember==='function'){
   window.__rememberMisses=function(res){try{prevRemember(res)}catch(e){}try{remember(res)}catch(e){}};

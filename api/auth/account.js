@@ -158,6 +158,7 @@ function cleanItem(r) {
     chosen: s(r.chosen, 600),
     why: s(r.why, 2000),
     subject: s(r.subject, 120),
+    section: s(r.section, 120),
     doc: s(r.doc, 40),
     at: n(r.at),
     mod: n(r.mod),
