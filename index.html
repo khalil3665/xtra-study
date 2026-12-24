@@ -9738,7 +9738,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function topicName(t,mode){
   /* على الشاشة القسم تحت اسم المادة، لكن السطر والطلب لوحدهم لازم يقولوا المادة
      كمان، لأن قسمين في مادتين ممكن يكون لهم نفس الاسم */
-  return mode==='section'?(t.doc?t.name+' — '+t.doc:t.name):t.name;
+  return mode==='section'?(t.doc?t.name+' ('+t.doc+')':t.name):t.name;
  }
  /* one honest line: his weakest two or three, or the truth that there is not
     enough history yet to name anyone */
