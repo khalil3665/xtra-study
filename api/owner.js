@@ -10,7 +10,6 @@ const owner = require('../lib/owner');
 const visits = require('../lib/visits');
 const stats = require('../lib/stats');
 const people = require('../lib/people');
-const auth = require('../lib/auth-core');
 
 function part(req) {
   const q = req.query && req.query.p;
@@ -84,22 +83,6 @@ async function peopleList(req, res) {
   return send(res, 200, out);
 }
 
-/* Removing a test account the way the app removes any account: the same
-   deleteAccount path the student's own «احذف حسابي» uses, so the account record,
-   the sessions, the scores, the queue, the exam sheets, the owner's list row and
-   the sign-in row all go together. The owner key is the door. */
-async function purge(req, res) {
-  if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
-  if (!owner.current(req)) return send(res, 401, { error: { message: 'محتاج المفتاح.' } });
-  const body = readBody(req);
-  const email = auth.normalizeEmail(body && body.email);
-  if (!auth.validEmail(email)) return send(res, 400, { error: { message: 'اكتب بريد الحساب.' } });
-  const rec = await auth.findAccount(email);
-  if (!rec) return send(res, 404, { error: { message: 'مفيش حساب بالبريد ده.' } });
-  const out = await auth.deleteAccount({ uid: rec.id, entUid: rec.entUid, kind: rec.kind || 'email' });
-  return send(res, 200, { deleted: !!out.ok, removed: out.removed, email: email });
-}
-
 async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
@@ -107,7 +90,6 @@ async function main(req, res) {
   if (what === 'visits') return list(req, res);
   if (what === 'stats') return counts(req, res);
   if (what === 'people') return peopleList(req, res);
-  if (what === 'purge') return purge(req, res);
   return send(res, 404, { error: { message: 'Not found' } });
 };
 
