@@ -321,13 +321,6 @@ body{background:var(--bg);line-height:1.7}
  border-radius:10px;padding:7px 13px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;transition:.15s;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .hbtn:hover{background:var(--brand-soft);color:var(--brand);border-color:transparent}
-/* the subscription tile wears Pi's own colours — the deep purple of the Pi app's
-   bar and its orange-yellow π — so the one payment entry reads as Pi, not as a
-   card network. Size, radius, hairline border and place stay the row's own. */
-#subChip{background:#713D92;color:#FFC24B;border-color:rgba(255,255,255,.26)}
-#subChip .hi svg{stroke:#FFC24B}
-#subChip:hover{background:#7C4599;border-color:rgba(255,255,255,.34);color:#FFD27A}
-#subChip:hover .hi svg{stroke:#FFD27A}
 @media(max-width:470px){
  .hrow{gap:6px}
  .hbtn{padding:6px 9px;font-size:11.5px;letter-spacing:0}
@@ -1273,6 +1266,14 @@ body.ob-open .guide{display:none}
  backdrop-filter:blur(8px);
 }
 .hero .hbtn:hover{background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.14))!important;color:#fff!important;border-color:rgba(255,255,255,.42)!important}
+/* the subscription tile wears Pi's own colours — the deep purple of the Pi app's
+   bar and its orange-yellow π — so the one payment entry reads as Pi, not as a
+   card network. Size, radius, hairline border and place stay the row's own; the
+   glass rule above is !important, so this one has to be too. */
+.hero #subChip{background:#713D92!important;color:#FFC24B!important;border-color:rgba(255,255,255,.26)!important}
+.hero #subChip .hi svg{stroke:#FFC24B!important}
+.hero #subChip:hover{background:#7C4599!important;color:#FFD27A!important;border-color:rgba(255,255,255,.34)!important}
+.hero #subChip:hover .hi svg{stroke:#FFD27A!important}
 .hero .hbtn::before{opacity:0!important}
 .hero .hbtn::after{display:none!important}
 .hero #langSwitch .lcode{background:rgba(255,255,255,.92);color:#4a24d6;font-weight:800}
