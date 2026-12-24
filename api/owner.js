@@ -65,7 +65,11 @@ function snapOf(rows) {
 /* the diff, kept pure so it can be tested without a store or a key */
 function sinceRows(prev, rows, sinceMs) {
   const before = (prev && prev.rows) || {};
-  const out = { since: Number(sinceMs) || 0, firstVisit: !(Number(sinceMs) > 0), first: [], back: [], did: [] };
+  const since = Number(sinceMs) || 0;
+  const out = { since: since, firstVisit: !(since > 0), first: [], back: [], did: [] };
+  /* with no previous visit there is no window to describe, so nothing is listed
+     as "new" — the page says it is the first visit instead of inventing a before */
+  if (out.firstVisit) return out;
   (rows || []).forEach(function (r) {
     if (!r || !r.uid) return;
     const b = before[r.uid];
