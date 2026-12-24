@@ -9734,11 +9734,26 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   var enough=total>=5&&mode!=='none';
   return {enough:enough,total:total,mode:mode,top:enough?top:[],groups:enough?groups:[],all:docs};
  }
+ /* اسم القسم زي ما النموذج رجّعه: «3 المرونة السعرية.» — الرقم والنقطة في الآخر
+    بيلخبطوا الشكل، فبيتشالوا وقت العرض بس. الرقم بيفضل لو الاسم نفسه رقم زي
+    «3 نقاط»، لأن اللي بعديه كلمة واحدة مش عنوان. */
+ function cleanTopic(raw){
+  var s=String(raw==null?'':raw).replace(/\s+/g,' ').trim();
+  var out=s.replace(/^(?:\d{1,2}|[\u0660-\u0669]{1,2})\s*[\.\-\u2013\u2014:\)\u066B\u066C]\s*/,'');
+  /* «الفصل 3» أو «القسم ٣» بيبدأوا بكلمة، مش برقم */
+  out=out.replace(/^(?:الفصل|القسم|الجزء|الباب|chapter|section|part|unit)\s+(?:\d{1,2}|[\u0660-\u0669]{1,2})\s*[\.\-\u2013\u2014:\)]?\s*/i,'');
+  out=out.replace(/[\s\.\-\u2013\u2014:\u060C,\u061B;]+$/,'').trim();
+  /* الرقم بيتشال بس لو اللي بعده عنوان، مش كلمة واحدة */
+  if(!out||out.split(' ').length<2&&out.length<6)return s.replace(/[\s\.\-\u2013\u2014:\u060C,\u061B;]+$/,'').trim();
+  return out;
+ }
  /* اسم الموضوع زي ما الطالب يشوفه: القسم، ومعه المادة لما يكون في أكتر من مادة */
  function topicName(t,mode){
+  var name=cleanTopic(t.name);
+  t=Object.assign({},t,{name:name});
   /* على الشاشة القسم تحت اسم المادة، لكن السطر والطلب لوحدهم لازم يقولوا المادة
      كمان، لأن قسمين في مادتين ممكن يكون لهم نفس الاسم */
-  return mode==='section'?(t.doc?t.name+' ('+t.doc+')':t.name):t.name;
+  return mode==='section'?(t.doc?name+' ('+t.doc+')':name):name;
  }
  /* one honest line: his weakest two or three, or the truth that there is not
     enough history yet to name anyone */
@@ -9856,8 +9871,26 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   document.body.appendChild(wrap);
   return wrap;
  }
+ /* اللي مستحق هو اللي مستحق، وعدده زي ما هو، لكن الترتيب بيبدأ بأضعف المواضيع
+    عشان الجلسة اللي بيقعدها تطابق اللي الخريطة بتقوله */
+ function dueOrder(){
+  var t=topics(),st=read(),byDoc={},bySec={};
+  Object.keys(st).forEach(function(k){
+   var r=st[k];if(!r||r.done)return;
+   var doc=String(r.subject||''),sec=cleanTopic(String(r.section||''));
+   var w=Math.min(3,Number(r.misses)||1);
+   byDoc[doc]=(byDoc[doc]||0)+w;
+   if(sec)bySec[doc+'|'+sec]=(bySec[doc+'|'+sec]||0)+w;
+  });
+  var list=dueItems();
+  return list.map(function(r,i){
+   var doc=String(r.subject||''),sec=cleanTopic(String(r.section||''));
+   var sc=t.mode==='section'?((sec&&bySec[doc+'|'+sec])||byDoc[doc]||0):(byDoc[doc]||0);
+   return {r:r,sc:sc,i:i};
+  }).sort(function(a,b){return (b.sc-a.sc)||(a.r.due-b.r.due)||(a.i-b.i)}).map(function(x){return x.r});
+ }
  function open(){
-  var list=dueItems().slice(0,SESSION);
+  var list=dueOrder().slice(0,SESSION);
   session={list:list,i:0,right:0,answered:null,picked:null};
   ensureWrap().classList.add('open');
   try{document.documentElement.style.overflow='hidden'}catch(e){}
@@ -9970,7 +10003,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      if(t.mode==='section')map.append(h('div',{class:'qr-map-doc'},g.doc));
      g.rows.forEach(function(x){
       map.append(h('div',{class:'qr-map-row'},
-       h('b',{},x.name),
+       h('b',{},cleanTopic(x.name)),
        h('span',{dir:'auto'},T('أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q),
                               'missed '+enTimes(x.misses)+' out of '+x.q+(x.q===1?' question':' questions')))));
      });
