@@ -4769,14 +4769,7 @@ async function openMentorView(id){
   /* الخطة بتبني اليوم من بياناته هو: أضعف مواضيعه من خريطة الضعف، واللي مستحق
      في طابور المراجعة. ومن غير تاريخ كفاية ترجع زي ما كانت بالظبط. */
   let smart='';
-  try{
-   const tp=(window.__qrev&&window.__qrev.topics)?window.__qrev.topics():null;
-   const due=(window.__qrev&&window.__qrev.due)?window.__qrev.due().length:0;
-   if(tp&&tp.enough&&tp.top.length){
-    const rows=tp.top.map(x=>'- '+topicName(x,tp.mode)+' (أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q)+(x.due?'، منها '+arTimes(x.due)+' مستحقة النهاردة':'')+')');
-    smart=' ابنِ الخطة من بياناته دي: ابدأ اليوم الأول بالمراجعة المستحقة في طابور المراجعة'+(due?' ('+arQs(due)+' مستحقة)':'')+'، وبعدها أعِد قراءة أضعف مواضيعه بالترتيب، وحدّد لكل بند وقته بالدقايق، وخلي آخر كل يوم حاجة صغيرة تثبت إنها ثبتت (خمسة أسئلة قصيرة، أو يشرح الفكرة في تلات سطور). وحط لكل يوم حقل check فيه الإثبات الصغير ده. مواضيعه:'+'\n'+rows.join('\n');
-   }
-  }catch(_){}
+  try{smart=(window.__qrev&&window.__qrev.planHint)?window.__qrev.planHint():''}catch(_){smart=''}
   const planRender=r=>h('div',{},arr(r.days).map(x=>h('div',{class:'sec'},h('h4',{},'اليوم '+x.day+': '+(x.focus||'')),h('ul',{},arr(x.tasks).map(t=>h('li',{},t))),x.check?h('div',{class:'tip'},'✓ ',x.check):'')),arr(r.tips).map(t=>h('div',{class:'tip'},'✦ ',t)));
   const planLine=h('div',{class:'planrun',hidden:''});
   $('#mui').replaceChildren(h('div',{class:'card'},h('h3',{},'مرشد التنظيم'),note,focusLine,h('div',{class:'row'},
@@ -9770,6 +9763,19 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  /* the one honest line: his weakest two or three, or the truth that there is not
     enough history yet to name anyone */
+ /* الطلب اللي مرشد التنظيم بيبعته: من الخريطة ومن اللي مستحق. فاضي لو التاريخ
+    لسه قليل، عشان الخطة ترجع زي ما كانت بالظبط. */
+ function planHint(){
+  var t=topics();
+  if(!t.enough||!t.top.length)return '';
+  var due=dueItems().length;
+  var rows=t.top.map(function(x){
+   return '- '+topicName(x,t.mode)+' (أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q)+(x.due?'، منها '+arTimes(x.due)+' مستحقة النهاردة':'')+')';
+  });
+  return ' ابنِ الخطة من بياناته دي: ابدأ اليوم الأول بالمراجعة المستحقة في طابور المراجعة'+(due?' ('+arQs(due)+' مستحقة)':'')+
+   '، وبعدها أعِد قراءة أضعف مواضيعه بالترتيب، وحدّد لكل بند وقته بالدقايق، وخلي آخر كل يوم حاجة صغيرة تثبت إنها ثبتت (خمسة أسئلة قصيرة، أو يشرح الفكرة في تلات سطور). وحط لكل يوم حقل check فيه الإثبات الصغير ده. مواضيعه:'+'\n'+rows.join('\n');
+ }
+
  function dueItems(){
   var t=Date.now(),st=read(),out=[];
   Object.keys(st).forEach(function(k){var r=st[k];if(r&&!r.done&&r.due&&r.due<=t)out.push(r)});
@@ -9979,7 +9985,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
 
  /* the exam hands its graded result here the moment it is saved */
- window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow,topics:topics,weakLine:weakLine,due:dueItems};
+ window.__qrev={remember:remember,paint:paintCard,open:open,read:read,forget:forget,restore:restore,doc:docNow,topics:topics,weakLine:weakLine,due:dueItems,planHint:planHint};
  var prevRemember=window.__rememberMisses;
  if(typeof prevRemember==='function'){
   window.__rememberMisses=function(res){try{prevRemember(res)}catch(e){}try{remember(res)}catch(e){}};
