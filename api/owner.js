@@ -5,7 +5,7 @@
 // Nothing here answers without the owner cookie except the key check itself, and
 // the key never leaves the server.
 
-const { run, send, readBody, recordGet, recordSave } = require('../lib/pi-core');
+const { run, send, readBody, recordGet, recordSave, verifyUser } = require('../lib/pi-core');
 const owner = require('../lib/owner');
 const auth = require('../lib/auth-core');
 const visits = require('../lib/visits');
@@ -44,16 +44,46 @@ async function login(req, res) {
    الاسم اللي في التطبيق جاي من Pi نفسها، والتوكن موقّع هنا، والمقارنة على الـuid.
    ولو المالك مش متسجّل على السيرفر، أو التوكن ناقص أو مغشوش، الرد «لأ» والمفتاح
    بيفضل مطلوب زي ما هو. */
+/* Which of the three credentials this browser can actually carry.
+   1. the signed token the app hands over in the address (the frame case);
+   2. the session cookie, which travels when the page is opened as a page;
+   3. a Pi access token the page itself asked Pi Browser for.
+   Each one is verified here before it counts as anybody, and the uid it resolves
+   to is compared with the owner's. A forged, expired or foreign one is nobody. */
+async function whoIs(req, body, tok, want) {
+  if (tok) {
+    const uid = await auth.whoValid(tok);
+    if (uid) return uid;
+  }
+  try {
+    const sess = await auth.currentSession(req);
+    if (sess) {
+      const ent = String(sess.entUid || '');
+      const own = String(sess.uid || '');
+      if (ent && ent === want) return ent;
+      if (own && own === want) return own;
+    }
+  } catch (e) { /* no session is not an error */ }
+  const at = String((body && body.accessToken) || '');
+  if (at) {
+    try {
+      const u = await verifyUser(at);
+      if (u && u.uid) return u.uid;
+    } catch (e) { /* a refused token is nobody */ }
+  }
+  return '';
+}
+
 async function who(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
   const body = readBody(req);
   const tok = String((body && body.who) || '');
   const checkOnly = String((body && body.check) || '') === '1';
   const want = await owner.ownerUid();
-  const uid = (want && tok) ? await auth.whoValid(tok) : '';
+  const uid = want ? await whoIs(req, body, tok, want) : '';
   const isOwner = !!(want && uid && uid === want);
   if (checkOnly) return send(res, 200, { owner: isOwner, configured: !!want });
-  if (!isOwner) return send(res, 200, { owner: false });
+  if (!isOwner) return send(res, 200, { owner: false, configured: !!want });
   if (!owner.ready()) return send(res, 503, { error: { message: 'هذه الصفحة غير مُهيَّأة على الخادم بعد.' } });
   const got = owner.issue();
   res.setHeader('set-cookie', owner.cookieHeader(got.cookie, Math.floor(owner.OWNER_MS / 1000)));

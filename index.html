@@ -6680,8 +6680,8 @@ function downloadKind(kind,withKey){
    try{
     if(ownerRowTried)return;
     ownerRowTried=true;
-    var a=(typeof window.__authState==='function')?window.__authState():null;
-    if(!a||!a.signedIn)return;
+    /* the signed token is the credential here, not the cookie: inside PiNet's
+       frame the cookie does not travel, and the row used to vanish with it */
     var tok=whoTok(); if(!tok)return;
     var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok,check:1})});
     var d={}; try{d=await r.json()}catch(_){}

@@ -61,14 +61,21 @@ button{font:inherit;font-weight:700;cursor:pointer}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><div class="brand" dir="ltr">XTRA <b>STUDY</b></div><div class="stamp" id="stamp"></div></div>
+  <div class="top"><div class="brand" dir="ltr">XTRA <b>STUDY</b></div><a class="stamp" href="/" style="text-decoration:none;font-weight:800">رجوع للتطبيق ←</a><div class="stamp" id="stamp"></div></div>
 
   <section class="card" id="gate">
     <h1>صفحة المالك</h1>
-    <p class="sub">هذه صفحتك أنت فقط. اكتب المفتاح الذي لديك، وستتذكرك الصفحة على هذا الجهاز 30 يومًا.</p>
-    <label class="fld" for="key">المفتاح</label>
-    <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••-••••-••••">
-    <button class="btn" id="go" type="button">دخول</button>
+    <p class="sub" id="gateSub">نتحقق من حسابك…</p>
+    <div id="piBox" class="hide">
+      <button class="btn" id="piGo" type="button">افتح بحساب Pi</button>
+      <p class="sub" style="margin:10px 0 0">نسأل Pi عن اسم المستخدم فقط، ويتأكد الخادم أن الحساب هو حساب المالك.</p>
+    </div>
+    <div id="keyBox" class="hide">
+      <label class="fld" for="key">المفتاح</label>
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••-••••-••••">
+      <button class="btn" id="go" type="button">دخول</button>
+    </div>
+    <button class="btn ghost hide" id="keyToggle" type="button">عندي مفتاح</button>
     <div class="msg" id="msg" role="status"></div>
   </section>
 
@@ -126,8 +133,20 @@ button{font:inherit;font-weight:700;cursor:pointer}
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
  }
  function say(t,ok){var m=$('msg');m.textContent=t||'';m.className='msg'+(ok?' ok':'')}
- function showGate(){ $('gate').classList.remove('hide'); $('panel').classList.add('hide') }
+ /* Three doors, and the page says which one it is offering instead of showing a
+    password box to somebody who never had a password. */
  function showPanel(){ $('gate').classList.add('hide'); $('panel').classList.remove('hide') }
+ function showKey(){
+  $('panel').classList.add('hide'); $('gate').classList.remove('hide');
+  $('piBox').classList.add('hide'); $('keyBox').classList.remove('hide'); $('keyToggle').classList.add('hide');
+  $('gateSub').textContent='هذه صفحتك أنت فقط. اكتب المفتاح الذي لديك، وستتذكرك الصفحة على هذا الجهاز ٣٠ يومًا.';
+ }
+ function showPi(){
+  $('panel').classList.add('hide'); $('gate').classList.remove('hide');
+  $('piBox').classList.remove('hide'); $('keyBox').classList.add('hide'); $('keyToggle').classList.remove('hide');
+  $('gateSub').textContent='افتح الصفحة بحساب Pi الذي دخلت به في Pi Browser، أو بالمفتاح إن كان معك.';
+ }
+ function showGate(){ showKey() }
 
  function row(u){
   var wrap=document.createElement('div'); wrap.className='who';
@@ -318,6 +337,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
     التوكن الموقّع بيوصل من التطبيق بعد # (مش في الاستعلام، فمش بيتبعت للسيرفر
     ولا بيبان في الـreferrer)، أو من التخزين لو الصفحة اتفتحت من نفس الجهاز.
     الخادم هو اللي بيقول هي بتاعة المالك ولا لأ؛ وأي فشل بيرجع لصفحة المفتاح. */
+ var PI_UA=/PiBrowser|Pi Browser/i.test(navigator.userAgent||'');
  async function tryOwner(){
   var tok='';
   try{ var m=/[#&]who=([^&]+)/.exec(String(location.hash||'')); if(m)tok=decodeURIComponent(m[1]) }catch(_){}
@@ -336,16 +356,64 @@ button{font:inherit;font-weight:700;cursor:pointer}
   return false;
  }
 
+ /* ---- الباب التالت: كوكي الجلسة ----
+    الصفحة لما تتفتح كصفحة (مش جوه إطار PiNet) الكوكي بيسافر معاها، فالسيرفر
+    يعرف صاحبها من غير أي توكن في العنوان. */
+ async function trySession(){
+  var r;
+  try{ r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({check:1})}) }
+  catch(_){ return false }
+  var d={}; try{ d=await r.json() }catch(_){ return false }
+  if(!d||!d.owner) return false;
+  try{
+   var r2=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+   return !!r2.ok;
+  }catch(_){ return false }
+ }
+
+ /* ---- الباب الرابع: Pi Browser نفسه ----
+    الصفحة بتسأل Pi عن حساب الجهاز، والسيرفر هو اللي بيتحقق من التوكن ويقارن
+    الـuid بالمالك. مفيش اسم مستخدم بيتبعت من الصفحة، ومفيش مفتاح بيتكتب. */
+ async function piOpen(){
+  var b=$('piGo'); b.disabled=true; say('نسأل Pi عن حسابك…');
+  try{
+   if(typeof window.Pi==='undefined'){
+    await new Promise(function(res){var sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=function(){res()};sc.onerror=function(){res()};document.head.appendChild(sc)});
+   }
+   if(typeof window.Pi==='undefined'){
+    say('حساب Pi لا يعمل في هذا المتصفح. افتح الصفحة من Pi Browser، أو استخدم المفتاح.');
+    $('keyToggle').classList.remove('hide'); return;
+   }
+   try{ await Pi.init({version:'2.0',sandbox:!PI_UA&&window.top!==window.self}) }catch(_){}
+   var a=null;
+   try{ a=await Pi.authenticate(['username'],function(){}) }catch(_){ a=null }
+   if(!a||!a.accessToken){ say('Pi لم يُرجِع توكن. أعد المحاولة.'); $('keyToggle').classList.remove('hide'); return }
+   var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})});
+   var d={}; try{ d=await r.json() }catch(_){}
+   if(d&&d.owner){ say(''); await load(); return }
+   if(d&&d.error&&d.error.message){ say(d.error.message); return }
+   say('هذا الحساب ليس حساب المالك. إن كان معك المفتاح فاستخدمه.');
+   $('keyToggle').classList.remove('hide');
+  }catch(_){ say('تعذّر التحقق من حساب Pi. أعد المحاولة، أو استخدم المفتاح.'); $('keyToggle').classList.remove('hide') }
+  finally{ b.disabled=false }
+ }
+
  $('go').addEventListener('click',login);
  $('key').addEventListener('keydown',function(e){if(e.key==='Enter')login()});
  $('refresh').addEventListener('click',load);
  $('out').addEventListener('click',logout);
- /* الصفحة مش بتعرض المفتاح لحد ما تعرف: صاحب الحساب بيدخل على طول، وغيره
-    بيلاقي المفتاح زي ما هو */
+ $('piGo').addEventListener('click',piOpen);
+ $('keyToggle').addEventListener('click',showKey);
+ /* الصفحة مش بتعرض المفتاح لحد ما تجرّب: توكن التطبيق، ثم الجلسة، ثم Pi،
+    وبعدهم بس المفتاح. */
  $('gate').classList.add('hide');
  (async function boot(){
-  try{ await tryOwner() }catch(_){}
-  await load();
+  var opened=false;
+  try{ opened=await tryOwner() }catch(_){ opened=false }
+  if(!opened){ try{ opened=await trySession() }catch(_){ opened=false } }
+  if(opened){ try{ await load(); return }catch(_){ } }
+  if(PI_UA||typeof window.Pi!=='undefined'){ showPi(); return }
+  showKey();
  })();
 })();
 </script>
