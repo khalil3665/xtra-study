@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#4b2ee0">
+<title>صورة الملخص · XTRA STUDY</title>
+<link href="/vendor/fonts/cairo.css" rel="stylesheet">
+<style>
+:root{--bg:#120f24;--card:#fff;--ink:#171528;--ink2:#5b5773;--brand:#5b3df5}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(120% 70% at 100% 0,#4b2ee0 0,transparent 55%),radial-gradient(120% 70% at 0 100%,#6a49ff 0,transparent 60%),var(--bg);
+ color:#fff;font-family:Cairo,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;
+ padding:16px 14px calc(24px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:760px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
+.brand{font-weight:800;letter-spacing:.4px;font-size:15px;direction:ltr}
+.brand b{color:#ffd66b}
+.hint{font-size:13.5px;line-height:1.75;opacity:.92;margin:0 0 12px}
+.shot{width:100%;height:auto;border-radius:18px;display:block;box-shadow:0 24px 60px -28px rgba(0,0,0,.8);background:#2a2450}
+.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{flex:1 1 160px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;
+ padding:14px 18px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;text-decoration:none;
+ background:#fff;color:#2b1c8f;box-shadow:0 14px 28px -18px rgba(0,0,0,.8)}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.35)}
+.msg{min-height:18px;margin-top:12px;font-size:13px;font-weight:700;opacity:.95}
+.empty{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:16px;font-size:14px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand">XTRA <b>STUDY</b></div><span style="font-size:12.5px;opacity:.8">صورة الملخص</span></div>
+  <p class="hint" id="hint">اضغط مطولًا على الصورة لحفظها في صورك، أو استخدم «حفظ الصورة».</p>
+  <img class="shot" id="shot" alt="صورة الملخص" hidden>
+  <div class="empty" id="empty" hidden>مفيش صورة في الرابط. ارجع للتطبيق واضغط «شارك الملخص» تاني.</div>
+  <div class="row" id="row" hidden>
+    <a class="btn" id="save" download="xtra-study-summary.jpg" href="#">حفظ الصورة</a>
+    <a class="btn ghost" id="back" href="/">ارجع للتطبيق</a>
+  </div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+</div>
+<script>
+/* صفحة الصورة نفسها: التطبيق بيفتحها في تاب لوحده لما الإطار يمنع التنزيل أو
+   الضغط المطول. الصورة جاية في جزء الرابط (#) فمش بتتبعت لأي سيرفر ولا
+   بتتخزن في أي مكان. */
+(function(){
+ var hash=String(location.hash||'').replace(/^#/,'');
+ var data='';
+ try{
+  var m=/(?:^|&)img=([^&]+)/.exec(hash);
+  if(m)data=decodeURIComponent(m[1]);
+ }catch(_){}
+ var shot=document.getElementById('shot'),empty=document.getElementById('empty'),row=document.getElementById('row'),hint=document.getElementById('hint'),save=document.getElementById('save'),msg=document.getElementById('msg');
+ if(!data||data.indexOf('data:image/')!==0){
+  empty.hidden=false;hint.hidden=true;
+  try{history.replaceState(null,'',location.pathname)}catch(_){}
+  return;
+ }
+ shot.src=data;
+ shot.hidden=false;row.hidden=false;
+ save.href=data;
+ /* الاسم من العنوان لو الرابط جابه */
+ try{
+  var n=/(?:^|&)name=([^&]+)/.exec(hash);
+  if(n)save.setAttribute('download',decodeURIComponent(n[1]));
+ }catch(_){}
+ save.addEventListener('click',function(){
+  setTimeout(function(){msg.textContent='لو مفيش حاجة نزلت، اضغط مطولًا على الصورة واختار «حفظ الصورة».'},1200);
+ });
+ try{history.replaceState(null,'',location.pathname)}catch(_){}
+})();
+</script>
+</body>
+</html>

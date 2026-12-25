@@ -4188,6 +4188,8 @@ function shareSheetShow(file){
  try{if(SHARE_URL)URL.revokeObjectURL(SHARE_URL)}catch(_){}
  SHARE_URL=URL.createObjectURL(file);
  SHARE_FILE=file;
+ SHARE_B64='';
+ shareRead64(file).then(function(d){SHARE_B64=d});
  img.src=SHARE_URL;
  img.setAttribute('draggable','true');
  const hint=$('#shareHint');
@@ -4202,6 +4204,32 @@ function shareSheetShow(file){
 }
 /* النسخ على الحافظة: بيشتغل في ويب فيو أكتر من ورقة المشاركة، وبعدها يلصقها
    في واتساب أو تليجرام على طول */
+/* الصورة في جزء الرابط (#) لصفحة /share: تفتح في تاب لوحده، ومحدش بيشوفها
+   غير الجهاز — الجزء اللي بعد # مبيتبعتش للسيرفر أصلًا. */
+var SHARE_B64='';
+function shareRead64(file){
+ return new Promise(function(res){
+  try{
+   const fr=new FileReader();
+   fr.onload=function(){res(String(fr.result||''))};
+   fr.onerror=function(){res('')};
+   fr.readAsDataURL(file);
+  }catch(_){res('')}
+ });
+}
+function sharePageUrl(){
+ if(!SHARE_B64)return '';
+ const name=(SHARE_FILE&&SHARE_FILE.name)?SHARE_FILE.name:'xtra-study-summary.jpg';
+ return location.origin+'/share#img='+encodeURIComponent(SHARE_B64)+'&name='+encodeURIComponent(name);
+}
+function shareOpenTab(){
+ const u=sharePageUrl();
+ if(!u)return false;
+ let w=null;
+ try{w=window.open(u,'_blank')}catch(_){}
+ if(w){try{w.opener=null}catch(_){}return true}
+ return false;
+}
 async function shareCopyImage(){
  if(!SHARE_FILE)return false;
  try{
@@ -4246,28 +4274,28 @@ try{
   if(!SHARE_FILE)return;
   if(await shareNative()){shareSay('اتفتحت ورقة المشاركة.','The share sheet opened.','ok');return}
   if(await shareCopyImage()){shareSay('الصورة اتنسخت. افتح واتساب أو تليجرام والصقها.','The image is copied. Open WhatsApp or Telegram and paste it.','ok');return}
-  shareSay('المتصفح مش بيفتح مشاركة من هنا. اضغط مطولًا على الصورة واختار «حفظ الصورة»، أو افتحها في تاب لوحده.','This browser does not open sharing from here. Press and hold the image and choose «Save image», or open it in its own tab.','bad');
+  if(!SHARE_B64){await new Promise(function(r){setTimeout(r,350)})}
+  if(shareOpenTab()){shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها أو شاركها من المتصفح.','The image opened in its own tab — save or share it from the browser there.','ok');return}
+  shareSay('المتصفح مش بيفتح مشاركة ولا تاب من هنا. جرّب «افتح الصورة في تاب لوحده»، ولو مش فتحت، خد سكرين شوت للصورة.','This browser opens neither sharing nor a new tab from here. Try «Open the image in its own tab»; if that fails, take a screenshot of the card.','bad');
  });
  /* الحفظ: بنحاول التنزيل، وبعد لحظة بنقول الحقيقة بدل ما نسيبه ساكت */
  if(save)save.addEventListener('click',async function(){
   if(!SHARE_FILE)return;
-  let tried=false;
   try{
    const a=document.createElement('a');
    a.href=SHARE_URL;a.download=SHARE_FILE.name;a.rel='noopener';
    document.body.appendChild(a);a.click();a.remove();
-   tried=true;
   }catch(_){}
   if(await shareCopyImage()){shareSay('الصورة اتنسخت كمان، فلو التنزيل مظهرش: افتح واتساب والصقها.','The image is copied as well, so if no download appeared: open WhatsApp and paste it.','ok');return}
-  shareSay(tried?'لو مفيش صورة نزلت في التنزيلات: اضغط مطولًا على الصورة واختار «حفظ الصورة»، أو افتحها في تاب لوحده.':'المتصفح مش بيسمح بالتنزيل من هنا. اضغط مطولًا على الصورة، أو افتحها في تاب لوحده.','bad');
+  if(!SHARE_B64){await new Promise(function(r){setTimeout(r,350)})}
+  if(shareOpenTab()){shareSay('التنزيل من جوه الصفحة مش مسموح هنا، ففتحنا الصورة في تاب لوحده — احفظها من هناك.','A download inside this page is not allowed here, so the image opened in its own tab — save it there.','ok');return}
+  shareSay('المتصفح مش بيسمح بالتنزيل ولا بفتح تاب من هنا. خد سكرين شوت للصورة، أو افتح التطبيق في تاب لوحده.','This browser allows neither a download nor a new tab from here. Take a screenshot of the card, or open the app in its own tab.','bad');
  });
  /* تاب لوحده: صفحة فيها الصورة لوحدها، وهناك الحفظ من قائمة المتصفح */
- if(tab)tab.addEventListener('click',function(){
-  if(!SHARE_URL)return;
-  let w=null;
-  try{w=window.open(SHARE_URL,'_blank','noopener')}catch(_){}
-  if(!w)shareSay('المتصفح منع فتح تاب جديد. اضغط مطولًا على الصورة واختار «حفظ الصورة».','The browser blocked a new tab. Press and hold the image and choose «Save image».','bad');
-  else shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها من قائمة المتصفح.','The image opened in its own tab — save it from the browser menu there.','ok');
+ if(tab)tab.addEventListener('click',async function(){
+  if(!SHARE_B64){await new Promise(function(r){setTimeout(r,350)})}
+  if(shareOpenTab())shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها من قائمة المتصفح.','The image opened in its own tab — save it from the browser menu there.','ok');
+  else shareSay('المتصفح منع فتح تاب جديد. خد سكرين شوت للصورة.','The browser blocked a new tab. Take a screenshot of the card.','bad');
  });
  if(close)close.addEventListener('click',shareSheetHide);
  if(sh)sh.addEventListener('click',function(e){if(e.target===sh)shareSheetHide()});
