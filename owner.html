@@ -347,8 +347,16 @@ button{font:inherit;font-weight:700;cursor:pointer}
   return h;
  }
 
+ /* المفتاح بيتقري أرقام بس: الشرطات والمسافات والأرقام العربية كلها بتتحول
+    لنفس الرقم قبل ما يتبعت، فمفيش شكل كتابة يمنع الفتح */
+ function keyDigits(v){
+  return String(v||'')
+   .replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-0x0660)})
+   .replace(/[\u06f0-\u06f9]/g,function(c){return String(c.charCodeAt(0)-0x06f0)})
+   .replace(/[^0-9]/g,'');
+ }
  async function login(){
-  var v=($('key').value||'').trim();
+  var v=keyDigits($('key').value);
   if(!v){ say('اكتب المفتاح الأول.'); return }
   var b=$('go'); b.disabled=true; say('بيفتح...');
   try{
