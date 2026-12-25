@@ -352,7 +352,10 @@ body{background:var(--bg);line-height:1.7}
 .sharesheet{position:fixed;inset:0;z-index:121;background:rgba(12,10,24,.9);display:flex;align-items:center;justify-content:center;padding:12px}
 .sharesheet[hidden]{display:none!important}
 .sharebox{width:100%;max-width:520px;max-height:94vh;overflow:auto;background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
-.sharebox img{width:100%;height:auto;border-radius:14px;display:block;background:var(--bg2)}
+.sharebox img{width:100%;height:auto;border-radius:14px;display:block;background:var(--bg2);
+ -webkit-touch-callout:default;touch-action:auto;user-select:auto;-webkit-user-select:auto;pointer-events:auto}
+.sharesheet,.sharebox,.sharebox *{-webkit-touch-callout:default}
+.sharesheet{touch-action:auto}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
@@ -2289,11 +2292,13 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <div class="sharesheet" id="shareSheet" hidden>
   <div class="sharebox">
    <img id="shareImg" alt="صورة الملخص">
-   <div class="small" id="shareHint" style="margin-top:10px">اضغط مطولًا على الصورة لحفظها في صورك، أو استخدم «حفظ الصورة».</div>
+   <div class="small" id="shareHint" style="margin-top:10px">اضغط مطولًا على الصورة لحفظها في صورك.</div>
    <div class="camrow" style="margin-top:10px">
     <button type="button" class="btn" id="shareNow">مشاركة</button>
     <button type="button" class="btn ghost" id="shareSave">حفظ الصورة</button>
    </div>
+   <button type="button" class="btn ghost" id="shareOpenTab" style="margin-top:8px">افتح الصورة في تاب لوحده</button>
+   <div class="msg" id="shareMsg" role="status" aria-live="polite" style="min-height:0"></div>
    <button type="button" class="btn ghost" id="shareClose" style="margin-top:8px">إغلاق</button>
   </div>
  </div>
@@ -4164,12 +4169,19 @@ async function buildSummaryImage(){
  c.fillText(rtl?'لخّص منهجك وامتحن نفسك':'Summarise your syllabus, test yourself',rightX,fy-46);
  c.font='400 27px Cairo';c.fillStyle='rgba(255,255,255,.88)';
  c.fillText('xtra-study.vercel.app',rightX,fy-6);
- const blob=await new Promise(function(res){try{cv.toBlob(res,'image/png')}catch(_){res(null)}});
+ /* JPEG: نفس الصورة بحدود ربع الحجم، وأخف للمشاركة والنسخ على الموبايل */
+ const blob=await new Promise(function(res){try{cv.toBlob(res,'image/jpeg',0.92)}catch(_){res(null)}});
  if(!blob)return null;
  const base=String((S.title||'summary')).replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,40)||'summary';
- return new File([blob],'xtra-study-'+base+'.png',{type:'image/png'});
+ return new File([blob],'xtra-study-'+base+'.jpg',{type:'image/jpeg'});
 }
 var SHARE_FILE=null,SHARE_URL='';
+function shareSay(a,b,kind){
+ const m=$('#shareMsg');
+ if(!m)return;
+ m.textContent=TX(a,b);
+ m.style.color=(kind==='bad')?'#c2334d':((kind==='ok')?'#0f8a5f':'');
+}
 function shareSheetShow(file){
  const sh=$('#shareSheet'),img=$('#shareImg');
  if(!sh||!img)return;
@@ -4177,41 +4189,85 @@ function shareSheetShow(file){
  SHARE_URL=URL.createObjectURL(file);
  SHARE_FILE=file;
  img.src=SHARE_URL;
+ img.setAttribute('draggable','true');
  const hint=$('#shareHint');
- if(hint)hint.textContent=TX('اضغط مطولًا على الصورة لحفظها في صورك، أو استخدم «حفظ الصورة».','Press and hold the image to save it to your photos, or use «Save the image».');
- const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose');
- if(now){now.textContent=TX('مشاركة','Share');now.hidden=!(navigator.canShare&&navigator.canShare({files:[file]}))}
+ if(hint)hint.textContent=TX('اضغط مطولًا على الصورة لحفظها في صورك.','Press and hold the image to save it to your photos.');
+ const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),tab=$('#shareOpenTab');
+ if(now)now.textContent=TX('مشاركة','Share');
  if(save)save.textContent=TX('حفظ الصورة','Save the image');
+ if(tab)tab.textContent=TX('افتح الصورة في تاب لوحده','Open the image in its own tab');
  if(close)close.textContent=TX('إغلاق','Close');
+ shareSay('','');
  sh.hidden=false;
+}
+/* النسخ على الحافظة: بيشتغل في ويب فيو أكتر من ورقة المشاركة، وبعدها يلصقها
+   في واتساب أو تليجرام على طول */
+async function shareCopyImage(){
+ if(!SHARE_FILE)return false;
+ try{
+  if(!navigator.clipboard||!window.ClipboardItem)return false;
+  const item=new ClipboardItem({'image/jpeg':SHARE_FILE,'image/png':SHARE_FILE});
+  await navigator.clipboard.write([item]);
+  return true;
+ }catch(_){return false}
+}
+async function shareNative(){
+ if(!SHARE_FILE)return false;
+ if(typeof navigator.share!=='function')return false;
+ try{
+  await navigator.share({files:[SHARE_FILE],title:String((summary&&summary.title)||'')});
+  return true;
+ }catch(e){
+  /* المستخدم قفل الورقة بنفسه: مش فشل */
+  if(e&&(e.name==='AbortError'))return true;
+  return false;
+ }
 }
 function shareSheetHide(){const sh=$('#shareSheet');if(sh)sh.hidden=true}
 async function shareSummaryImage(){
  try{
   const file=await buildSummaryImage();
   if(!file)return false;
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-   try{ await navigator.share({files:[file],title:String((summary&&summary.title)||'')}); return true }catch(_){}
+  /* ويب فيو كتير بيبقى عنده navigator.share من غير canShare، فبنجرب المشاركة
+     الأول وبعدها بنعرض الصورة بالطرق اللي تحتها */
+  if(typeof navigator.share==='function'){
+   try{ await navigator.share({files:[file],title:String((summary&&summary.title)||'')}); return true }
+   catch(e){ if(e&&e.name==='AbortError')return true }
   }
   shareSheetShow(file);
   return true;
  }catch(_){return false}
 }
 try{
- const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),sh=$('#shareSheet');
+ const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),sh=$('#shareSheet'),tab=$('#shareOpenTab');
+ /* المشاركة: ورقة النظام لو موجودة، وبعدها النسخ على الحافظة، وكل مسار بيقول
+    نتيجته بدل ما يفضل ساكت */
  if(now)now.addEventListener('click',async function(){
   if(!SHARE_FILE)return;
-  try{ await navigator.share({files:[SHARE_FILE],title:String((summary&&summary.title)||'')}) }catch(_){}
+  if(await shareNative()){shareSay('اتفتحت ورقة المشاركة.','The share sheet opened.','ok');return}
+  if(await shareCopyImage()){shareSay('الصورة اتنسخت. افتح واتساب أو تليجرام والصقها.','The image is copied. Open WhatsApp or Telegram and paste it.','ok');return}
+  shareSay('المتصفح مش بيفتح مشاركة من هنا. اضغط مطولًا على الصورة واختار «حفظ الصورة»، أو افتحها في تاب لوحده.','This browser does not open sharing from here. Press and hold the image and choose «Save image», or open it in its own tab.','bad');
  });
- if(save)save.addEventListener('click',function(){
+ /* الحفظ: بنحاول التنزيل، وبعد لحظة بنقول الحقيقة بدل ما نسيبه ساكت */
+ if(save)save.addEventListener('click',async function(){
   if(!SHARE_FILE)return;
+  let tried=false;
   try{
    const a=document.createElement('a');
    a.href=SHARE_URL;a.download=SHARE_FILE.name;a.rel='noopener';
    document.body.appendChild(a);a.click();a.remove();
-   const hint=$('#shareHint');
-   if(hint)hint.textContent=TX('لو مفيش حاجة اتحفظت، اضغط مطولًا على الصورة واختار «حفظ الصورة».','If nothing was saved, press and hold the image and choose «Save image».');
+   tried=true;
   }catch(_){}
+  if(await shareCopyImage()){shareSay('الصورة اتنسخت كمان، فلو التنزيل مظهرش: افتح واتساب والصقها.','The image is copied as well, so if no download appeared: open WhatsApp and paste it.','ok');return}
+  shareSay(tried?'لو مفيش صورة نزلت في التنزيلات: اضغط مطولًا على الصورة واختار «حفظ الصورة»، أو افتحها في تاب لوحده.':'المتصفح مش بيسمح بالتنزيل من هنا. اضغط مطولًا على الصورة، أو افتحها في تاب لوحده.','bad');
+ });
+ /* تاب لوحده: صفحة فيها الصورة لوحدها، وهناك الحفظ من قائمة المتصفح */
+ if(tab)tab.addEventListener('click',function(){
+  if(!SHARE_URL)return;
+  let w=null;
+  try{w=window.open(SHARE_URL,'_blank','noopener')}catch(_){}
+  if(!w)shareSay('المتصفح منع فتح تاب جديد. اضغط مطولًا على الصورة واختار «حفظ الصورة».','The browser blocked a new tab. Press and hold the image and choose «Save image».','bad');
+  else shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها من قائمة المتصفح.','The image opened in its own tab — save it from the browser menu there.','ok');
  });
  if(close)close.addEventListener('click',shareSheetHide);
  if(sh)sh.addEventListener('click',function(e){if(e.target===sh)shareSheetHide()});
