@@ -954,7 +954,8 @@ body .xr-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 body .xr-acts .btn{flex:1 1 auto;margin-top:0;width:auto}
 body .xr-banner{padding:12px 14px;margin-bottom:12px}
 /* حالة الطالب أول ما يفتح: اللي التطبيق يعرفه عنه، والخطوة اللي بعدها */
-body .nsc{padding:12px 14px;margin:2px 0 12px;border:1.5px solid var(--brand-soft)}
+body .nsc{padding:12px 14px;margin:2px 0 12px;border:1.5px solid var(--brand-soft);
+ scroll-margin-top:calc(env(safe-area-inset-top,0px) + var(--navh,56px) + var(--barh,44px) + 20px)}
 body .nsc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 body .nsc-lab{font-size:12.5px;font-weight:800;color:var(--mute)}
 body .nsc-score{font-size:20px;font-weight:900;color:var(--ink)}
@@ -7075,11 +7076,29 @@ function savedStamp(){
 }
 /* الارتفاع اللي الشريط بياخده بيتقاس، مش بيتخمّن: على شاشة ضيقة الشريط بيلف
    سطرين وتلاتة، ولو المسافة تحته ثابتة الكارت بيدخل تحته. */
+var BARH_LAST=-1;
 function setBarHeight(){
  var bar=document.getElementById('savedBar');
  var h=0;
- try{if(bar&&!bar.classList.contains('hide')&&bar.offsetParent!==null)h=bar.offsetHeight||0}catch(_){h=0}
+ try{if(bar&&!bar.classList.contains('hide')&&bar.offsetParent!==null)h=Math.round(bar.getBoundingClientRect().height)||0}catch(_){h=0}
+ if(h===BARH_LAST)return h;
+ BARH_LAST=h;
  try{document.documentElement.style.setProperty('--barh',h+'px')}catch(_){}
+ return h;
+}
+/* الشريط بيتغيّر طوله بعد أول رسم: الخط بيتحمّل، والنص بيلف سطر تاني، و«مسح»
+   بتبقى «متأكد؟ امسح». قياس واحد مش كفاية — بنراقبه ونقيس كل ما يتغيّر. */
+function watchBarHeight(){
+ try{
+  var bar=document.getElementById('savedBar');
+  if(bar&&typeof ResizeObserver==='function'&&!bar.__barObs){
+   bar.__barObs=new ResizeObserver(function(){try{setBarHeight()}catch(_){}});
+   bar.__barObs.observe(bar);
+  }
+ }catch(_){}
+ try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{setBarHeight()}catch(_){}})}catch(_){}
+ setTimeout(function(){try{setBarHeight()}catch(_){}},400);
+ setTimeout(function(){try{setBarHeight()}catch(_){}},1500);
 }
 function paintSavedBar(){
  var bar=document.getElementById('savedBar');if(!bar)return;
@@ -7095,6 +7114,7 @@ function paintSavedBar(){
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
  setBarHeight();
+ watchBarHeight();
 }
 function wipeWork(){
  try{localStorage.removeItem(STATE_KEY);localStorage.removeItem('xs_sum')}catch(_){}
