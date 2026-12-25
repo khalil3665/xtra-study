@@ -3567,7 +3567,19 @@ function busy(el,btn,txt){btn.disabled=true;el.replaceChildren(h('span',{class:'
 let PASTE_COUNTED='';
 /* the signed token that names the account when the cookie cannot travel (the app
    runs inside PiNet's frame); it is verified on the server, never trusted here */
-function whoTok(){try{return localStorage.getItem('xs_who')||''}catch(_){return ''}}
+/* التوكن في الذاكرة كمان: جوه إطار تالت التخزين ممكن يكون مقسوم على نطاق
+   مختلف أو ممنوع، فالصفحة بتفضل شايلة توكنها بنفسها مهما كان */
+var WHO_MEM='';
+function setWhoTok(v){
+ WHO_MEM=String(v||'');
+ try{ if(WHO_MEM)localStorage.setItem('xs_who',WHO_MEM); else localStorage.removeItem('xs_who') }catch(_){}
+}
+function whoTok(){
+ if(WHO_MEM)return WHO_MEM;
+ try{ var t=localStorage.getItem('xs_who'); if(t)return t }catch(_){}
+ try{ var m=/[#&]who=([^&]+)/.exec(String(location.hash||'')); if(m)return decodeURIComponent(m[1]) }catch(_){}
+ return '';
+}
 function count(what){
  try{
   let who='';
@@ -5868,10 +5880,10 @@ async function readEntitlement(){
   const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{accept:'application/json'}});
   const m=r.ok?await r.json():null;
   if(m&&m.signedIn){
-   try{if(m.who)localStorage.setItem('xs_who',String(m.who))}catch(_){}
+   try{if(m.who)setWhoTok(m.who)}catch(_){}
    if(m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
   }
-  if(m&&m.signedIn===false){try{localStorage.removeItem('xs_who')}catch(_){}}
+  if(m&&m.signedIn===false){try{setWhoTok('')}catch(_){}}
  }catch(_){}
  if(PI_UA){const e=await entitlement();if(e)return e}
  return null;
@@ -6051,7 +6063,7 @@ async function entitlement(){
  try{const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''));const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
  const a=await ensureAuth();
  if(!a)return ENT={active:false};
- try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});try{if(d&&d.who)localStorage.setItem('xs_who',String(d.who))}catch(_){}ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
+ try{const d=await postJson('/api/pi/me',{accessToken:a.accessToken});try{if(d&&d.who)setWhoTok(d.who)}catch(_){}ENT=d.entitlement||{active:false}}catch(_){ENT={active:false}}
  return ENT;
 }
 /* البوابة: مكان واحد بس. لو PAYWALL_ENABLED مش متظبط، كل حاجة زي ما هي. */
@@ -6675,14 +6687,22 @@ function downloadKind(kind,withKey){
      the rest of the page, because the sheet is drawn early and a row that reached
      for helpers which did not exist yet took the whole settings sheet down with
      it once. This one cannot: if anything is wrong it simply is not added. */
-  var ownerRowTried=false;
-  async function ownerRow(){
+  var ownerRowDone=false;
+  async function ownerRow(tries){
    try{
-    if(ownerRowTried)return;
-    ownerRowTried=true;
+    if(ownerRowDone)return;
+    if(setCard&&setCard.querySelector('.xs-owner-row')){ownerRowDone=true;return}
     /* the signed token is the credential here, not the cookie: inside PiNet's
-       frame the cookie does not travel, and the row used to vanish with it */
-    var tok=whoTok(); if(!tok)return;
+       frame the cookie does not travel, and the row used to vanish with it.
+       ولو التوكن لسه ما وصلش (الحساب بيسجّل دخوله وقت فتح الصفحة) بنستنى
+       ونعيد المحاولة — قبل كده كانت محاولة واحدة فاشلة معناها إن الصف مش
+       هيظهر خالص في الزيارة دي، وده اللي حصل في الزيارة التانية. */
+    var tok=whoTok();
+    if(!tok){
+     if((tries||0)<10) setTimeout(function(){ownerRow((tries||0)+1)},700);
+     return;
+    }
+    ownerRowDone=true;
     var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok,check:1})});
     var d={}; try{d=await r.json()}catch(_){}
     if(!d||!d.owner)return;
@@ -6765,7 +6785,7 @@ function downloadKind(kind,withKey){
    /* صفحة المالك بتفتح لصاحبها من غير مفتاح: بنسأل السيرفر إذا كان الحساب
       المسجّل هو المالك (بالـuid اللي Pi وثّقته)، ولو كان بيظهر له رابط واحد
       بيفتح الصفحة بالتوكن الموقّع. أي حد تاني مش بيشوف حاجة. */
-   try{ if(which==='set')ownerRow() }catch(_){}
+   try{ if(which==='set')ownerRow(0) }catch(_){}
    /* the reading voice, when the project has a voice service that offers one */
    try{
     if(which==='set' && setCard && window.XSVoice) window.XSVoice.attach(setCard);
@@ -7258,7 +7278,7 @@ function wipeWork(){
    const r=await post(mode==='up'?'/api/auth/signup':'/api/auth/login',{email:e,password:pw});
    if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    AUTH={kind:'email',email:(r.data&&r.data.email)||e.trim().toLowerCase()};
-   try{if(r.data&&r.data.who)localStorage.setItem('xs_who',String(r.data.who))}catch(_){}
+   try{if(r.data&&r.data.who)setWhoTok(r.data.who)}catch(_){}
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
    const pw2=document.getElementById('authPass'); if(pw2)pw2.value='';
@@ -7329,7 +7349,7 @@ function wipeWork(){
    if(!r.ok){ msg((r.data&&r.data.error&&r.data.error.message)||reason(r.status),true); return }
    const d=r.data||{};
    AUTH={kind:'pi',uid:d.uid||null,username:d.username||null,email:''};
-   try{if(d.who)localStorage.setItem('xs_who',String(d.who))}catch(_){}
+   try{if(d.who)setWhoTok(d.who)}catch(_){}
    try{localStorage.removeItem('xs_guest');localStorage.setItem('xs_had_session','1')}catch(_){}
    setScreen(false); syncChip(); show('up');
    msg('');
@@ -7348,7 +7368,7 @@ function wipeWork(){
  async function signOut(){
   const b=document.getElementById('acctChip'); if(b)b.disabled=true;
   try{ await post('/api/auth/logout',{who:whoTok()}) }catch(_){}
-  try{ localStorage.removeItem('xs_who') }catch(_){}
+  try{ setWhoTok('') }catch(_){}
   AUTH=null;
   try{localStorage.setItem('xs_guest','1');localStorage.removeItem('xs_had_session')}catch(_){}
   syncChip(); setScreen(false); show('up');
