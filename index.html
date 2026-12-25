@@ -2077,7 +2077,7 @@ body.has-work .savedbar{position:sticky;top:calc(var(--navh,56px) + 8px);z-index
 body.has-work #heroGo{display:none!important}
 /* a sticky line that covers a card's button is a bug even when it looks tidy:
    every jump lands clear of the bar, and the bar itself never grows over a card */
-html{scroll-padding-top:calc(var(--navh,56px) + 84px)}
+html{scroll-padding-top:calc(var(--navh,56px) + var(--barh,44px) + 20px)}
 /* the full-bleed backdrop behind the step bar is 100vw wide, and 100vw counts the
    scrollbar, so on a desktop it stuck out 8px past the layout viewport and gave
    every Windows window a horizontal scrollbar. The clip goes on body, not html:
@@ -4964,6 +4964,10 @@ function paintDay(){
  }catch(_){}
 }
 window.__paintDay=paintDay;
+try{
+ window.addEventListener('resize',function(){try{setBarHeight()}catch(_){}},{passive:true});
+ window.addEventListener('orientationchange',function(){setTimeout(function(){try{setBarHeight()}catch(_){}},300)},{passive:true});
+}catch(_){}
 setTimeout(function(){try{paintDay()}catch(_){}},0);
 
 function mentorLoad(kind){
@@ -7069,12 +7073,20 @@ function hasWork(){
 function savedStamp(){
  try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||'null');return s&&s.ts?s.ts:0}catch(_){return 0}
 }
+/* الارتفاع اللي الشريط بياخده بيتقاس، مش بيتخمّن: على شاشة ضيقة الشريط بيلف
+   سطرين وتلاتة، ولو المسافة تحته ثابتة الكارت بيدخل تحته. */
+function setBarHeight(){
+ var bar=document.getElementById('savedBar');
+ var h=0;
+ try{if(bar&&!bar.classList.contains('hide')&&bar.offsetParent!==null)h=bar.offsetHeight||0}catch(_){h=0}
+ try{document.documentElement.style.setProperty('--barh',h+'px')}catch(_){}
+}
 function paintSavedBar(){
  var bar=document.getElementById('savedBar');if(!bar)return;
  /* work created in this session counts exactly like work restored from a past
     one: the moment there is something to keep, the page becomes his workspace */
  try{document.body.classList.toggle('has-work',!!hasWork())}catch(_){}
- if(!hasWork()){bar.classList.add('hide');return}
+ if(!hasWork()){bar.classList.add('hide');setBarHeight();return}
  bar.classList.remove('hide');
  var t=savedStamp(),when='';
  if(t){try{when=new Date(t).toLocaleTimeString(LANG==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})}catch(_){when=''}}
@@ -7082,6 +7094,7 @@ function paintSavedBar(){
  if(txt)txt.textContent=PT('عملك محفوظ على هذا الجهاز','Your work is saved on this device');
  if(wn)wn.textContent=when?PT('آخر حفظ ','last saved ')+when:'';
  if(wb&&!wb.hasAttribute('data-armed'))wb.textContent=PT('مسح','Clear');
+ setBarHeight();
 }
 function wipeWork(){
  try{localStorage.removeItem(STATE_KEY);localStorage.removeItem('xs_sum')}catch(_){}
