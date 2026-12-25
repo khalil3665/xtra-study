@@ -356,9 +356,18 @@ body{background:var(--bg);line-height:1.7}
  -webkit-touch-callout:default;touch-action:auto;user-select:auto;-webkit-user-select:auto;pointer-events:auto}
 .sharesheet,.sharebox,.sharebox *{-webkit-touch-callout:default}
 .sharesheet{touch-action:auto}
-.cardmode{position:fixed;inset:0;z-index:130;background:#0b0916;display:flex;align-items:center;justify-content:center;padding:8px}
+.cardmode{position:fixed;inset:0;z-index:130;background:#0b0916;display:flex;align-items:center;justify-content:center;padding:8px;
+ overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .cardmode[hidden]{display:none!important}
-.cardmode img{display:block;max-width:100%;max-height:100%;border-radius:10px}
+.cardmode img{display:block;max-width:100%;max-height:100%;border-radius:10px;margin:auto}
+/* زرار الخروج: ظاهر أول ما الشاشة تفتح، وبيختفي لوحده بعد ثانيتين فيبقى
+   السكرين شوت نضيف، وأي لمسة بترجعه. مثبت في مكانه فمش بيتحرك مع الكارت. */
+.cardx{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));inset-inline-end:10px;z-index:2;
+ width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,17,36,.78);color:#fff;
+ font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.5);transition:opacity .45s}
+.cardx.dim{opacity:0;pointer-events:none}
+.cardx[hidden]{display:none!important}
 .cardhint{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12.5px;font-weight:700;
  color:rgba(255,255,255,.92);padding:0 18px;line-height:1.6;transition:opacity .5s;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 /* compact phone header: mark + name + actions on one line, no description */
@@ -2295,6 +2304,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 </head>
 <body>
  <div class="cardmode" id="cardMode" hidden>
+  <button type="button" class="cardx dim" id="cardClose" aria-label="إغلاق الصورة">✕</button>
   <img id="cardImg" alt="كارت الملخص">
   <div class="cardhint" id="cardHint"></div>
  </div>
@@ -4229,7 +4239,7 @@ async function buildSummaryImage(){
    سكرين شوت. الشاشة دي بتعرض الكارت لوحده على قد شاشة الجهاز، وبيترسم على
    مقاس بكسلات الشاشة نفسها (نسبة التكبير)، فالسكرين شوت بيطلع حاد. مفيش أي
    زرار ولا شريط — بس الكارت وخلفية غامقة حواليه. */
-async function cardModeShow(){
+async function cardModeShow(from){
  const wrap=$('#cardMode'),img=$('#cardImg'),hint=$('#cardHint');
  if(!wrap||!img)return;
  const vw=Math.max(280,window.innerWidth||360),vh=Math.max(320,window.innerHeight||640);
@@ -4245,13 +4255,49 @@ async function cardModeShow(){
  img.style.width=Math.round(cssW)+'px';
  img.style.height=Math.round(cssW*1.25)+'px';
  if(hint){
-  hint.textContent=TX('خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي. اضغط في أي مكان للخروج.','Take a screenshot — that is the fastest way inside Pi Browser. Tap anywhere to close.');
-  hint.style.opacity='1';
-  setTimeout(function(){try{hint.style.opacity='0'}catch(_){}},2600);
+  hint.textContent=TX('خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي.','Take a screenshot — that is the fastest way inside Pi Browser.');
+ }
+ CARD_FROM=from||'sum';
+ const x=$('#cardClose');
+ if(x){
+  x.setAttribute('aria-label',TX('إغلاق الصورة','Close the image'));
+  x.title=TX('إغلاق الصورة','Close the image');
+  x.hidden=false;
  }
  wrap.hidden=false;
+ cardChrome();
+ /* زر الرجوع في أندرويد بيرجع هنا، مش بيطلع من التطبيق */
+ try{history.pushState({cardMode:1},'');CARD_HIST=true}catch(_){CARD_HIST=false}
 }
-function cardModeHide(){const w=$('#cardMode');if(w)w.hidden=true}
+/* الشاشة نضيفة للسكرين شوت، والطريق للخروج مش بيضيع: الزرار والحكاية بيخفوا
+   بعد ثانيتين، وأي لمسة بترجعهم */
+var CARD_CHROME_T=0,CARD_HIST=false,CARD_FROM='sum';
+function cardChrome(){
+ try{clearTimeout(CARD_CHROME_T)}catch(_){}
+ const x=$('#cardClose'),h=$('#cardHint');
+ if(x)x.classList.remove('dim');
+ if(h)h.style.opacity='1';
+ CARD_CHROME_T=setTimeout(function(){
+  const xx=$('#cardClose');if(xx)xx.classList.add('dim');
+  const hh=$('#cardHint');if(hh)hh.style.opacity='0';
+ },2000);
+}
+function cardModeHide(fromPop){
+ const w=$('#cardMode');
+ if(!w||w.hidden)return;
+ w.hidden=true;
+ try{clearTimeout(CARD_CHROME_T)}catch(_){}
+ const x=$('#cardClose');if(x)x.classList.add('dim');
+ /* نرجع للشاشة اللي جه منها: ورقة المشاركة لو هو فتحها من هناك */
+ if(CARD_FROM==='sheet'){const sh=$('#shareSheet');if(sh)sh.hidden=false}
+ CARD_FROM='sum';
+ if(!fromPop&&CARD_HIST){CARD_HIST=false;try{history.back()}catch(_){}return}
+ CARD_HIST=false;
+}
+window.addEventListener('popstate',function(){
+ const w=$('#cardMode');
+ if(w&&!w.hidden)cardModeHide(true);
+});
 window.__cardModeShow=cardModeShow;
 var SHARE_FILE=null,SHARE_URL='',SHARE_LINK='';
 var CARD_CACHE={key:'',file:null};
@@ -4325,6 +4371,7 @@ function shareSheetFill(file){
  if(hint)hint.textContent=TX('الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.','The card is one image: make a link to send it, or show it alone and take a screenshot.');
  /* كل كلام الشاشة بيتكتب هنا بلغة الواجهة، مش سايب نص عربي في الماركب */
  const lbx=$('#shareLink');if(lbx)lbx.textContent=TX('اعمل لينك (٢٤ ساعة)','Make a link (24 hours)');
+ const cpx=$('#shareLinkCopy');if(cpx)cpx.textContent=TX('انسخ اللينك','Copy the link');
  const cbx=$('#shareCard');if(cbx)cbx.textContent=TX('اعرض الكارت لوحده (سكرين شوت)','Show the card alone (screenshot)');
  const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),tab=$('#shareOpenTab'),fnote=$('#shareFrameNote');
  /* كل زرار بيظهر بس لو المتصفح بيعمله فعلًا. جوه إطار متصفح باي التنزيل
@@ -4513,11 +4560,13 @@ try{
   shareSay(TX('المشاركة مش متاحة هنا. اللينك مكتوب فوق — انسخه والصقه.','Sharing is not available here. The link is written above — copy and paste it.'),'','bad');
  });
  const card=$('#shareCard');
- if(card)card.addEventListener('click',function(){shareSheetHide();cardModeShow()});
+ if(card)card.addEventListener('click',function(){shareSheetHide();cardModeShow('sheet')});
  if(close)close.addEventListener('click',shareSheetHide);
  if(sh)sh.addEventListener('click',function(e){if(e.target===sh)shareSheetHide()});
  const cm=$('#cardMode');
- if(cm)cm.addEventListener('click',cardModeHide);
+ if(cm)cm.addEventListener('click',function(){cardChrome()});
+ const cx=$('#cardClose');
+ if(cx)cx.addEventListener('click',function(e){e.stopPropagation();cardModeHide()});
  document.addEventListener('keydown',function(e){if(e.key==='Escape')cardModeHide()});
 }catch(_){}
 window.__shareSummaryImage=shareSummaryImage;
