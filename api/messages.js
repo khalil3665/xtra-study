@@ -142,6 +142,11 @@ async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
 module.exports = async function handler(req, res) {
   /* /api/tts is rewritten to this function (see vercel.json): reading aloud is
      audio, not a model call, so it leaves here at once */
+  /* /api/card and /s/<id> are rewritten here too: the card link is a small
+     public page plus its image, and the plan has no room for another function */
+  if (req.query && req.query.__card) {
+    return require('../lib/card')(req, res);
+  }
   if (req.query && req.query.__tts === '1') {
     return require('../lib/tts')(req, res);
   }
