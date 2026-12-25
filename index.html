@@ -4245,7 +4245,10 @@ function shareSheetShow(file){
  img.src=SHARE_URL;
  img.setAttribute('draggable','true');
  const hint=$('#shareHint');
- if(hint)hint.textContent=TX('اضغط مطولًا على الصورة لحفظها في صورك.','Press and hold the image to save it to your photos.');
+ if(hint)hint.textContent=TX('الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.','The card is one image: make a link to send it, or show it alone and take a screenshot.');
+ /* كل كلام الشاشة بيتكتب هنا بلغة الواجهة، مش سايب نص عربي في الماركب */
+ const lbx=$('#shareLink');if(lbx)lbx.textContent=TX('اعمل لينك (٢٤ ساعة)','Make a link (24 hours)');
+ const cbx=$('#shareCard');if(cbx)cbx.textContent=TX('اعرض الكارت لوحده (سكرين شوت)','Show the card alone (screenshot)');
  const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),tab=$('#shareOpenTab'),fnote=$('#shareFrameNote');
  /* كل زرار بيظهر بس لو المتصفح بيعمله فعلًا. جوه إطار متصفح باي التنزيل
     والضغط المطول وفتح تاب كلهم ممنوعين، فمش بنعرضهم — بنقول السبب بدلهم. */
