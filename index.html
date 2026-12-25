@@ -4373,7 +4373,7 @@ function shareSheetFill(file){
  img.setAttribute('draggable','true');
  ['shareLink','shareCard','shareNow','shareSave','shareOpenTab'].forEach(function(id){const el=$('#'+id);if(el)el.disabled=false});
  const hint=$('#shareHint');
- if(hint)hint.textContent=TX('الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.','The card is one image: make a link to send it, or show it alone and take a screenshot.');
+ if(hint){hint.hidden=false;hint.textContent=TX('الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.','The card is one image: make a link to send it, or show it alone and take a screenshot.')}
  /* كل كلام الشاشة بيتكتب هنا بلغة الواجهة، مش سايب نص عربي في الماركب */
  const lbx=$('#shareLink');if(lbx)lbx.textContent=TX('اعمل لينك (٢٤ ساعة)','Make a link (24 hours)');
  const cpx=$('#shareLinkCopy');if(cpx)cpx.textContent=TX('انسخ اللينك','Copy the link');
@@ -4514,7 +4514,13 @@ try{
    /* الكارت بيصغر لما اللينك يظهر، فاللينك والأزرار وزرار الإغلاق يبانوا على
       شاشة صغيرة من غير ما يدوّر تحت */
    const im=$('#shareImg');
-   if(im){im.style.width='auto';im.style.maxHeight='34vh';im.style.margin='0 auto'}
+   if(im){
+    /* على شاشة قصيرة الكارت بيصغر أكتر، والجملة التوضيحية بتتشال — اللينك
+       موجود، فالأولى إن اللينك وزرار الإغلاق يبانوا من غير تدوير */
+    const shortH=((window.innerHeight||640)<700);
+    im.style.width='auto';im.style.maxHeight=shortH?'22vh':'34vh';im.style.margin='0 auto';
+   }
+   const hn=$('#shareHint');if(hn)hn.hidden=true;
    if(out)out.hidden=false;
    if(urlBox)urlBox.textContent=d.url;
    if(note)note.textContent=TX('اللينك ده بيعيش ٢٤ ساعة وبعدها بيتمسح لوحده. اللي يفتحه يشوف الكارت ويقدر يحفظه.','This link lives 24 hours and is then deleted automatically. Anyone who opens it sees the card and can save it.');
