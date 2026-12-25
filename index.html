@@ -4024,7 +4024,7 @@ function renderSummary(){
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك كارت الملخص','Share the summary card')},2200)}},PT('شارك كارت الملخص','Share the summary card'))),
+    h('button',{class:'btn ghost',onclick:function(e){shareCardTap(e.currentTarget)}},PT('شارك كارت الملخص','Share the summary card'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'),
@@ -4119,10 +4119,17 @@ async function drawSummaryCard(cv,W,H){
  const k=W/1080;
  const pad=Math.round(74*k),inner=W-pad*2;
  const c=cv.getContext('2d');
+ /* الخطوط: لو مش محمّلة بتبقى شبكة، ومش بنستنى الشبكة عشان نرسم — بنستنى
+    أقل من ثلث ثانية وبعدها نرسم بالخط المتاح. */
  try{
-  await document.fonts.load('800 '+Math.round(34*k)+'px Cairo');
-  await document.fonts.load('700 '+Math.round(54*k)+'px Cairo');
-  await document.fonts.load('400 '+Math.round(33*k)+'px Cairo');
+  await Promise.race([
+   Promise.all([
+    document.fonts.load('800 '+Math.round(34*k)+'px Cairo'),
+    document.fonts.load('700 '+Math.round(54*k)+'px Cairo'),
+    document.fonts.load('400 '+Math.round(33*k)+'px Cairo')
+   ]),
+   new Promise(function(r){setTimeout(r,300)})
+  ]);
  }catch(_){}
  c.direction=rtl?'rtl':'ltr';
  const g=c.createLinearGradient(0,0,W,H);
@@ -4228,13 +4235,59 @@ async function cardModeShow(){
 function cardModeHide(){const w=$('#cardMode');if(w)w.hidden=true}
 window.__cardModeShow=cardModeShow;
 var SHARE_FILE=null,SHARE_URL='',SHARE_LINK='';
+var CARD_CACHE={key:'',file:null};
+function cardCacheKey(){
+ try{const S=summary||{};return (String(S.title||'')+'#'+sharePoints(5).join('|')).slice(0,600)}catch(_){return ''}
+}
+function cardBusyStart(btn){
+ if(!btn)return function(){};
+ const old=btn.textContent;
+ let n=0;
+ const paint=function(){btn.innerHTML='<span class="spin"></span>'+TX('بيتجهز… '+n+'ث','Preparing… '+n+'s')};
+ btn.disabled=true;paint();
+ const t=setInterval(function(){n++;paint()},1000);
+ return function(){clearInterval(t);btn.disabled=false;btn.textContent=old};
+}
+async function buildCardCached(){
+ const key=cardCacheKey();
+ if(CARD_CACHE.file&&CARD_CACHE.key===key)return CARD_CACHE.file;
+ const f=await buildSummaryImage();
+ if(f)CARD_CACHE={key:key,file:f};
+ return f;
+}
+/* اللمسة: الشاشة تفتح على طول، والكارت بيتجهز وراها، والزرار بيعدّ الثواني
+   لحد ما الشاشة تكون قدامه — مفيش لحظة سكوت. */
+async function shareCardTap(btn){
+ const done=cardBusyStart(btn);
+ shareSheetOpen();
+ try{
+  const file=await buildCardCached();
+  if(file)shareSheetFill(file);
+  else shareSay(TX('مش قادر أجهز الكارت. جرّب تاني.','Could not prepare the card. Try again.'),'','bad');
+ }catch(_){
+  shareSay(TX('مش قادر أجهز الكارت. جرّب تاني.','Could not prepare the card. Try again.'),'','bad');
+ }finally{done()}
+}
 function shareSay(a,b,kind){
  const m=$('#shareMsg');
  if(!m)return;
  m.textContent=TX(a,b);
  m.style.color=(kind==='bad')?'#c2334d':((kind==='ok')?'#0f8a5f':'');
 }
-function shareSheetShow(file){
+/* الشاشة بتفتح في نفس اللمسة قبل أي رسم: الرسم والترميز بياخدوا وقت على
+   الموبايل، ومش منطقي إن الزرار يفضل ساكت. الكارت بيتحط مكانه أول ما يخلص. */
+function shareSheetOpen(){
+ const sh=$('#shareSheet'),img=$('#shareImg'),hint=$('#shareHint');
+ if(!sh)return;
+ if(img){try{img.removeAttribute('src')}catch(_){}img.style.opacity='.3'}
+ if(hint)hint.textContent=TX('بنجهز الكارت…','Preparing the card…');
+ ['shareLink','shareCard','shareNow','shareSave','shareOpenTab'].forEach(function(id){const el=$('#'+id);if(el)el.disabled=true});
+ const lo=$('#shareLinkOut');if(lo)lo.hidden=true;
+ SHARE_LINK='';SHARE_FILE=null;
+ shareSay('','');
+ sh.hidden=false;
+}
+function shareSheetFill(file){
  const sh=$('#shareSheet'),img=$('#shareImg');
  if(!sh||!img)return;
  try{if(SHARE_URL)URL.revokeObjectURL(SHARE_URL)}catch(_){}
@@ -4243,7 +4296,9 @@ function shareSheetShow(file){
  SHARE_B64='';
  shareRead64(file).then(function(d){SHARE_B64=d});
  img.src=SHARE_URL;
+ img.style.opacity='1';
  img.setAttribute('draggable','true');
+ ['shareLink','shareCard','shareNow','shareSave','shareOpenTab'].forEach(function(id){const el=$('#'+id);if(el)el.disabled=false});
  const hint=$('#shareHint');
  if(hint)hint.textContent=TX('الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.','The card is one image: make a link to send it, or show it alone and take a screenshot.');
  /* كل كلام الشاشة بيتكتب هنا بلغة الواجهة، مش سايب نص عربي في الماركب */
