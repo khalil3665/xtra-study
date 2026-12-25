@@ -953,6 +953,15 @@ body .xr-line.why{color:var(--mute);font-size:12.5px}
 body .xr-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 body .xr-acts .btn{flex:1 1 auto;margin-top:0;width:auto}
 body .xr-banner{padding:12px 14px;margin-bottom:12px}
+/* حالة الطالب أول ما يفتح: اللي التطبيق يعرفه عنه، والخطوة اللي بعدها */
+body .nsc{padding:12px 14px;margin:2px 0 12px;border:1.5px solid var(--brand-soft)}
+body .nsc-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+body .nsc-lab{font-size:12.5px;font-weight:800;color:var(--mute)}
+body .nsc-score{font-size:20px;font-weight:900;color:var(--ink)}
+body .nsc-pct{font-size:13px;font-weight:800;color:var(--brand)}
+body .nsc-meta{font-size:12.5px;font-weight:700;color:var(--mute);margin-top:4px}
+body .nsc-weak{font-size:13px;font-weight:700;color:var(--ink2);margin:8px 0 10px;line-height:1.7}
+body .nsc .btn{margin-top:2px}
 body .xr-b-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 body .xr-b-lab{font-size:12px;font-weight:800;color:var(--mute)}
 body .xr-b-score{font-size:19px;font-weight:800;color:var(--ink)}
@@ -4029,6 +4038,57 @@ function sumBindingLine(){
   h('b',{},'الملخص أدناه ليس للمادة المعروضة على الشاشة.'),
   h('div',{},'هذا ملخص «'+names+'»، والمادة المعروضة على الشاشة مختلفة. اضغط «لخّص المحتوى» لعمل ملخص للمادة الجديدة، أو افتح الملف القديم من المكتبة.'));
 }
+/* «حالتك»: التطبيق بيفتح على اللي يعرفه عن الطالب، مش على صفحة بيضا.
+   الرقم من آخر نتيجة محفوظة، والأجزاء الضعيفة من سجل أخطائه هو، والزرار بيعمل
+   الحاجة اللي البيانات بتقولها. ومن غير تاريخ، مفيش كارت — مش بنخترع حالة. */
+function nextStepCard(){
+ const r=(typeof localResult==='function')?localResult():null;
+ let mc={};
+ try{mc=missCounts()}catch(_){mc={}}
+ const secs=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);
+ const total=secs.reduce((a,k)=>a+(+mc[k]||0),0);
+ if(!r&&!total)return null;
+ const kids=[];
+ if(r){
+  const score=(typeof fmt10==='function')?fmt10(+r.score10||0):String(+r.score10||0);
+  const pct=+r.pct||0;
+  let when='';
+  try{
+   const t=new Date(r.at).getTime();
+   if(t){
+    const days=Math.floor((Date.now()-t)/86400000);
+    when=days<=0?PT('النهاردة','today'):(days===1?PT('إمبارح','yesterday'):PT('من '+fmtNum(days)+' يوم',fmtNum(days)+' days ago'));
+   }
+  }catch(_){}
+  const hist=(r.history&&r.history.length)?r.history:[];
+  let trend='';
+  if(hist.length>1){
+   const prev=+hist[hist.length-2].score10||0, now=+r.score10||0;
+   if(now>prev)trend=PT('أحسن من اللي قبله','up from last time');
+   else if(now<prev)trend=PT('أقل من اللي قبله','down from last time');
+   else trend=PT('زي اللي قبله','same as last time');
+  }
+  const bits=[when,hist.length>1?PT(fmtNum(hist.length)+' محاولات',fmtNum(hist.length)+' attempts'):'',trend].filter(Boolean);
+  kids.push(h('div',{class:'nsc-top'},
+   h('span',{class:'nsc-lab'},PT('آخر امتحان','Last exam')),
+   h('span',{class:'nsc-score',dir:'ltr'},score+' / 10'),
+   h('span',{class:'nsc-pct',dir:'ltr'},pct+'%')));
+  if(bits.length)kids.push(h('div',{class:'nsc-meta'},bits.join(' · ')));
+ }
+ if(total){
+  kids.push(h('div',{class:'nsc-weak'},
+   PT('أضعف جزء عندك: ','Your weakest part: ')+secs.slice(0,2).join(' · ')+' — '+PT(fmtNum(total)+' خطأ',fmtNum(total)+' mistakes')));
+  kids.push(h('button',{class:'btn wide',type:'button',onclick:function(){
+   REVIEW_FOCUS=secs.slice();const b=$('#goExam');if(b)b.click();try{show('exam')}catch(_){}
+  }},PT('امتحن نفسك في اللي غلطت فيه ('+fmtNum(total)+')','Test yourself on what you missed ('+fmtNum(total)+')')));
+ }else{
+  kids.push(h('button',{class:'btn wide',type:'button',onclick:function(){
+   const b=$('#goExam');if(b)b.click();
+  }},PT('امتحان جديد على نفس المادة','A new exam on this material')));
+ }
+ return h('div',{class:'card nsc',id:'nextStep'},kids);
+}
+
 function renderSummary(){
  const S=summary,o=$('#sumOut');
  /* the mistakes recorded against this material. When there are any, the summary
@@ -4046,6 +4106,7 @@ function renderSummary(){
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
    sumBindingLine(),
+   (function(){try{return nextStepCard()||''}catch(_){return ''}})(),
    (S.coverage&&S.coverage.line)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},S.coverage.line):'',
    (window.__restoredDoc&&window.__restoredDoc.title)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},'أعدنا لك عملك على «'+window.__restoredDoc.title+'»، والنص الذي بُني عليه هذا الملخص لا يزال محفوظًا على الجهاز.'):'',
    arr(S.sections).length>=3?h('div',{class:'card sumidx'},
