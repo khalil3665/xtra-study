@@ -3,6 +3,9 @@
 // { paymentId, cancel:true, accessToken }   -> cancel an approved payment that never got a transaction.
 
 const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+const pays = require('../../lib/pays');
+const visits = require('../../lib/visits');
+const people = require('../../lib/people');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const readPayment = (id) => piFetch('/payments/' + encodeURIComponent(id));
@@ -67,6 +70,13 @@ async function main(req, res) {
     return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
   }
   const expiresAt = grant.expiresAt;
+
+  /* The money moved, so the dashboard has to know: the payment as an event, and
+     the Pioneer as someone who came in even if they never pressed «دخول». Both
+     are best-effort on purpose — a store hiccup must never undo a paid grant. */
+  try { await pays.note(user.uid, body.paymentId, { tier: tier, amount: p.amount, until: expiresAt, src: 'live' }) } catch (e) { /* the grant is what he paid for */ }
+  try { await visits.touchSeen(user.uid, user.username) } catch (e) { /* the dashboard is not the payment */ }
+  try { await people.note(user.uid, user.username) } catch (e) { /* same */ }
 
   // Already completed on Pi's side (an incomplete payment found after a lost response): nothing left to tell Pi.
   if (st.developer_completed) return send(res, 200, { completed: true, tier: tier, granted: true, expiresAt: expiresAt });

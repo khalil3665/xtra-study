@@ -11,6 +11,7 @@ const auth = require('../lib/auth-core');
 const visits = require('../lib/visits');
 const stats = require('../lib/stats');
 const people = require('../lib/people');
+const pays = require('../lib/pays');
 
 function part(req) {
   const q = req.query && req.query.p;
@@ -145,6 +146,12 @@ async function list(req, res) {
     out = await visits.listVisits();
   } catch (e) {
     return send(res, 502, { error: { message: 'تعذّرت قراءة الزيارات الآن.' } });
+  }
+  /* what was actually paid, and by which account */
+  try {
+    out.payments = await pays.list(30);
+  } catch (e) {
+    out.payments = { total: 0, rows: [], updated: null, error: true };
   }
   /* the window only exists when the page itself is looking */
   if (String((req.query && req.query.view) || '') === '1') {

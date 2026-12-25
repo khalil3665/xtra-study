@@ -98,6 +98,16 @@ button{font:inherit;font-weight:700;cursor:pointer}
       <p class="sub">الأحدث أولًا: اسم الحساب، وآخر وقت شفناه، وإيه اللي استخدمه لما يكون استخدم حاجة — رفع، ملخص، امتحان، تصحيح، خطة، مرشد. أعداد فقط، من غير أي نص من مادته ولا سؤاله ولا إجابته. وبيُحفظ آخر ٦٠ يوم وآخر ٢٠٠ حساب بس.</p>
       <div id="people"></div>
     </section>
+    <section class="card" id="paysCard">
+      <h1>المدفوعات</h1>
+      <p class="sub">كل دفعة تمت فعلًا على Pi، بصاحبها ووقتها. الصفوف اللي مكتوب عليها «من سجل الاشتراك» اترجعت من سجل الاشتراك نفسه (رقم الدفعة والوقت اللي المدة بتخلص فيه)، لأن الحدث وقت الدفع ما كانش بيتسجّل قبل التحديث ده.</p>
+      <div class="totals">
+        <div class="tot"><div class="n" id="pTotal">0</div><div class="k">دفعات</div></div>
+        <div class="tot"><div class="n" id="pPeople">0</div><div class="k">حسابات دفعت</div></div>
+      </div>
+      <div id="pays"></div>
+      <div class="stamp" id="paysStamp"></div>
+    </section>
     <section class="card">
       <h1>ما يفعله الطلاب</h1>
       <p class="sub">أعداد فقط: كم مرة بدأ رفع، وكم ملخصًا خرج، وكم امتحانًا جاهزًا، وكم امتحانًا تصحّح، وكم خطة، وكم مرشدًا استُخدم. لا نصوص ولا أسماء ولا أجهزة — واليوم بتوقيت UTC. «ما وصلش لملخص» هو الفرق بين الرفع والملخص: مادة دخلت ولم يخرج لها ملخص.</p>
@@ -274,6 +284,47 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(d&&d.updated){ var st=$('evStamp'); st.textContent='آخر تحديث '+fmt(d.updated) }
  }
 
+ /* المدفوعات: كل صف دفعة حقيقية. الاسم من قائمة الزيارات لو الحساب معروف،
+    وإلا أول ٨ حروف من الـuid — مفيش اسم بيتخترع. */
+ function renderPays(p, users){
+  var box=$('pays'); if(!box)return;
+  var rows=(p&&p.rows)||[];
+  var total=(p&&p.total)||0;
+  var uniq={};
+  rows.forEach(function(x){ uniq[x.uid]=1 });
+  if($('pTotal'))$('pTotal').textContent=String(total);
+  if($('pPeople'))$('pPeople').textContent=String(Object.keys(uniq).length);
+  if($('paysStamp'))$('paysStamp').textContent=(p&&p.error)?'تعذّرت قراءة سجل المدفوعات الآن.':'آخر تحديث '+(p&&p.updated?fmt(p.updated):'—');
+  box.replaceChildren();
+  if(!rows.length){
+   var e=document.createElement('div'); e.className='empty';
+   e.textContent='مفيش دفعات مسجّلة بعد.';
+   box.appendChild(e);
+   return;
+  }
+  var names={};
+  (users||[]).forEach(function(u){ if(u&&u.uid)names[u.uid]=u.username||'' });
+  var TIER={day:'يوم واحد',week:'أسبوع',month:'شهر'};
+  rows.forEach(function(x){
+   var wrap=document.createElement('div'); wrap.className='who';
+   var av=document.createElement('div'); av.className='av';
+   av.textContent=(names[x.uid]||x.uid||'?').replace(/^@/,'').slice(0,1).toUpperCase();
+   var body=document.createElement('div'); body.className='body';
+   var nm=document.createElement('div'); nm.className='name';
+   nm.textContent=names[x.uid]?('@'+names[x.uid]):('حساب '+String(x.uid).slice(0,8));
+   var meta=document.createElement('div'); meta.className='meta';
+   var what='';
+   if(x.tier&&TIER[x.tier])what=TIER[x.tier];
+   else if(x.until)what='صالح حتى '+fmt(new Date(x.until).toISOString());
+   var amt=(x.amount!=null&&x.amount>0)?(x.amount+' Test-Pi'):'';
+   var bits=[amt,what,fmt(new Date(x.at).toISOString())].filter(Boolean);
+   meta.textContent=bits.join(' · ')+(x.src==='grant'?' · من سجل الاشتراك':'');
+   body.appendChild(nm); body.appendChild(meta);
+   wrap.appendChild(av); wrap.appendChild(body);
+   box.appendChild(wrap);
+  });
+ }
+
  async function load(){
   var r;
   try{ r=await fetch('/api/owner/visits?view=1',{headers:oh({cache:'no-store'})}) }
@@ -281,7 +332,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(r.status===401){ setOwnerTok(''); showGate(); return false }
   if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return false }
   var d={}; try{ d=await r.json() }catch(_){}
-  showPanel(); render(d); renderSince(d&&d.since); loadStats(); loadPeople();
+  showPanel(); render(d); renderSince(d&&d.since); renderPays(d&&d.payments, d&&d.users); loadStats(); loadPeople();
   return true;
  }
 
