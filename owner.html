@@ -331,6 +331,8 @@ button{font:inherit;font-weight:700;cursor:pointer}
     return true;
    }
   }catch(_){}
+  /* التوكن ميفضلش في العنوان ولا في التاريخ لو الصفحة ما اتفتحتش بيه */
+  try{ history.replaceState(null,'',location.pathname) }catch(_){}
   return false;
  }
 
