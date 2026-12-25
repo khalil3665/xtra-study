@@ -373,29 +373,46 @@ button{font:inherit;font-weight:700;cursor:pointer}
 
  /* ---- الباب الرابع: Pi Browser نفسه ----
     الصفحة بتسأل Pi عن حساب الجهاز، والسيرفر هو اللي بيتحقق من التوكن ويقارن
-    الـuid بالمالك. مفيش اسم مستخدم بيتبعت من الصفحة، ومفيش مفتاح بيتكتب. */
+    الـuid بالمالك. مفيش اسم مستخدم بيتبعت من الصفحة، ومفيش مفتاح بيتكتب.
+    وكل خطوة ليها سقف: زرار بيفضل «بيسأل» من غير رد أسوأ من رسالة بتقول
+    إن Pi ما ردّش — والعداد بيوري إن فيه شغل بيحصل. */
+ var AR_D=['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+ function arNum(n){ return String(n).split('').map(function(c){ return AR_D[+c]||c }).join('') }
+ function withTimeout(p,ms){
+  return new Promise(function(res){
+   var done=false;
+   var t=setTimeout(function(){ if(!done){done=true;res(null)} },ms);
+   Promise.resolve(p).then(function(v){ if(!done){done=true;clearTimeout(t);res(v)} },
+                          function(){ if(!done){done=true;clearTimeout(t);res(null)} });
+  });
+ }
  async function piOpen(){
-  var b=$('piGo'); b.disabled=true; say('نسأل Pi عن حسابك…');
+  var b=$('piGo'); if(b.disabled)return;
+  b.disabled=true;
+  var t0=Date.now();
+  var tick=setInterval(function(){ say('نسأل Pi عن حسابك… '+arNum(Math.round((Date.now()-t0)/1000))+'ث') },400);
+  function finish(msg,keyToo){ clearInterval(tick); b.disabled=false; if(msg)say(msg); if(keyToo)$('keyToggle').classList.remove('hide') }
+  say('نسأل Pi عن حسابك… ٠ث');
   try{
    if(typeof window.Pi==='undefined'){
-    await new Promise(function(res){var sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=function(){res()};sc.onerror=function(){res()};document.head.appendChild(sc)});
+    say('نجهّز حساب Pi…');
+    await withTimeout(new Promise(function(res){
+     var sc=document.createElement('script'); sc.src='https://sdk.minepi.com/pi-sdk.js';
+     sc.onload=function(){res(1)}; sc.onerror=function(){res(null)}; document.head.appendChild(sc);
+    }),8000);
    }
-   if(typeof window.Pi==='undefined'){
-    say('حساب Pi لا يعمل في هذا المتصفح. افتح الصفحة من Pi Browser، أو استخدم المفتاح.');
-    $('keyToggle').classList.remove('hide'); return;
-   }
-   try{ await Pi.init({version:'2.0',sandbox:!PI_UA&&window.top!==window.self}) }catch(_){}
-   var a=null;
-   try{ a=await Pi.authenticate(['username'],function(){}) }catch(_){ a=null }
-   if(!a||!a.accessToken){ say('Pi لم يُرجِع توكن. أعد المحاولة.'); $('keyToggle').classList.remove('hide'); return }
-   var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})});
+   if(typeof window.Pi==='undefined'){ finish('حساب Pi لا يعمل في هذا المتصفح. افتح الصفحة من Pi Browser، أو استخدم المفتاح.',true); return }
+   await withTimeout((function(){ try{ return Pi.init({version:'2.0',sandbox:!PI_UA&&window.top!==window.self}) }catch(_){ return null } })(),5000);
+   var a=await withTimeout((function(){ try{ return Pi.authenticate(['username'],function(){}) }catch(_){ return null } })(),60000);
+   if(!a||!a.accessToken){ finish('Pi لم يردّ. أعد المحاولة، أو استخدم المفتاح.',true); return }
+   say('نتحقق من الحساب…');
+   var r=await withTimeout(fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})}),20000);
+   if(!r){ finish('تعذّر الوصول إلى الخادم. أعد المحاولة.',true); return }
    var d={}; try{ d=await r.json() }catch(_){}
-   if(d&&d.owner){ say(''); await load(); return }
-   if(d&&d.error&&d.error.message){ say(d.error.message); return }
-   say('هذا الحساب ليس حساب المالك. إن كان معك المفتاح فاستخدمه.');
-   $('keyToggle').classList.remove('hide');
-  }catch(_){ say('تعذّر التحقق من حساب Pi. أعد المحاولة، أو استخدم المفتاح.'); $('keyToggle').classList.remove('hide') }
-  finally{ b.disabled=false }
+   if(d&&d.owner){ clearInterval(tick); say(''); await load(); b.disabled=false; return }
+   if(d&&d.error&&d.error.message){ finish(d.error.message,true); return }
+   finish('هذا الحساب ليس حساب المالك. إن كان معك المفتاح فاستخدمه.',true);
+  }catch(_){ finish('تعذّر التحقق من حساب Pi. أعد المحاولة، أو استخدم المفتاح.',true) }
  }
 
  $('go').addEventListener('click',login);
