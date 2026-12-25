@@ -330,6 +330,15 @@ body{background:var(--bg);line-height:1.7}
  .hbtn{padding:6px 7px;font-size:11px}
 }
 .pnote{font-size:11.5px;line-height:1.65;color:var(--mute);margin:10px 2px 0;text-align:start;font-weight:500}
+.daybar{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 12px}
+.daypill{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink2);box-shadow:0 10px 22px -18px rgba(23,21,40,.6)}
+.daypill.on{border-color:color-mix(in srgb,var(--brand) 45%,transparent);background:var(--brand-soft);color:var(--brand)}
+.daypill .flame{font-size:14px;line-height:1}
+.wk-row{display:flex;gap:9px;margin-top:12px}
+.wk-cell{flex:1 1 0;min-width:0;background:var(--bg2);border-radius:14px;padding:12px 8px;text-align:center}
+.wk-cell b{display:block;font-size:21px;line-height:1.2;color:var(--ink)}
+.wk-cell span{font-size:11.5px;color:var(--mute);font-weight:600}
+.wk-line{font-size:13px;line-height:1.75;color:var(--ink2);margin:12px 0 0}
 .chooserhelp{margin-top:10px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);border-radius:14px;background:var(--brand-soft);font-size:13px;line-height:1.65;color:var(--ink2);text-align:start;display:flex;flex-direction:column;gap:9px;align-items:flex-start}
 .chooserhelp .btn{font-size:13.5px;padding:9px 16px}
 .chooserbtns{display:flex;gap:8px;flex-wrap:wrap}
@@ -2427,6 +2436,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 </section>
 
 <section id="sum" class="hide">
+ <div class="daybar" id="dayBar" hidden></div>
  <div id="sumOut">
   <div class="card empty">
    <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5"/></svg>
@@ -2459,6 +2469,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
   <div class="msg">اختر المرشد الذي تحتاجه، وكلهم يعملون على المادة التي رفعتها.</div>
   <div class="mgrid" id="mgrid"></div>
  </div>
+ <div class="card" id="weekCard" hidden></div>
  <div id="mui"></div>
  <div id="mres"></div>
 </section>
@@ -2547,6 +2558,7 @@ function show(t){
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
   if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
   if(t==='sum'&&window.__paintWorkOffer)window.__paintWorkOffer();
+  if(t==='sum'||t==='mentor')paintDay();
  }catch(_){}
  /* the page has a hero above the screens, so "go to the top" is not "go to your
     work": each screen scrolls its own top just under the sticky nav instead */
@@ -3614,6 +3626,7 @@ $('#goSum').addEventListener('click',async()=>{
   }catch(_){}
   summary=await summarize(t,style,(msg,i,n)=>bar.step(i,n,typeof i18nText==='function'?i18nText(msg):msg,20));
   count('summary');
+  try{dayNote('s')}catch(_){}
   SUMDOC={id:docId(t),names:currentNames(),at:Date.now()};saveSumDoc(SUMDOC);
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
@@ -4182,6 +4195,151 @@ function planSave(plan,done){
    body:JSON.stringify({action:'plan',who:whoTok(),day:rec.day,plan:plan,done:rec.done})}).catch(function(){});
  }catch(_){}
 }
+
+/* ---------- اليوم: سلسلة الأيام، هدف النهاردة، وأسبوعك ----------
+   كل حاجة هنا مبنية على اللي التطبيق بيسجله على الجهاز أصلًا: ملخص عمله، امتحان
+   اتصحح، أسئلة مراجعة جاوبها. مفيش أي حاجة جديدة بتتبعت لأي مكان، والضيف بيحتفظ
+   بيها على جهازه زي الخطة بالظبط. واليوم هو يومه هو بالساعة اللي عايش بيها، مش
+   UTC: مذاكرة بعد نص الليل بتتحسب على اليوم الجديد اللي هو فيه. */
+var DAYS_KEY='xs_days_v1';
+function dayKey(d){
+ var x=d||new Date();
+ var m=x.getMonth()+1,dd=x.getDate();
+ return x.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd;
+}
+function dayShift(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d}
+function daysRead(){try{var v=JSON.parse(localStorage.getItem(DAYS_KEY)||'{}');return (v&&typeof v==='object')?v:{}}catch(_){return{}}}
+function daysWrite(v){
+ try{
+  var ks=Object.keys(v);
+  if(ks.length>70){ks.sort();ks.slice(0,ks.length-70).forEach(function(k){delete v[k]})}
+  localStorage.setItem(DAYS_KEY,JSON.stringify(v));
+ }catch(_){}
+}
+function dayNote(kind,extra){
+ try{
+  var v=daysRead(),k=dayKey(),d=v[k]||(v[k]={s:0,e:0,es:0,r:0,sec:{}});
+  if(kind==='s')d.s=(d.s||0)+1;
+  else if(kind==='e'){d.e=(d.e||0)+1;d.es=(d.es||0)+(+((extra&&extra.score)||0))}
+  else if(kind==='r'){
+   d.r=(d.r||0)+1;
+   var sec=String((extra&&extra.sec)||'').trim().slice(0,120);
+   if(sec){var S=d.sec||(d.sec={}),o=S[sec]||(S[sec]={seen:0,right:0});o.seen++;if(extra&&extra.ok)o.right++}
+  }
+  daysWrite(v);
+  try{paintDay()}catch(_){}
+ }catch(_){}
+}
+function dayActive(rec){return !!(rec&&((rec.s||0)+(rec.e||0)+(rec.r||0)>0))}
+function streakNow(){
+ var v=daysRead(),n=0,i=0;
+ /* اليوم اللي لسه مبدأناش فيه مش كسر للسلسلة. اليوم اللي فات من غير نشاط هو الكسر. */
+ if(!dayActive(v[dayKey()]))i=1;
+ for(;i<400;i++){if(!dayActive(v[dayKey(dayShift(-i))]))break;n++}
+ return n;
+}
+function goalNow(){var v=daysRead(),d=v[dayKey()]||{};var s=d.s||0,r=d.r||0;return {s:s,r:r,done:(s>=1||r>=5)}}
+function weekWindow(from,to){
+ var v=daysRead(),o={s:0,e:0,es:0,r:0,sec:{}};
+ for(var i=from;i<to;i++){
+  var rec=v[dayKey(dayShift(-i))];
+  if(!rec)continue;
+  o.s+=rec.s||0;o.e+=rec.e||0;o.es+=rec.es||0;o.r+=rec.r||0;
+  var sec=rec.sec||{};
+  Object.keys(sec).forEach(function(k){
+   var t=o.sec[k]||(o.sec[k]={seen:0,right:0});
+   t.seen+=sec[k].seen||0;t.right+=sec[k].right||0;
+  });
+ }
+ return o;
+}
+function secName(k){
+ var s=String(k||''),i=s.lastIndexOf('|');
+ if(i>=0)s=s.slice(i+1);
+ /* الرقم اللي قبل اسم القسم بيتشال هنا كمان: خريطة الضعف بتشيله في مكانها،
+    والكارت ده بيقرأ من نفس البيانات فلازم يشيله بنفس الشكل */
+ s=s.replace(/^(?:\d{1,2}|[\u0660-\u0669]{1,2})\s*[\.\-\u2013\u2014:\)\u066B\u066C]?\s+/,'');
+ s=s.replace(/^(?:الفصل|القسم|الجزء|الباب)\s+(?:\d{1,2}|[\u0660-\u0669]{1,2})\s*[\.\-\u2013\u2014:\)]?\s*/,'');
+ return s.trim()||TX('موضوع','a topic');
+}
+/* أضعف موضوع عنده دلوقتي: أقل نسبة إجابات صح في موضوع جاوب فيه ٣ أسئلة على الأقل */
+function weekCompare(cur,prev){
+ var keys=Object.keys(cur.sec).filter(function(k){return cur.sec[k].seen>=3});
+ if(!keys.length)return null;
+ keys.sort(function(a,b){return (cur.sec[a].right/cur.sec[a].seen)-(cur.sec[b].right/cur.sec[b].seen)});
+ var k=keys[0],now=cur.sec[k],old=prev.sec[k];
+ var accNow=Math.round(100*now.right/now.seen);
+ if(!old||old.seen<3)return {name:secName(k),now:accNow,prev:null};
+ return {name:secName(k),now:accNow,prev:Math.round(100*old.right/old.seen)};
+}
+function paintDay(){
+ try{
+  var bar=$('#dayBar');
+  if(bar){
+   var st=streakNow(),g=goalNow(),v=daysRead(),ever=false,i;
+   for(i=0;i<30;i++){if(dayActive(v[dayKey(dayShift(-i))])){ever=true;break}}
+   var pills=[];
+   var p1=document.createElement('div');
+   p1.className='daypill'+(st>0?' on':'');
+   var f1=document.createElement('span');f1.className='flame';f1.textContent=st>0?'🔥':'·';
+   var t1=document.createElement('span');
+   if(st>=2)t1.textContent=TX(st+' أيام ورا بعض',st+' days in a row');
+   else if(st===1)t1.textContent=TX('يوم واحد — كمّل بكرة','One day — keep going tomorrow');
+   else if(ever)t1.textContent=TX('السلسلة اتقطعت — ابدأ من جديد','Streak broken — start again');
+   else t1.textContent=TX('لسه مفيش سلسلة — ابدأ النهاردة','No streak yet — start today');
+   p1.appendChild(f1);p1.appendChild(t1);pills.push(p1);
+   var p2=document.createElement('div');
+   p2.className='daypill'+(g.done?' on':'');
+   var t2=document.createElement('span');
+   if(g.done)t2.textContent=TX('هدف النهاردة ✓ خلص','Today’s goal ✓ done');
+   else if(g.r>0)t2.textContent=TX('هدف النهاردة: ملخص واحد أو ٥ أسئلة — راجعت '+g.r,'Today: a summary or five questions — '+g.r+' reviewed');
+   else t2.textContent=TX('هدف النهاردة: ملخص واحد أو ٥ أسئلة مراجعة','Today: one summary or five review questions');
+   p2.appendChild(t2);pills.push(p2);
+   bar.replaceChildren.apply(bar,pills);
+   bar.hidden=false;
+  }
+  var wk=$('#weekCard');
+  if(wk){
+   var cur=weekWindow(0,7),prev=weekWindow(7,14);
+   var hd=document.createElement('h2');hd.textContent=TX('أسبوعك','Your week');
+   var sub=document.createElement('div');sub.className='small';
+   sub.textContent=TX('آخر ٧ أيام من شغلك على الجهاز ده','The last 7 days of your work on this device');
+   wk.replaceChildren(hd,sub);
+   if((cur.s+cur.e+cur.r)===0){
+    var e0=document.createElement('p');e0.className='wk-line';
+    e0.textContent=TX('لسه مفيش نشاط الأسبوع ده. ملخص واحد أو امتحان، والكارت يبدأ يتكلم.','Nothing yet this week. One summary or one exam and this card starts talking.');
+    wk.appendChild(e0);
+   }else{
+    var row=document.createElement('div');row.className='wk-row';
+    var avg=cur.e?(Math.round(10*cur.es/cur.e)/10):'—';
+    [[cur.s,TX('ملخص','summary')],[cur.e,TX('امتحان','exam')],[avg,TX('متوسط الدرجة','avg score')]].forEach(function(c){
+     var cell=document.createElement('div');cell.className='wk-cell';
+     var b=document.createElement('b');b.textContent=String(c[0]);
+     var sp=document.createElement('span');sp.textContent=c[1];
+     cell.appendChild(b);cell.appendChild(sp);row.appendChild(cell);
+    });
+    wk.appendChild(row);
+    var line=document.createElement('p');line.className='wk-line';
+    var cmp=weekCompare(cur,prev);
+    if(!cmp){
+     line.textContent=TX('محتاج ٣ إجابات مراجعة على الأقل في موضوع واحد عشان أقولك اتحسنت ولا لأ.','I need at least three review answers in one topic before I can tell you whether it improved.');
+    }else if(cmp.prev==null){
+     line.textContent=TX('أضعف موضوع عندك: '+cmp.name+' — '+cmp.now+'٪. مفيش أسبوع فات نقارن بيه، فمش هقولك اتحسن.','Weakest right now: '+cmp.name+' — '+cmp.now+'%. There is no last week to compare with, so I will not claim an improvement.');
+    }else if(cmp.now>cmp.prev){
+     line.textContent=TX('أضعف موضوع عندك: '+cmp.name+' — طلع من '+cmp.prev+'٪ لـ'+cmp.now+'٪ عن الأسبوع اللي فات.','Weakest right now: '+cmp.name+' — up from '+cmp.prev+'% to '+cmp.now+'% on last week.');
+    }else if(cmp.now<cmp.prev){
+     line.textContent=TX('أضعف موضوع عندك: '+cmp.name+' — نزل من '+cmp.prev+'٪ لـ'+cmp.now+'٪ عن الأسبوع اللي فات. محتاج مراجعة.','Weakest right now: '+cmp.name+' — down from '+cmp.prev+'% to '+cmp.now+'% on last week. It needs a review.');
+    }else{
+     line.textContent=TX('أضعف موضوع عندك: '+cmp.name+' — زي الأسبوع اللي فات ('+cmp.now+'٪). محتاج مراجعة.','Weakest right now: '+cmp.name+' — same as last week ('+cmp.now+'%). It needs a review.');
+    }
+    wk.appendChild(line);
+   }
+   wk.hidden=false;
+  }
+ }catch(_){}
+}
+window.__paintDay=paintDay;
+setTimeout(function(){try{paintDay()}catch(_){}},0);
 
 function mentorLoad(kind){
  if(!kind)return null;
@@ -5613,6 +5771,7 @@ function applyLang(){
  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
  document.title=LANG==='ar'?'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself';
  i18nTree(document.body);syncLegalLinks();if(window.__syncHdr)window.__syncHdr();
+ try{if(window.__paintDay)window.__paintDay()}catch(_){}
  try{if(window.__syncAcct)window.__syncAcct()}catch(_){}
 
  const sw=document.getElementById('langSwitch');
@@ -6826,7 +6985,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
     var last=hist[hist.length-1]||null;
     var sameScore=!!last&&(+last.score10===+r.score10)&&(+last.total===+r.total);
     var near=!!last&&(function(){try{return Math.abs(new Date(r.at).getTime()-new Date(last.at).getTime())<600000}catch(_){return false}})();
-    if(!(sameScore&&near))hist.push({at:r.at,score10:r.score10,total:r.total});
+    if(!(sameScore&&near)){hist.push({at:r.at,score10:r.score10,total:r.total});try{dayNote('e',{score:r.score10})}catch(_){}}
    }
    hist.sort(function(x,y){
     var a=0,b=0;
@@ -10021,6 +10180,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    it.streak=0;it.step=0;it.misses=(it.misses||0)+1;it.due=Date.now()+IV[0]*DAY;
   }
   write(st);push();
+  try{dayNote('r',{sec:(rec.subject||'')+'|'+(rec.section||''),ok:!!ok})}catch(_){}
  }
 
  /* a deleted document takes its review questions with it, like its mistake
