@@ -356,6 +356,11 @@ body{background:var(--bg);line-height:1.7}
  -webkit-touch-callout:default;touch-action:auto;user-select:auto;-webkit-user-select:auto;pointer-events:auto}
 .sharesheet,.sharebox,.sharebox *{-webkit-touch-callout:default}
 .sharesheet{touch-action:auto}
+.cardmode{position:fixed;inset:0;z-index:130;background:#0b0916;display:flex;align-items:center;justify-content:center;padding:8px}
+.cardmode[hidden]{display:none!important}
+.cardmode img{display:block;max-width:100%;max-height:100%;border-radius:10px}
+.cardhint{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12.5px;font-weight:700;
+ color:rgba(255,255,255,.92);padding:0 18px;line-height:1.6;transition:opacity .5s;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.7)}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
@@ -2289,12 +2294,17 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 }catch(e){}})()</script>
 </head>
 <body>
+ <div class="cardmode" id="cardMode" hidden>
+  <img id="cardImg" alt="كارت الملخص">
+  <div class="cardhint" id="cardHint"></div>
+ </div>
  <div class="sharesheet" id="shareSheet" hidden>
   <div class="sharebox">
    <img id="shareImg" alt="صورة الملخص">
-   <div class="small" id="shareHint" style="margin-top:10px">اضغط مطولًا على الصورة لحفظها في صورك.</div>
-   <div class="camrow" style="margin-top:10px">
-    <button type="button" class="btn" id="shareNow">مشاركة</button>
+   <div class="small" id="shareHint" style="margin-top:10px">خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي.</div>
+   <button type="button" class="btn" id="shareCard" style="margin-top:10px">اعرض الكارت لوحده (لسكرين شوت)</button>
+   <div class="camrow" style="margin-top:8px">
+    <button type="button" class="btn ghost" id="shareNow">مشاركة</button>
     <button type="button" class="btn ghost" id="shareSave">حفظ الصورة</button>
    </div>
    <button type="button" class="btn ghost" id="shareOpenTab" style="margin-top:8px">افتح الصورة في تاب لوحده</button>
@@ -4091,90 +4101,122 @@ function shareWrap(c,text,maxW,maxLines){
  }
  return lines;
 }
-async function buildSummaryImage(){
- const S=summary;if(!S)return null;
+/* الرسم نفسه: بيترسم بأي مقاس، فالكارت في وضع السكرين شوت بيترسم على مقاس
+   شاشة الجهاز ونسبة تكبيرها، فالصورة حادة مش مكبّرة. */
+async function drawSummaryCard(cv,W,H){
+ const S=summary;if(!S)return false;
  const rtl=shareDir()==='rtl';
- const W=1080,H=1350,pad=74,inner=W-pad*2;
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const k=W/1080;
+ const pad=Math.round(74*k),inner=W-pad*2;
  const c=cv.getContext('2d');
  try{
-  await document.fonts.load('800 34px Cairo');
-  await document.fonts.load('700 54px Cairo');
-  await document.fonts.load('400 34px Cairo');
+  await document.fonts.load('800 '+Math.round(34*k)+'px Cairo');
+  await document.fonts.load('700 '+Math.round(54*k)+'px Cairo');
+  await document.fonts.load('400 '+Math.round(33*k)+'px Cairo');
  }catch(_){}
  c.direction=rtl?'rtl':'ltr';
  const g=c.createLinearGradient(0,0,W,H);
  g.addColorStop(0,'#4b2ee0');g.addColorStop(.5,'#6a49ff');g.addColorStop(1,'#9b7bff');
  c.fillStyle=g;c.fillRect(0,0,W,H);
- const glow=c.createRadialGradient(W*.82,H*.12,0,W*.82,H*.12,620);
+ const glow=c.createRadialGradient(W*.82,H*.12,0,W*.82,H*.12,620*k);
  glow.addColorStop(0,'rgba(255,255,255,.22)');glow.addColorStop(1,'rgba(255,255,255,0)');
  c.fillStyle=glow;c.fillRect(0,0,W,H);
  const rightX=rtl?W-pad:pad;
- /* الشعار */
  let logoW=0;
  try{
   const img=new Image();
   img.src='/assets/logo-mark.png';
   await new Promise(function(res,rej){img.onload=res;img.onerror=rej});
-  const s0=76;c.drawImage(img,rtl?W-pad-s0:pad,pad,s0,s0);logoW=s0+18;
+  const s0=Math.round(76*k);c.drawImage(img,rtl?W-pad-s0:pad,pad,s0,s0);logoW=s0+Math.round(18*k);
  }catch(_){}
  c.fillStyle='#ffffff';c.textAlign=rtl?'right':'left';c.textBaseline='alphabetic';
- c.font='800 34px Cairo';
- c.fillText('XTRA STUDY',rtl?W-pad-logoW:pad+logoW,pad+52);
- /* العنوان */
+ c.font='800 '+Math.round(34*k)+'px Cairo';
+ c.fillText('XTRA STUDY',rtl?W-pad-logoW:pad+logoW,pad+Math.round(52*k));
  const title=String(S.title||PT('الملخص','Summary')).trim();
- let size=54,lines=[];
- for(const sz of [54,46,40,34]){
-  size=sz;c.font='700 '+size+'px Cairo';
+ let size=Math.round(54*k),lines=[];
+ for(const base of [54,46,40,34]){
+  size=Math.round(base*k);c.font='700 '+size+'px Cairo';
   lines=shareWrap(c,title,inner,3);
   const fits=lines.length<=3&&lines.every(function(l){return c.measureText(l).width<=inner});
   if(fits)break;
  }
- let y=pad+170;
+ let y=pad+Math.round(170*k);
  c.font='700 '+size+'px Cairo';
  const lh=Math.round(size*1.34);
  lines.forEach(function(l){c.fillText(l,rightX,y);y+=lh});
- /* خط فاصل */
- y+=18;
- c.fillStyle='rgba(255,255,255,.28)';c.fillRect(pad,y,W-pad*2,2);
- y+=54;
- /* النقاط: بتتوزع على المساحة المتاحة، فمفيش فراغ كبير تحت آخر نقطة */
+ y+=Math.round(18*k);
+ c.fillStyle='rgba(255,255,255,.28)';c.fillRect(pad,y,W-pad*2,Math.max(1,Math.round(2*k)));
+ y+=Math.round(54*k);
  const pts=sharePoints(5);
- const chip=46,gap=22,lhP=46;
- const footTop=H-pad-92;
+ const chip=Math.round(46*k),gap=Math.round(22*k),lhP=Math.round(46*k);
+ const footTop=H-pad-Math.round(92*k);
  const availW=inner-chip-gap;
- c.font='400 33px Cairo';
+ c.font='400 '+Math.round(33*k)+'px Cairo';
  const blocks=pts.map(function(t){return shareWrap(c,t,availW,2)});
  const total=blocks.reduce(function(a,l){return a+Math.max(chip,l.length*lhP)},0);
- const free=Math.max(0,footTop-y-40-total);
+ const free=Math.max(0,footTop-y-Math.round(40*k)-total);
  const step=blocks.length?(free/Math.max(1,blocks.length)):0;
  blocks.forEach(function(pl,i){
   const tx=rtl?rightX-chip-gap:pad+chip+gap;
   c.fillStyle='rgba(255,255,255,.16)';
   const cx=rtl?W-pad-chip:pad;
   c.beginPath();
-  if(c.roundRect)c.roundRect(cx,y-4,chip,chip,14);else c.rect(cx,y-4,chip,chip);
+  if(c.roundRect)c.roundRect(cx,y-Math.round(4*k),chip,chip,Math.round(14*k));else c.rect(cx,y-Math.round(4*k),chip,chip);
   c.fill();
-  c.fillStyle='#ffffff';c.textAlign='center';c.font='800 26px Cairo';
-  c.fillText(String(i+1),cx+chip/2,y+29);
-  c.textAlign=rtl?'right':'left';c.font='400 33px Cairo';
-  let py=y+30;
+  c.fillStyle='#ffffff';c.textAlign='center';c.font='800 '+Math.round(26*k)+'px Cairo';
+  c.fillText(String(i+1),cx+chip/2,y+Math.round(29*k));
+  c.textAlign=rtl?'right':'left';c.font='400 '+Math.round(33*k)+'px Cairo';
+  let py=y+Math.round(30*k);
   pl.forEach(function(l){c.fillText(l,tx,py);py+=lhP});
-  y+=Math.max(chip,pl.length*lhP)+Math.min(72,step);
+  y+=Math.max(chip,pl.length*lhP)+Math.min(Math.round(72*k),step);
  });
- /* التذييل */
  const fy=H-pad;
- c.fillStyle='rgba(255,255,255,.22)';c.fillRect(pad,fy-92,W-pad*2,2);
- c.fillStyle='#ffffff';c.font='800 30px Cairo';c.textAlign=rtl?'right':'left';
- c.fillText(rtl?'لخّص منهجك وامتحن نفسك':'Summarise your syllabus, test yourself',rightX,fy-46);
- c.font='400 27px Cairo';c.fillStyle='rgba(255,255,255,.88)';
- c.fillText('xtra-study.vercel.app',rightX,fy-6);
+ c.fillStyle='rgba(255,255,255,.22)';c.fillRect(pad,fy-Math.round(92*k),W-pad*2,Math.max(1,Math.round(2*k)));
+ c.fillStyle='#ffffff';c.font='800 '+Math.round(30*k)+'px Cairo';c.textAlign=rtl?'right':'left';
+ c.fillText(rtl?'لخّص منهجك وامتحن نفسك':'Summarise your syllabus, test yourself',rightX,fy-Math.round(46*k));
+ c.font='400 '+Math.round(27*k)+'px Cairo';c.fillStyle='rgba(255,255,255,.88)';
+ c.fillText('xtra-study.vercel.app',rightX,fy-Math.round(6*k));
+ return true;
+}
+async function buildSummaryImage(){
+ const S=summary;if(!S)return null;
+ const cv=document.createElement('canvas');cv.width=1080;cv.height=1350;
+ try{ await drawSummaryCard(cv,1080,1350) }catch(_){ return null }
  /* JPEG: نفس الصورة بحدود ربع الحجم، وأخف للمشاركة والنسخ على الموبايل */
  const blob=await new Promise(function(res){try{cv.toBlob(res,'image/jpeg',0.92)}catch(_){res(null)}});
  if(!blob)return null;
  const base=String((S.title||'summary')).replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,40)||'summary';
  return new File([blob],'xtra-study-'+base+'.jpg',{type:'image/jpeg'});
 }
+/* ---------- وضع الكارت لوحده ----------
+   في متصفح باي مفيش مشاركة ولا تنزيل ولا تاب جديد، فالطريق اللي بيفضل هو
+   سكرين شوت. الشاشة دي بتعرض الكارت لوحده على قد شاشة الجهاز، وبيترسم على
+   مقاس بكسلات الشاشة نفسها (نسبة التكبير)، فالسكرين شوت بيطلع حاد. مفيش أي
+   زرار ولا شريط — بس الكارت وخلفية غامقة حواليه. */
+async function cardModeShow(){
+ const wrap=$('#cardMode'),img=$('#cardImg'),hint=$('#cardHint');
+ if(!wrap||!img)return;
+ const vw=Math.max(280,window.innerWidth||360),vh=Math.max(320,window.innerHeight||640);
+ const cssW=Math.min(vw-16,(vh-16)*0.8);
+ const dpr=Math.min(3,Math.max(1,window.devicePixelRatio||1));
+ const W=Math.round(cssW*dpr),H=Math.round(W*1.25);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ try{ await drawSummaryCard(cv,W,H) }catch(_){}
+ let url='';
+ try{ url=cv.toDataURL('image/jpeg',0.95) }catch(_){ url='' }
+ if(!url)return;
+ img.src=url;
+ img.style.width=Math.round(cssW)+'px';
+ img.style.height=Math.round(cssW*1.25)+'px';
+ if(hint){
+  hint.textContent=TX('خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي. اضغط في أي مكان للخروج.','Take a screenshot — that is the fastest way inside Pi Browser. Tap anywhere to close.');
+  hint.style.opacity='1';
+  setTimeout(function(){try{hint.style.opacity='0'}catch(_){}},2600);
+ }
+ wrap.hidden=false;
+}
+function cardModeHide(){const w=$('#cardMode');if(w)w.hidden=true}
+window.__cardModeShow=cardModeShow;
 var SHARE_FILE=null,SHARE_URL='';
 function shareSay(a,b,kind){
  const m=$('#shareMsg');
@@ -4297,8 +4339,13 @@ try{
   if(shareOpenTab())shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها من قائمة المتصفح.','The image opened in its own tab — save it from the browser menu there.','ok');
   else shareSay('المتصفح منع فتح تاب جديد. خد سكرين شوت للصورة.','The browser blocked a new tab. Take a screenshot of the card.','bad');
  });
+ const card=$('#shareCard');
+ if(card)card.addEventListener('click',function(){shareSheetHide();cardModeShow()});
  if(close)close.addEventListener('click',shareSheetHide);
  if(sh)sh.addEventListener('click',function(e){if(e.target===sh)shareSheetHide()});
+ const cm=$('#cardMode');
+ if(cm)cm.addEventListener('click',cardModeHide);
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')cardModeHide()});
 }catch(_){}
 window.__shareSummaryImage=shareSummaryImage;
 window.__shareHtml=shareHtml;
