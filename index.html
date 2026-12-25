@@ -349,6 +349,10 @@ body{background:var(--bg);line-height:1.7}
 .camrow{display:flex;gap:8px}
 .camrow .btn{flex:1}
 .cammsg{font-size:12.5px;color:var(--mute);line-height:1.6;min-height:1.1em}
+.sharesheet{position:fixed;inset:0;z-index:121;background:rgba(12,10,24,.9);display:flex;align-items:center;justify-content:center;padding:12px}
+.sharesheet[hidden]{display:none!important}
+.sharebox{width:100%;max-width:520px;max-height:94vh;overflow:auto;background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
+.sharebox img{width:100%;height:auto;border-radius:14px;display:block;background:var(--bg2)}
 /* compact phone header: mark + name + actions on one line, no description */
 .hbtn .hl{display:inline}
 .hbtn .hi{display:none;line-height:0}
@@ -2282,6 +2286,17 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 }catch(e){}})()</script>
 </head>
 <body>
+ <div class="sharesheet" id="shareSheet" hidden>
+  <div class="sharebox">
+   <img id="shareImg" alt="صورة الملخص">
+   <div class="small" id="shareHint" style="margin-top:10px">اضغط مطولًا على الصورة لحفظها في صورك، أو استخدم «حفظ الصورة».</div>
+   <div class="camrow" style="margin-top:10px">
+    <button type="button" class="btn" id="shareNow">مشاركة</button>
+    <button type="button" class="btn ghost" id="shareSave">حفظ الصورة</button>
+   </div>
+   <button type="button" class="btn ghost" id="shareClose" style="margin-top:8px">إغلاق</button>
+  </div>
+ </div>
  <div class="camsheet" id="camSheet" hidden>
   <div class="cambox" role="dialog" aria-modal="true" aria-label="الكاميرا">
    <video id="camVideo" playsinline autoplay muted></video>
@@ -3984,7 +3999,7 @@ function renderSummary(){
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const ok=await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here')}},PT('شارك الملخص','Share summary'))),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك الملخص','Share summary')},2200)}},PT('شارك الملخص','Share summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'),
@@ -4038,6 +4053,170 @@ async function shareSummary(){
  }catch(_){}
  try{await saveBlob(blob,name);return true}catch(_){return false}
 }
+
+/* ---------- صورة الملخص ----------
+   صورة واحدة يبعتها لصاحب أو يحفظها في صوره: الشعار، عنوان الملخص، أهم خمس
+   نقاط، واسم التطبيق ورابطه. الرسم في الصفحة نفسها (canvas) لأن الإطار مش
+   مضمون إنه بيفتح ورقة مشاركة، والنتيجة ملف PNG بيتشارك لو المتصفح بيقدر،
+   وإلا بتتفتح بصورة يضغط عليها مطولًا ويحفظها. مفيش أي حاجة بتترفع لأي مكان:
+   الصورة بتترسم من الملخص اللي على الجهاز. */
+function shareDir(){
+ try{ if(typeof docDir==='function')return docDir()==='rtl'?'rtl':'ltr' }catch(_){}
+ return (String(document.documentElement.dir||'rtl')==='rtl')?'rtl':'ltr';
+}
+function sharePoints(n){
+ const S=summary||{},secs=arr(S.sections),out=[];
+ secs.forEach(function(s){const ps=arr(s.points);if(ps.length){const t=String(ps[0]||'').trim();if(t)out.push(t)}});
+ if(out.length<n)secs.forEach(function(s){arr(s.points).forEach(function(p,i){if(i>0){const t=String(p||'').trim();if(t&&out.indexOf(t)<0)out.push(t)}})});
+ return out.slice(0,n);
+}
+function shareWrap(c,text,maxW,maxLines){
+ const words=String(text||'').replace(/\s+/g,' ').trim().split(' ');
+ const lines=[];let cur='';
+ for(let i=0;i<words.length;i++){
+  const t=cur?cur+' '+words[i]:words[i];
+  if(c.measureText(t).width<=maxW||!cur)cur=t;
+  else{lines.push(cur);cur=words[i];if(lines.length>=maxLines)break}
+ }
+ if(cur&&lines.length<maxLines)lines.push(cur);
+ if(lines.length===maxLines&&words.length){
+  let last=lines[maxLines-1]||'';
+  while(c.measureText(last+'…').width>maxW&&last.length>1)last=last.slice(0,-1);
+  if(c.measureText(last).width>maxW)lines[maxLines-1]=last+'…';
+ }
+ return lines;
+}
+async function buildSummaryImage(){
+ const S=summary;if(!S)return null;
+ const rtl=shareDir()==='rtl';
+ const W=1080,H=1350,pad=74,inner=W-pad*2;
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const c=cv.getContext('2d');
+ try{
+  await document.fonts.load('800 34px Cairo');
+  await document.fonts.load('700 54px Cairo');
+  await document.fonts.load('400 34px Cairo');
+ }catch(_){}
+ c.direction=rtl?'rtl':'ltr';
+ const g=c.createLinearGradient(0,0,W,H);
+ g.addColorStop(0,'#4b2ee0');g.addColorStop(.5,'#6a49ff');g.addColorStop(1,'#9b7bff');
+ c.fillStyle=g;c.fillRect(0,0,W,H);
+ const glow=c.createRadialGradient(W*.82,H*.12,0,W*.82,H*.12,620);
+ glow.addColorStop(0,'rgba(255,255,255,.22)');glow.addColorStop(1,'rgba(255,255,255,0)');
+ c.fillStyle=glow;c.fillRect(0,0,W,H);
+ const rightX=rtl?W-pad:pad;
+ /* الشعار */
+ let logoW=0;
+ try{
+  const img=new Image();
+  img.src='/assets/logo-mark.png';
+  await new Promise(function(res,rej){img.onload=res;img.onerror=rej});
+  const s0=76;c.drawImage(img,rtl?W-pad-s0:pad,pad,s0,s0);logoW=s0+18;
+ }catch(_){}
+ c.fillStyle='#ffffff';c.textAlign=rtl?'right':'left';c.textBaseline='alphabetic';
+ c.font='800 34px Cairo';
+ c.fillText('XTRA STUDY',rtl?W-pad-logoW:pad+logoW,pad+52);
+ /* العنوان */
+ const title=String(S.title||PT('الملخص','Summary')).trim();
+ let size=54,lines=[];
+ for(const sz of [54,46,40,34]){
+  size=sz;c.font='700 '+size+'px Cairo';
+  lines=shareWrap(c,title,inner,3);
+  const fits=lines.length<=3&&lines.every(function(l){return c.measureText(l).width<=inner});
+  if(fits)break;
+ }
+ let y=pad+170;
+ c.font='700 '+size+'px Cairo';
+ const lh=Math.round(size*1.34);
+ lines.forEach(function(l){c.fillText(l,rightX,y);y+=lh});
+ /* خط فاصل */
+ y+=18;
+ c.fillStyle='rgba(255,255,255,.28)';c.fillRect(pad,y,W-pad*2,2);
+ y+=54;
+ /* النقاط: بتتوزع على المساحة المتاحة، فمفيش فراغ كبير تحت آخر نقطة */
+ const pts=sharePoints(5);
+ const chip=46,gap=22,lhP=46;
+ const footTop=H-pad-92;
+ const availW=inner-chip-gap;
+ c.font='400 33px Cairo';
+ const blocks=pts.map(function(t){return shareWrap(c,t,availW,2)});
+ const total=blocks.reduce(function(a,l){return a+Math.max(chip,l.length*lhP)},0);
+ const free=Math.max(0,footTop-y-40-total);
+ const step=blocks.length?(free/Math.max(1,blocks.length)):0;
+ blocks.forEach(function(pl,i){
+  const tx=rtl?rightX-chip-gap:pad+chip+gap;
+  c.fillStyle='rgba(255,255,255,.16)';
+  const cx=rtl?W-pad-chip:pad;
+  c.beginPath();
+  if(c.roundRect)c.roundRect(cx,y-4,chip,chip,14);else c.rect(cx,y-4,chip,chip);
+  c.fill();
+  c.fillStyle='#ffffff';c.textAlign='center';c.font='800 26px Cairo';
+  c.fillText(String(i+1),cx+chip/2,y+29);
+  c.textAlign=rtl?'right':'left';c.font='400 33px Cairo';
+  let py=y+30;
+  pl.forEach(function(l){c.fillText(l,tx,py);py+=lhP});
+  y+=Math.max(chip,pl.length*lhP)+Math.min(72,step);
+ });
+ /* التذييل */
+ const fy=H-pad;
+ c.fillStyle='rgba(255,255,255,.22)';c.fillRect(pad,fy-92,W-pad*2,2);
+ c.fillStyle='#ffffff';c.font='800 30px Cairo';c.textAlign=rtl?'right':'left';
+ c.fillText(rtl?'لخّص منهجك وامتحن نفسك':'Summarise your syllabus, test yourself',rightX,fy-46);
+ c.font='400 27px Cairo';c.fillStyle='rgba(255,255,255,.88)';
+ c.fillText('xtra-study.vercel.app',rightX,fy-6);
+ const blob=await new Promise(function(res){try{cv.toBlob(res,'image/png')}catch(_){res(null)}});
+ if(!blob)return null;
+ const base=String((S.title||'summary')).replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,40)||'summary';
+ return new File([blob],'xtra-study-'+base+'.png',{type:'image/png'});
+}
+var SHARE_FILE=null,SHARE_URL='';
+function shareSheetShow(file){
+ const sh=$('#shareSheet'),img=$('#shareImg');
+ if(!sh||!img)return;
+ try{if(SHARE_URL)URL.revokeObjectURL(SHARE_URL)}catch(_){}
+ SHARE_URL=URL.createObjectURL(file);
+ SHARE_FILE=file;
+ img.src=SHARE_URL;
+ const hint=$('#shareHint');
+ if(hint)hint.textContent=TX('اضغط مطولًا على الصورة لحفظها في صورك، أو استخدم «حفظ الصورة».','Press and hold the image to save it to your photos, or use «Save the image».');
+ const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose');
+ if(now){now.textContent=TX('مشاركة','Share');now.hidden=!(navigator.canShare&&navigator.canShare({files:[file]}))}
+ if(save)save.textContent=TX('حفظ الصورة','Save the image');
+ if(close)close.textContent=TX('إغلاق','Close');
+ sh.hidden=false;
+}
+function shareSheetHide(){const sh=$('#shareSheet');if(sh)sh.hidden=true}
+async function shareSummaryImage(){
+ try{
+  const file=await buildSummaryImage();
+  if(!file)return false;
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{ await navigator.share({files:[file],title:String((summary&&summary.title)||'')}); return true }catch(_){}
+  }
+  shareSheetShow(file);
+  return true;
+ }catch(_){return false}
+}
+try{
+ const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),sh=$('#shareSheet');
+ if(now)now.addEventListener('click',async function(){
+  if(!SHARE_FILE)return;
+  try{ await navigator.share({files:[SHARE_FILE],title:String((summary&&summary.title)||'')}) }catch(_){}
+ });
+ if(save)save.addEventListener('click',function(){
+  if(!SHARE_FILE)return;
+  try{
+   const a=document.createElement('a');
+   a.href=SHARE_URL;a.download=SHARE_FILE.name;a.rel='noopener';
+   document.body.appendChild(a);a.click();a.remove();
+   const hint=$('#shareHint');
+   if(hint)hint.textContent=TX('لو مفيش حاجة اتحفظت، اضغط مطولًا على الصورة واختار «حفظ الصورة».','If nothing was saved, press and hold the image and choose «Save image».');
+  }catch(_){}
+ });
+ if(close)close.addEventListener('click',shareSheetHide);
+ if(sh)sh.addEventListener('click',function(e){if(e.target===sh)shareSheetHide()});
+}catch(_){}
+window.__shareSummaryImage=shareSummaryImage;
 window.__shareHtml=shareHtml;
 
 /* ---------- الامتحان ---------- */
