@@ -4024,7 +4024,7 @@ function renderSummary(){
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك كارت الملخص','Share the summary card')},2200)}},PT('شارك الملخص','Share summary'))),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك كارت الملخص','Share the summary card')},2200)}},PT('شارك كارت الملخص','Share the summary card'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'),
