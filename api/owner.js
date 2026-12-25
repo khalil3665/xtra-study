@@ -28,7 +28,7 @@ async function login(req, res) {
   if (owner.locked(ip)) return send(res, 429, { error: { message: 'محاولات كتير غلط. استنى عشر دقايق.' } });
 
   const body = readBody(req);
-  if (!owner.checkKey(body && body.key)) {
+  if (!(await owner.checkKeyAny(body && body.key))) {
     owner.noteFail(ip);
     return send(res, 401, { error: { message: 'المفتاح غير صحيح.' } });
   }
