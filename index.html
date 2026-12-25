@@ -4369,6 +4369,7 @@ function shareSheetFill(file){
  shareRead64(file).then(function(d){SHARE_B64=d});
  img.src=SHARE_URL;
  img.style.opacity='1';
+ img.style.width='100%';img.style.maxHeight='';img.style.margin='';
  img.setAttribute('draggable','true');
  ['shareLink','shareCard','shareNow','shareSave','shareOpenTab'].forEach(function(id){const el=$('#'+id);if(el)el.disabled=false});
  const hint=$('#shareHint');
@@ -4510,6 +4511,10 @@ try{
     return;
    }
    SHARE_LINK=d.url;
+   /* الكارت بيصغر لما اللينك يظهر، فاللينك والأزرار وزرار الإغلاق يبانوا على
+      شاشة صغيرة من غير ما يدوّر تحت */
+   const im=$('#shareImg');
+   if(im){im.style.width='auto';im.style.maxHeight='34vh';im.style.margin='0 auto'}
    if(out)out.hidden=false;
    if(urlBox)urlBox.textContent=d.url;
    if(note)note.textContent=TX('اللينك ده بيعيش ٢٤ ساعة وبعدها بيتمسح لوحده. اللي يفتحه يشوف الكارت ويقدر يحفظه.','This link lives 24 hours and is then deleted automatically. Anyone who opens it sees the card and can save it.');
