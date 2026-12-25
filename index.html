@@ -2301,8 +2301,8 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <div class="sharesheet" id="shareSheet" hidden>
   <div class="sharebox">
    <img id="shareImg" alt="صورة الملخص">
-   <div class="small" id="shareHint" style="margin-top:10px">خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي.</div>
-   <button type="button" class="btn" id="shareLink" style="margin-top:10px">اعمل لينك للكارت (٢٤ ساعة)</button>
+   <div class="small" id="shareHint" style="margin-top:10px">الكارت صورة واحدة: اعمل لينك تبعته، أو اعرضه لوحده وخد سكرين شوت.</div>
+   <button type="button" class="btn" id="shareLink" style="margin-top:10px">اعمل لينك (٢٤ ساعة)</button>
    <div id="shareLinkOut" hidden style="margin-top:10px">
     <div class="small" style="margin-bottom:6px" id="shareLinkNote"></div>
     <div class="small" style="word-break:break-all;direction:ltr;text-align:left" id="shareLinkUrl"></div>
@@ -2313,10 +2313,11 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
    </div>
    <button type="button" class="btn ghost" id="shareCard" style="margin-top:8px">اعرض الكارت لوحده (لسكرين شوت)</button>
    <div class="camrow" style="margin-top:8px">
-    <button type="button" class="btn ghost" id="shareNow">مشاركة</button>
-    <button type="button" class="btn ghost" id="shareSave">حفظ الصورة</button>
+    <button type="button" class="btn ghost" id="shareNow" hidden>مشاركة</button>
+    <button type="button" class="btn ghost" id="shareSave" hidden>حفظ الصورة</button>
    </div>
-   <button type="button" class="btn ghost" id="shareOpenTab" style="margin-top:8px">افتح الصورة في تاب لوحده</button>
+   <button type="button" class="btn ghost" id="shareOpenTab" style="margin-top:8px" hidden>افتح الصورة في تاب لوحده</button>
+   <div class="small" id="shareFrameNote" hidden style="margin-top:8px;opacity:.85"></div>
    <div class="msg" id="shareMsg" role="status" aria-live="polite" style="min-height:0"></div>
    <button type="button" class="btn ghost" id="shareClose" style="margin-top:8px">إغلاق</button>
   </div>
@@ -4023,7 +4024,7 @@ function renderSummary(){
    h('div',{class:'duo'},
     h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك الملخص','Share summary')},2200)}},PT('شارك الملخص','Share summary'))),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const img=await shareSummaryImage();const ok=img?true:await shareSummary();b.disabled=false;b.textContent=ok?PT('تم ✓','Done ✓'):PT('غير متاح هنا','Not available here');if(ok)setTimeout(()=>{b.textContent=PT('شارك كارت الملخص','Share the summary card')},2200)}},PT('شارك الملخص','Share summary'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
    h('div',{class:'small',style:'margin:2px 0 6px'},PRINT_HINT),
    h('button',{class:'btn wide',onclick:()=>show('exam')},'اختبر نفسك الآن ←'),
@@ -4245,15 +4246,23 @@ function shareSheetShow(file){
  img.setAttribute('draggable','true');
  const hint=$('#shareHint');
  if(hint)hint.textContent=TX('اضغط مطولًا على الصورة لحفظها في صورك.','Press and hold the image to save it to your photos.');
- const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),tab=$('#shareOpenTab');
- if(now)now.textContent=TX('مشاركة','Share');
- if(save)save.textContent=TX('حفظ الصورة','Save the image');
- if(tab)tab.textContent=TX('افتح الصورة في تاب لوحده','Open the image in its own tab');
+ const now=$('#shareNow'),save=$('#shareSave'),close=$('#shareClose'),tab=$('#shareOpenTab'),fnote=$('#shareFrameNote');
+ /* كل زرار بيظهر بس لو المتصفح بيعمله فعلًا. جوه إطار متصفح باي التنزيل
+    والضغط المطول وفتح تاب كلهم ممنوعين، فمش بنعرضهم — بنقول السبب بدلهم. */
+ const canShareNow=(typeof navigator.share==='function');
+ const inFrame=(function(){try{return window.top!==window.self}catch(_){return true}})();
+ if(now){now.textContent=TX('مشاركة','Share');now.hidden=!canShareNow}
+ if(save){save.textContent=TX('حفظ الصورة','Save the image');save.hidden=inFrame}
+ if(tab){tab.textContent=TX('افتح الصورة في تاب لوحده','Open the image in its own tab');tab.hidden=inFrame}
+ if(fnote){
+  fnote.hidden=!inFrame;
+  fnote.textContent=TX('جوه متصفح باي مفيش مشاركة ولا حفظ من الصفحة — اللينك أو السكرين شوت هما الطريق.','Inside Pi Browser there is no sharing or saving from the page — the link or a screenshot are the way.');
+ }
  if(close)close.textContent=TX('إغلاق','Close');
  shareSay('','');
  SHARE_LINK='';
  const lo=$('#shareLinkOut');if(lo)lo.hidden=true;
- const lb=$('#shareLink');if(lb){lb.disabled=false;lb.textContent=TX('اعمل لينك للكارت (٢٤ ساعة)','Make a link to the card (24 hours)')}
+ const lb=$('#shareLink');if(lb){lb.disabled=false;lb.textContent=TX('اعمل لينك (٢٤ ساعة)','Make a link (24 hours)')}
  sh.hidden=false;
 }
 /* النسخ على الحافظة: بيشتغل في ويب فيو أكتر من ورقة المشاركة، وبعدها يلصقها
@@ -4375,7 +4384,7 @@ try{
   }catch(_){
    shareSay(TX('مش قادر أوصل للسيرفر دلوقتي. جرّب تاني، أو خد سكرين شوت.','Could not reach the server now. Try again, or take a screenshot.'),'','bad');
   }finally{
-   if(btn){btn.disabled=false;btn.textContent=TX('اعمل لينك للكارت (٢٤ ساعة)','Make a link to the card (24 hours)')}
+   if(btn){btn.disabled=false;btn.textContent=TX('اعمل لينك (٢٤ ساعة)','Make a link (24 hours)')}
   }
  }
  const linkBtn=$('#shareLink');
