@@ -6698,7 +6698,9 @@ function downloadKind(kind,withKey){
     link.className='btn ghost';
     link.style.cssText='display:inline-flex;text-decoration:none';
     link.href='/owner#who='+encodeURIComponent(tok);
-    link.target='_blank'; link.rel='noopener';
+    /* جوه إطار PiNet تاب جديد ممكن ما يفتحش خالص، والصفحة نفسها بتشتغل في نفس
+       الإطار: فالإطار بيتنقّل بنفسه، والتاب الجديد في الحالة العادية */
+    if(window.top!==window.self){ link.target='_self' } else { link.target='_blank'; link.rel='noopener' }
     link.textContent=ar?'افتح صفحة المالك':'Open the owner page';
     wrapRow.appendChild(note); wrapRow.appendChild(link);
     setCard.appendChild(wrapRow);

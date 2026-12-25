@@ -70,6 +70,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
     <div id="piBox" class="hide">
       <button class="btn" id="piGo" type="button">افتح بحساب Pi</button>
       <p class="sub" style="margin:10px 0 0">نسأل Pi عن اسم المستخدم فقط، ويتأكد الخادم أن الحساب هو حساب المالك.</p>
+      <p class="sub" style="margin:8px 0 0;opacity:.8">وإن لم يعمل الزر: افتح التطبيق، ثم الإعدادات ← «افتح صفحة المالك».</p>
     </div>
     <div id="keyBox" class="hide">
       <label class="fld" for="key">المفتاح</label>
@@ -341,6 +342,13 @@ button{font:inherit;font-weight:700;cursor:pointer}
     ولا بيبان في الـreferrer)، أو من التخزين لو الصفحة اتفتحت من نفس الجهاز.
     الخادم هو اللي بيقول هي بتاعة المالك ولا لأ؛ وأي فشل بيرجع لصفحة المفتاح. */
  var PI_UA=/PiBrowser|Pi Browser/i.test(navigator.userAgent||'');
+ /* الصفحة بتتفتح من تلات أماكن: Pi Browser، وإطار PiNet اللي بيلفّ التطبيق
+    (نطاق *.pinet.com)، وجوه إطار على أي نطاق. الصفحة ما تقدرش تعرف من الـUA
+    لوحدها إن Pi موجود، فبنسأل كذا علامة، ولو المفتاح ما ظهرش بنعرض الباب
+    اللي بيقول «افتح بحساب Pi» وبنجرّبه لما يتداس. */
+ var PI_HOST=/\.pinet\.com$|\.minepi\.com$/i.test(String(location.hostname||''));
+ var PI_FRAMED=(function(){try{return window.top!==window.self}catch(_){return true}})();
+ function piLikely(){ return PI_UA||PI_HOST||PI_FRAMED||typeof window.Pi!=='undefined' }
  async function tryOwner(){
   var tok='';
   try{ var m=/[#&]who=([^&]+)/.exec(String(location.hash||'')); if(m)tok=decodeURIComponent(m[1]) }catch(_){}
@@ -404,10 +412,10 @@ button{font:inherit;font-weight:700;cursor:pointer}
      sc.onload=function(){res(1)}; sc.onerror=function(){res(null)}; document.head.appendChild(sc);
     }),8000);
    }
-   if(typeof window.Pi==='undefined'){ finish('حساب Pi لا يعمل في هذا المتصفح. افتح الصفحة من Pi Browser، أو استخدم المفتاح.',true); return }
+   if(typeof window.Pi==='undefined'){ finish('حساب Pi لا يعمل هنا. افتح التطبيق ثم الإعدادات ← «افتح صفحة المالك»، أو استخدم المفتاح.',true); return }
    await withTimeout((function(){ try{ return Pi.init({version:'2.0',sandbox:!PI_UA&&window.top!==window.self}) }catch(_){ return null } })(),5000);
    var a=await withTimeout((function(){ try{ return Pi.authenticate(['username'],function(){}) }catch(_){ return null } })(),60000);
-   if(!a||!a.accessToken){ finish('Pi لم يردّ. أعد المحاولة، أو استخدم المفتاح.',true); return }
+   if(!a||!a.accessToken){ finish('Pi لم يردّ. افتح التطبيق ثم الإعدادات ← «افتح صفحة المالك»، أو استخدم المفتاح.',true); return }
    sayWait('نتحقق من الحساب…');
    var r=await withTimeout(fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})}),20000);
    if(!r){ finish('تعذّر الوصول إلى الخادم. أعد المحاولة.',true); return }
@@ -415,7 +423,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
    if(d&&d.owner){ clearInterval(tick); say(''); await load(); b.disabled=false; return }
    if(d&&d.error&&d.error.message){ finish(d.error.message,true); return }
    finish('هذا الحساب ليس حساب المالك. إن كان معك المفتاح فاستخدمه.',true);
-  }catch(_){ finish('تعذّر التحقق من حساب Pi. أعد المحاولة، أو استخدم المفتاح.',true) }
+  }catch(_){ finish('تعذّر التحقق من حساب Pi. افتح التطبيق ثم الإعدادات ← «افتح صفحة المالك»، أو استخدم المفتاح.',true) }
  }
 
  $('go').addEventListener('click',login);
@@ -432,7 +440,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   try{ opened=await tryOwner() }catch(_){ opened=false }
   if(!opened){ try{ opened=await trySession() }catch(_){ opened=false } }
   if(opened){ try{ await load(); return }catch(_){ } }
-  if(PI_UA||typeof window.Pi!=='undefined'){ showPi(); return }
+  if(piLikely()){ showPi(); return }
   showKey();
  })();
 })();
