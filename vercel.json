@@ -109,7 +109,7 @@
   "rewrites": [
     {
       "source": "/o",
-      "destination": "/owner.html"
+      "destination": "/owner"
     },
     {
       "source": "/api/tts",
