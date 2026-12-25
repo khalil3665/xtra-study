@@ -35,7 +35,7 @@ async function login(req, res) {
 
   const got = owner.issue();
   res.setHeader('set-cookie', owner.cookieHeader(got.cookie, Math.floor(owner.OWNER_MS / 1000)));
-  return send(res, 200, { ok: true, exp: got.exp });
+  return send(res, 200, { ok: true, exp: got.exp, token: got.value });
 }
 
 /* ---- الباب التاني: حساب المالك نفسه ----
@@ -87,7 +87,7 @@ async function who(req, res) {
   if (!owner.ready()) return send(res, 503, { error: { message: 'هذه الصفحة غير مُهيَّأة على الخادم بعد.' } });
   const got = owner.issue();
   res.setHeader('set-cookie', owner.cookieHeader(got.cookie, Math.floor(owner.OWNER_MS / 1000)));
-  return send(res, 200, { owner: true, exp: got.exp });
+  return send(res, 200, { owner: true, exp: got.exp, token: got.value });
 }
 
 function logout(req, res) {

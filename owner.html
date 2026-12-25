@@ -223,7 +223,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
 
  async function loadPeople(){
   var r;
-  try{ r=await fetch('/api/owner/people',{headers:{accept:'application/json'},cache:'no-store'}) }catch(_){ return }
+  try{ r=await fetch('/api/owner/people',{headers:oh({cache:'no-store'})}) }catch(_){ return }
   if(!r.ok) return;
   var d={}; try{ d=await r.json() }catch(_){ return }
   var box=$('people'); box.replaceChildren();
@@ -249,7 +249,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
 
  async function loadStats(){
   var r;
-  try{ r=await fetch('/api/owner/stats',{headers:{accept:'application/json'},cache:'no-store'}) }catch(_){ return }
+  try{ r=await fetch('/api/owner/stats',{headers:oh({cache:'no-store'})}) }catch(_){ return }
   if(!r.ok) return;
   var d={}; try{ d=await r.json() }catch(_){ return }
   var t=(d&&d.days&&d.days[0])||{};
@@ -276,12 +276,13 @@ button{font:inherit;font-weight:700;cursor:pointer}
 
  async function load(){
   var r;
-  try{ r=await fetch('/api/owner/visits?view=1',{headers:{accept:'application/json'},cache:'no-store'}) }
-  catch(_){ showGate(); say('تعذّر الوصول إلى الخادم.'); return }
-  if(r.status===401){ showGate(); return }
-  if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return }
+  try{ r=await fetch('/api/owner/visits?view=1',{headers:oh({cache:'no-store'})}) }
+  catch(_){ showGate(); say('تعذّر الوصول إلى الخادم.'); return false }
+  if(r.status===401){ setOwnerTok(''); showGate(); return false }
+  if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return false }
   var d={}; try{ d=await r.json() }catch(_){}
   showPanel(); render(d); renderSince(d&&d.since); loadStats(); loadPeople();
+  return true;
  }
 
  /* what changed since the last time he looked, in his words, with the window on
@@ -318,6 +319,18 @@ button{font:inherit;font-weight:700;cursor:pointer}
   body.appendChild(block('اللي عملوه في الفترة دي', did));
  }
 
+ /* التوكن الموقّع: نفس اللي الكوكي بيحمله، بس الصفحة بتحمله بنفسها في هيدر
+    x-owner-token. جوه إطار PiNet الكوكي SameSite=Lax مش بيتخزن ولا بيتبعت،
+    فالمفتاح كان بيفتح على السيرفر والصفحة ترجع للباب — ده اللي بيحلّه. */
+ function ownerTok(){ try{ return localStorage.getItem('xs_owner_tok')||'' }catch(_){ return '' } }
+ function setOwnerTok(t){ try{ if(t)localStorage.setItem('xs_owner_tok',String(t)); else localStorage.removeItem('xs_owner_tok') }catch(_){} }
+ function oh(extra){
+  var h={accept:'application/json'};
+  if(extra)for(var k in extra)h[k]=extra[k];
+  var t=ownerTok(); if(t)h['x-owner-token']=t;
+  return h;
+ }
+
  async function login(){
   var v=($('key').value||'').trim();
   if(!v){ say('اكتب المفتاح الأول.'); return }
@@ -327,13 +340,17 @@ button{font:inherit;font-weight:700;cursor:pointer}
    if(r.status===401){ say('المفتاح غير صحيح.'); return }
    if(r.status===429){ say('محاولات كتير غلط. استنى عشر دقايق.'); return }
    if(!r.ok){ say('تعذّر فتح الصفحة الآن.'); return }
-   $('key').value=''; say(''); await load();
+   var d={}; try{ d=await r.json() }catch(_){}
+   if(d&&d.token)setOwnerTok(d.token);
+   $('key').value=''; say('');
+   if(!(await load())){ setOwnerTok(''); say('تعذّر قراءة الأرقام. أعد المحاولة.') }
   }catch(_){ say('تعذّر الوصول إلى الخادم.') }
   finally{ b.disabled=false }
  }
 
  async function logout(){
-  try{ await fetch('/api/owner/logout',{method:'POST'}) }catch(_){}
+  try{ await fetch('/api/owner/logout',{method:'POST',headers:oh()}) }catch(_){}
+  setOwnerTok('');
   showGate(); say('أُغلق. أدخل المفتاح مرة أخرى للفتح.',true);
  }
 
@@ -358,6 +375,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
    var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok})});
    var d={}; try{ d=await r.json() }catch(_){}
    if(d&&d.owner){
+    if(d.token)setOwnerTok(d.token);
     try{ history.replaceState(null,'',location.pathname) }catch(_){}
     return true;
    }
@@ -378,6 +396,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(!d||!d.owner) return false;
   try{
    var r2=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+   if(r2.ok){ var d2={}; try{ d2=await r2.json() }catch(_){} if(d2&&d2.token)setOwnerTok(d2.token) }
    return !!r2.ok;
   }catch(_){ return false }
  }
@@ -420,7 +439,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
    var r=await withTimeout(fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})}),20000);
    if(!r){ finish('تعذّر الوصول إلى الخادم. أعد المحاولة.',true); return }
    var d={}; try{ d=await r.json() }catch(_){}
-   if(d&&d.owner){ clearInterval(tick); say(''); await load(); b.disabled=false; return }
+   if(d&&d.owner){ if(d.token)setOwnerTok(d.token); clearInterval(tick); say(''); await load(); b.disabled=false; return }
    if(d&&d.error&&d.error.message){ finish(d.error.message,true); return }
    finish('هذا الحساب ليس حساب المالك. إن كان معك المفتاح فاستخدمه.',true);
   }catch(_){ finish('تعذّر التحقق من حساب Pi. افتح التطبيق ثم الإعدادات ← «افتح صفحة المالك»، أو استخدم المفتاح.',true) }
@@ -439,7 +458,8 @@ button{font:inherit;font-weight:700;cursor:pointer}
   var opened=false;
   try{ opened=await tryOwner() }catch(_){ opened=false }
   if(!opened){ try{ opened=await trySession() }catch(_){ opened=false } }
-  if(opened){ try{ await load(); return }catch(_){ } }
+  if(!opened&&ownerTok()){ try{ opened=await load() }catch(_){ opened=false } if(opened)return }
+  if(opened){ try{ if(await load())return }catch(_){ } }
   if(piLikely()){ showPi(); return }
   showKey();
  })();
