@@ -317,8 +317,11 @@ button{font:inherit;font-weight:700;cursor:pointer}
    if(x.tier&&TIER[x.tier])what=TIER[x.tier];
    else if(x.until)what='صالح حتى '+fmt(new Date(x.until).toISOString());
    var amt=(x.amount!=null&&x.amount>0)?(x.amount+' Test-Pi'):'';
-   var bits=[amt,what,fmt(new Date(x.at).toISOString())].filter(Boolean);
-   meta.textContent=bits.join(' · ')+(x.src==='grant'?' · من سجل الاشتراك':'');
+   /* الصف المسترجع من سجل الاشتراك تاريخه هو نفسه «صالح حتى»، فمش بنكرره */
+   var bits=(x.src==='grant')
+    ?[amt,what,'من سجل الاشتراك']
+    :[amt,what,fmt(new Date(x.at).toISOString())];
+   meta.textContent=bits.filter(Boolean).join(' · ');
    body.appendChild(nm); body.appendChild(meta);
    wrap.appendChild(av); wrap.appendChild(body);
    box.appendChild(wrap);
