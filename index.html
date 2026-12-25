@@ -4042,7 +4042,10 @@ function sumBindingLine(){
    الرقم من آخر نتيجة محفوظة، والأجزاء الضعيفة من سجل أخطائه هو، والزرار بيعمل
    الحاجة اللي البيانات بتقولها. ومن غير تاريخ، مفيش كارت — مش بنخترع حالة. */
 function nextStepCard(){
- const r=(typeof localResult==='function')?localResult():null;
+ /* النتيجة محفوظة على الجهاز تحت المفتاح ده؛ قارئها في ملف تاني جوه نطاق مقفول،
+    فبنقراها من مكانها بدل ما نعتمد على دالة مش مضمون إنها عالمية */
+ let r=null;
+ try{const raw=localStorage.getItem('xs_exam_result');const o=raw?JSON.parse(raw):null;if(o&&typeof o==='object'&&o.total)r=o}catch(_){r=null}
  let mc={};
  try{mc=missCounts()}catch(_){mc={}}
  const secs=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);
