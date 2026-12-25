@@ -322,8 +322,24 @@ button{font:inherit;font-weight:700;cursor:pointer}
  /* التوكن الموقّع: نفس اللي الكوكي بيحمله، بس الصفحة بتحمله بنفسها في هيدر
     x-owner-token. جوه إطار PiNet الكوكي SameSite=Lax مش بيتخزن ولا بيتبعت،
     فالمفتاح كان بيفتح على السيرفر والصفحة ترجع للباب — ده اللي بيحلّه. */
- function ownerTok(){ try{ return localStorage.getItem('xs_owner_tok')||'' }catch(_){ return '' } }
- function setOwnerTok(t){ try{ if(t)localStorage.setItem('xs_owner_tok',String(t)); else localStorage.removeItem('xs_owner_tok') }catch(_){} }
+ /* جوه إطار تالت localStorage نفسه ممنوع، فالتوكن بيتحفظ في الذاكرة وفي جزء
+    الرابط (#t=) زي توكن التطبيق بالظبط — الرابط مش بيتبعت للسيرفر ولا بيبان
+    في الـreferrer، والتحميل بيفضل شايله. */
+ var OWNER_TOK='';
+ function tokFromHash(){ try{ var m=/[#&]t=([^&]+)/.exec(String(location.hash||'')); return m?decodeURIComponent(m[1]):'' }catch(_){ return '' } }
+ function ownerTok(){
+  if(OWNER_TOK)return OWNER_TOK;
+  try{ var s=localStorage.getItem('xs_owner_tok'); if(s)return s }catch(_){}
+  return tokFromHash();
+ }
+ function setOwnerTok(t){
+  OWNER_TOK=String(t||'');
+  try{ if(OWNER_TOK)localStorage.setItem('xs_owner_tok',OWNER_TOK); else localStorage.removeItem('xs_owner_tok') }catch(_){}
+  try{
+   var base=location.pathname+location.search;
+   history.replaceState(null,'',OWNER_TOK?(base+'#t='+encodeURIComponent(OWNER_TOK)):base);
+  }catch(_){}
+ }
  function oh(extra){
   var h={accept:'application/json'};
   if(extra)for(var k in extra)h[k]=extra[k];
@@ -456,6 +472,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
  $('gate').classList.add('hide');
  (async function boot(){
   var opened=false;
+  try{ var h0=tokFromHash(); if(h0)OWNER_TOK=h0 }catch(_){}
   try{ opened=await tryOwner() }catch(_){ opened=false }
   if(!opened){ try{ opened=await trySession() }catch(_){ opened=false } }
   if(!opened&&ownerTok()){ try{ opened=await load() }catch(_){ opened=false } if(opened)return }
