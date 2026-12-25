@@ -2302,7 +2302,16 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
   <div class="sharebox">
    <img id="shareImg" alt="صورة الملخص">
    <div class="small" id="shareHint" style="margin-top:10px">خد سكرين شوت — دي أسرع طريقة جوه متصفح الباي.</div>
-   <button type="button" class="btn" id="shareCard" style="margin-top:10px">اعرض الكارت لوحده (لسكرين شوت)</button>
+   <button type="button" class="btn" id="shareLink" style="margin-top:10px">اعمل لينك للكارت (٢٤ ساعة)</button>
+   <div id="shareLinkOut" hidden style="margin-top:10px">
+    <div class="small" style="margin-bottom:6px" id="shareLinkNote"></div>
+    <div class="small" style="word-break:break-all;direction:ltr;text-align:left" id="shareLinkUrl"></div>
+    <div class="camrow" style="margin-top:8px">
+     <button type="button" class="btn ghost" id="shareLinkCopy">انسخ اللينك</button>
+     <button type="button" class="btn ghost" id="shareLinkSend">ابعته</button>
+    </div>
+   </div>
+   <button type="button" class="btn ghost" id="shareCard" style="margin-top:8px">اعرض الكارت لوحده (لسكرين شوت)</button>
    <div class="camrow" style="margin-top:8px">
     <button type="button" class="btn ghost" id="shareNow">مشاركة</button>
     <button type="button" class="btn ghost" id="shareSave">حفظ الصورة</button>
@@ -4217,7 +4226,7 @@ async function cardModeShow(){
 }
 function cardModeHide(){const w=$('#cardMode');if(w)w.hidden=true}
 window.__cardModeShow=cardModeShow;
-var SHARE_FILE=null,SHARE_URL='';
+var SHARE_FILE=null,SHARE_URL='',SHARE_LINK='';
 function shareSay(a,b,kind){
  const m=$('#shareMsg');
  if(!m)return;
@@ -4242,6 +4251,9 @@ function shareSheetShow(file){
  if(tab)tab.textContent=TX('افتح الصورة في تاب لوحده','Open the image in its own tab');
  if(close)close.textContent=TX('إغلاق','Close');
  shareSay('','');
+ SHARE_LINK='';
+ const lo=$('#shareLinkOut');if(lo)lo.hidden=true;
+ const lb=$('#shareLink');if(lb){lb.disabled=false;lb.textContent=TX('اعمل لينك للكارت (٢٤ ساعة)','Make a link to the card (24 hours)')}
  sh.hidden=false;
 }
 /* النسخ على الحافظة: بيشتغل في ويب فيو أكتر من ورقة المشاركة، وبعدها يلصقها
@@ -4338,6 +4350,58 @@ try{
   if(!SHARE_B64){await new Promise(function(r){setTimeout(r,350)})}
   if(shareOpenTab())shareSay('اتفتحت الصورة في تاب لوحده — من هناك احفظها من قائمة المتصفح.','The image opened in its own tab — save it from the browser menu there.','ok');
   else shareSay('المتصفح منع فتح تاب جديد. خد سكرين شوت للصورة.','The browser blocked a new tab. Take a screenshot of the card.','bad');
+ });
+ /* اللينك: الصورة لوحدها بتتحفظ ٢٤ ساعة على السيرفر، وبعدها بتتمسح لوحدها.
+    ده المسار الوحيد اللي بيفتح في أي متصفح، والوحيد اللي واتساب بيعرض فيه
+    الكارت كمعاينة. */
+ async function shareMakeLink(){
+  const btn=$('#shareLink'),out=$('#shareLinkOut'),urlBox=$('#shareLinkUrl'),note=$('#shareLinkNote');
+  if(!SHARE_FILE)return;
+  if(!SHARE_B64){await new Promise(function(r){setTimeout(r,400)})}
+  if(!SHARE_B64){shareSay('الصورة لسه بتتجهز، جرّب تاني بعد لحظة.','The image is still being prepared, try again in a moment.','bad');return}
+  if(btn){btn.disabled=true;btn.textContent=TX('بيعمل اللينك...','Making the link...')}
+  try{
+   const r=await fetch('/api/card',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({img:SHARE_B64})});
+   let d={};try{d=await r.json()}catch(_){}
+   if(!r.ok||!d.url){
+    shareSay((d&&d.error&&d.error.message)?d.error.message:TX('مش قادر أعمل اللينك دلوقتي. جرّب تاني، أو خد سكرين شوت.','Could not make the link now. Try again, or take a screenshot.'),'',(r.status===429?'':'bad'));
+    return;
+   }
+   SHARE_LINK=d.url;
+   if(out)out.hidden=false;
+   if(urlBox)urlBox.textContent=d.url;
+   if(note)note.textContent=TX('اللينك ده بيعيش ٢٤ ساعة وبعدها بيتمسح لوحده. اللي يفتحه يشوف الكارت ويقدر يحفظه.','This link lives 24 hours and is then deleted automatically. Anyone who opens it sees the card and can save it.');
+   shareSay('اللينك جاهز — ابعته في واتساب أو تليجرام، وهتلاقي الكارت ظاهر كمعاينة.','The link is ready — send it in WhatsApp or Telegram and the card shows as a preview.','ok');
+  }catch(_){
+   shareSay(TX('مش قادر أوصل للسيرفر دلوقتي. جرّب تاني، أو خد سكرين شوت.','Could not reach the server now. Try again, or take a screenshot.'),'','bad');
+  }finally{
+   if(btn){btn.disabled=false;btn.textContent=TX('اعمل لينك للكارت (٢٤ ساعة)','Make a link to the card (24 hours)')}
+  }
+ }
+ const linkBtn=$('#shareLink');
+ if(linkBtn)linkBtn.addEventListener('click',shareMakeLink);
+ const linkCopy=$('#shareLinkCopy');
+ if(linkCopy)linkCopy.addEventListener('click',async function(){
+  if(!SHARE_LINK)return;
+  let okCopy=false;
+  try{ await navigator.clipboard.writeText(SHARE_LINK); okCopy=true }catch(_){}
+  if(!okCopy){
+   try{
+    const ta=document.createElement('textarea');
+    ta.value=SHARE_LINK;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    okCopy=document.execCommand('copy');ta.remove();
+   }catch(_){}
+  }
+  shareSay(okCopy?TX('اللينك اتنسخ. الصقه في واتساب.','The link is copied. Paste it in WhatsApp.'):TX('النسخ مش متاح هنا. اللينك مكتوب فوق، حدده وانسخه.','Copying is not available here. The link is written above — select it and copy.'),'',okCopy?'ok':'bad');
+ });
+ const linkSend=$('#shareLinkSend');
+ if(linkSend)linkSend.addEventListener('click',async function(){
+  if(!SHARE_LINK)return;
+  if(typeof navigator.share==='function'){
+   try{ await navigator.share({title:'XTRA STUDY',text:SHARE_LINK,url:SHARE_LINK}); return }catch(e){ if(e&&e.name==='AbortError')return }
+  }
+  shareSay(TX('المشاركة مش متاحة هنا. اللينك مكتوب فوق — انسخه والصقه.','Sharing is not available here. The link is written above — copy and paste it.'),'','bad');
  });
  const card=$('#shareCard');
  if(card)card.addEventListener('click',function(){shareSheetHide();cardModeShow()});

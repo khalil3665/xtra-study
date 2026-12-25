@@ -104,6 +104,14 @@
     {
       "source": "/api/auth/logout",
       "destination": "/api/auth/account?action=logout"
+    },
+    {
+      "source": "/s/([A-Za-z0-9]+)",
+      "destination": "/api/card?page=$1"
+    },
+    {
+      "source": "/s/([A-Za-z0-9]+).jpg",
+      "destination": "/api/card?id=$1"
     }
   ],
   "crons": [
