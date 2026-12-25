@@ -314,11 +314,37 @@ button{font:inherit;font-weight:700;cursor:pointer}
   showGate(); say('أُغلق. أدخل المفتاح مرة أخرى للفتح.',true);
  }
 
+ /* ---- الباب التاني: صاحب الحساب ----
+    التوكن الموقّع بيوصل من التطبيق بعد # (مش في الاستعلام، فمش بيتبعت للسيرفر
+    ولا بيبان في الـreferrer)، أو من التخزين لو الصفحة اتفتحت من نفس الجهاز.
+    الخادم هو اللي بيقول هي بتاعة المالك ولا لأ؛ وأي فشل بيرجع لصفحة المفتاح. */
+ async function tryOwner(){
+  var tok='';
+  try{ var m=/[#&]who=([^&]+)/.exec(String(location.hash||'')); if(m)tok=decodeURIComponent(m[1]) }catch(_){}
+  if(!tok){ try{ tok=localStorage.getItem('xs_who')||'' }catch(_){} }
+  if(!tok) return false;
+  try{
+   var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok})});
+   var d={}; try{ d=await r.json() }catch(_){}
+   if(d&&d.owner){
+    try{ history.replaceState(null,'',location.pathname) }catch(_){}
+    return true;
+   }
+  }catch(_){}
+  return false;
+ }
+
  $('go').addEventListener('click',login);
  $('key').addEventListener('keydown',function(e){if(e.key==='Enter')login()});
  $('refresh').addEventListener('click',load);
  $('out').addEventListener('click',logout);
- load();
+ /* الصفحة مش بتعرض المفتاح لحد ما تعرف: صاحب الحساب بيدخل على طول، وغيره
+    بيلاقي المفتاح زي ما هو */
+ $('gate').classList.add('hide');
+ (async function boot(){
+  try{ await tryOwner() }catch(_){}
+  await load();
+ })();
 })();
 </script>
 </body>

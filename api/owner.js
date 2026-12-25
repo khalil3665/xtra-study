@@ -7,6 +7,7 @@
 
 const { run, send, readBody, recordGet, recordSave } = require('../lib/pi-core');
 const owner = require('../lib/owner');
+const auth = require('../lib/auth-core');
 const visits = require('../lib/visits');
 const stats = require('../lib/stats');
 const people = require('../lib/people');
@@ -35,6 +36,28 @@ async function login(req, res) {
   const got = owner.issue();
   res.setHeader('set-cookie', owner.cookieHeader(got.cookie, Math.floor(owner.OWNER_MS / 1000)));
   return send(res, 200, { ok: true, exp: got.exp });
+}
+
+/* ---- الباب التاني: حساب المالك نفسه ----
+   الحساب المسجّل بيفتح الصفحة من غير مفتاح لو الـuid اللي السيرفر بيتحققه من
+   التوكن الموقّع هو نفس uid المالك. مفيش اسم مستخدم بيكتبه زائر بيوصل لده:
+   الاسم اللي في التطبيق جاي من Pi نفسها، والتوكن موقّع هنا، والمقارنة على الـuid.
+   ولو المالك مش متسجّل على السيرفر، أو التوكن ناقص أو مغشوش، الرد «لأ» والمفتاح
+   بيفضل مطلوب زي ما هو. */
+async function who(req, res) {
+  if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
+  const body = readBody(req);
+  const tok = String((body && body.who) || '');
+  const checkOnly = String((body && body.check) || '') === '1';
+  const want = await owner.ownerUid();
+  const uid = (want && tok) ? await auth.whoValid(tok) : '';
+  const isOwner = !!(want && uid && uid === want);
+  if (checkOnly) return send(res, 200, { owner: isOwner, configured: !!want });
+  if (!isOwner) return send(res, 200, { owner: false });
+  if (!owner.ready()) return send(res, 503, { error: { message: 'هذه الصفحة غير مُهيَّأة على الخادم بعد.' } });
+  const got = owner.issue();
+  res.setHeader('set-cookie', owner.cookieHeader(got.cookie, Math.floor(owner.OWNER_MS / 1000)));
+  return send(res, 200, { owner: true, exp: got.exp });
 }
 
 function logout(req, res) {
@@ -139,6 +162,7 @@ async function peopleList(req, res) {
 async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
+  if (what === 'who') return who(req, res);
   if (what === 'logout') return logout(req, res);
   if (what === 'visits') return list(req, res);
   if (what === 'stats') return counts(req, res);

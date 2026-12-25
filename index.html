@@ -6128,6 +6128,35 @@ function downloadKind(kind,withKey){
      the rest of the page, because the sheet is drawn early and a row that reached
      for helpers which did not exist yet took the whole settings sheet down with
      it once. This one cannot: if anything is wrong it simply is not added. */
+  var ownerRowTried=false;
+  async function ownerRow(){
+   try{
+    if(ownerRowTried)return;
+    ownerRowTried=true;
+    var a=(typeof window.__authState==='function')?window.__authState():null;
+    if(!a||!a.signedIn)return;
+    var tok=whoTok(); if(!tok)return;
+    var r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok,check:1})});
+    var d={}; try{d=await r.json()}catch(_){}
+    if(!d||!d.owner)return;
+    if(!setCard||setCard.querySelector('.xs-owner-row'))return;
+    var ar=String(document.documentElement.lang||'ar').toLowerCase().indexOf('en')!==0;
+    var wrapRow=document.createElement('div');
+    wrapRow.className='xs-owner-row';
+    wrapRow.style.cssText='margin-top:14px;border-top:1px solid #e6e2f5;padding-top:12px';
+    var note=document.createElement('div');
+    note.style.cssText='font-size:12.5px;line-height:1.7;opacity:.85;margin-bottom:8px';
+    note.textContent=ar?'حسابك هو حساب المالك، فالصفحة بتفتح لك من غير مفتاح.':'This is the owner account, so the page opens without the key.';
+    var link=document.createElement('a');
+    link.className='btn ghost';
+    link.style.cssText='display:inline-flex;text-decoration:none';
+    link.href='/owner#who='+encodeURIComponent(tok);
+    link.target='_blank'; link.rel='noopener';
+    link.textContent=ar?'افتح صفحة المالك':'Open the owner page';
+    wrapRow.appendChild(note); wrapRow.appendChild(link);
+    setCard.appendChild(wrapRow);
+   }catch(_){}
+  }
   function buildDeleteRow(){
    var ar=String(document.documentElement.lang||'ar').toLowerCase().indexOf('en')!==0;
    var row=document.createElement('div'); row.className='xs-del-row';
@@ -6182,6 +6211,10 @@ function downloadKind(kind,withKey){
    try{
     if(which==='set' && setCard && !setCard.querySelector('.xs-del-row')) setCard.appendChild(buildDeleteRow());
    }catch(_){}
+   /* صفحة المالك بتفتح لصاحبها من غير مفتاح: بنسأل السيرفر إذا كان الحساب
+      المسجّل هو المالك (بالـuid اللي Pi وثّقته)، ولو كان بيظهر له رابط واحد
+      بيفتح الصفحة بالتوكن الموقّع. أي حد تاني مش بيشوف حاجة. */
+   try{ if(which==='set')ownerRow() }catch(_){}
    /* the reading voice, when the project has a voice service that offers one */
    try{
     if(which==='set' && setCard && window.XSVoice) window.XSVoice.attach(setCard);
