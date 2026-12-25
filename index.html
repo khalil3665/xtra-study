@@ -2305,7 +2305,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
    <button type="button" class="btn" id="shareLink" style="margin-top:10px">اعمل لينك (٢٤ ساعة)</button>
    <div id="shareLinkOut" hidden style="margin-top:10px">
     <div class="small" style="margin-bottom:6px" id="shareLinkNote"></div>
-    <div class="small" style="word-break:break-all;direction:ltr;text-align:left" id="shareLinkUrl"></div>
+    <div class="small" style="word-break:break-all;direction:ltr;text-align:left;user-select:text;-webkit-user-select:text" id="shareLinkUrl"></div>
     <div class="camrow" style="margin-top:8px">
      <button type="button" class="btn ghost" id="shareLinkCopy">انسخ اللينك</button>
      <button type="button" class="btn ghost" id="shareLinkSend">ابعته</button>
@@ -3911,6 +3911,25 @@ function legacyCopy(txt){
   ta.remove();return !!ok;
  }catch(_){return false}
 }
+/* لما الحافظة مرفوضة (ويب فيو باي) بنحدد نص الملخص نفسه، فينسخه بإيده */
+function selectSummaryBody(){
+ try{
+  const root=document.getElementById('sum');
+  if(!root)return false;
+  const head=root.querySelector('.sumhead');
+  if(!head)return false;
+  const holder=head.parentElement||root;
+  const stop=holder.querySelector('.duo');
+  const r=document.createRange();
+  r.setStartBefore(head);
+  if(stop)r.setEndBefore(stop);else r.selectNodeContents(holder);
+  const sel=window.getSelection();
+  if(!sel)return false;
+  sel.removeAllRanges();sel.addRange(r);
+  try{head.scrollIntoView({block:'start'})}catch(_){}
+  return String(sel.toString()||'').replace(/\s+/g,'').length>40;
+ }catch(_){return false}
+}
 function copySummary(){
  const txt=summaryText();
  return new Promise(res=>{
@@ -4022,7 +4041,7 @@ function renderSummary(){
    arr(S.tips).length?h('div',{class:'card'},h('h3',{style:'margin-top:0'},'نصائح للمذاكرة'),
      h('div',{class:'tips'},arr(S.tips).map(p=>h('div',{class:'tip'},h('span',{class:'b'},'✦'),h('span',{},p))))):'',
    h('div',{class:'duo'},
-    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ غير متاح هنا، حدد النص وانسخه يدويًا','Copying is not available here, select the text and copy it');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},1800)}},PT('نسخ الملخص','Copy summary')),
+    h('button',{class:'btn ghost',onclick:async e=>{const b=e.currentTarget;const ok=await copySummary();if(!ok)selectSummaryBody();b.textContent=ok?PT('تم النسخ ✓','Copied ✓'):PT('النسخ مش متاح — النص اتحدد','Copy is not available — the text is selected');setTimeout(()=>{b.textContent=PT('نسخ الملخص','Copy summary')},2200)}},PT('نسخ الملخص','Copy summary')),
     h('button',{class:'btn ghost',onclick:()=>openDownloadSheet('summary')},PT('تنزيل الملخص','Download summary')),
     h('button',{class:'btn ghost',onclick:function(e){shareCardTap(e.currentTarget)}},PT('شارك كارت الملخص','Share the summary card'))),
    h('button',{class:'btn wide',onclick:()=>printKind('summary',false)},'طباعة الملخص'),
@@ -4282,6 +4301,9 @@ function shareSheetOpen(){
  if(img){try{img.removeAttribute('src')}catch(_){}img.style.opacity='.3'}
  if(hint)hint.textContent=TX('بنجهز الكارت…','Preparing the card…');
  ['shareLink','shareCard','shareNow','shareSave','shareOpenTab'].forEach(function(id){const el=$('#'+id);if(el)el.disabled=true});
+ /* «ابعته» بيفتح ورقة مشاركة النظام، ومتصفح باي مفيهوش ورقة مشاركة أصلًا،
+    فمش بنعرض زرار ميت: الزرار بيظهر بس لو المتصفح عنده navigator.share */
+ const snd0=$('#shareLinkSend');if(snd0)snd0.hidden=(typeof navigator.share!=='function');
  const lo=$('#shareLinkOut');if(lo)lo.hidden=true;
  SHARE_LINK='';SHARE_FILE=null;
  shareSay('','');
@@ -4310,6 +4332,8 @@ function shareSheetFill(file){
  const canShareNow=(typeof navigator.share==='function');
  const inFrame=(function(){try{return window.top!==window.self}catch(_){return true}})();
  if(now){now.textContent=TX('مشاركة','Share');now.hidden=!canShareNow}
+ const snd=$('#shareLinkSend');
+ if(snd){snd.textContent=TX('ابعته','Send it');snd.hidden=!canShareNow}
  if(save){save.textContent=TX('حفظ الصورة','Save the image');save.hidden=inFrame}
  if(tab){tab.textContent=TX('افتح الصورة في تاب لوحده','Open the image in its own tab');tab.hidden=inFrame}
  if(fnote){
@@ -4447,20 +4471,38 @@ try{
  }
  const linkBtn=$('#shareLink');
  if(linkBtn)linkBtn.addEventListener('click',shareMakeLink);
+ /* اختيار نص اللينك في مكانه: آخر طريق لما الحافظة مرفوضة، بدل رسالة تقول
+    «حدده» وتسيب المستخدم يدوّر عليه */
+ function shareSelectUrl(){
+  const box=$('#shareLinkUrl');
+  if(!box)return false;
+  try{
+   const r=document.createRange();r.selectNodeContents(box);
+   const sel=window.getSelection();
+   if(!sel)return false;
+   sel.removeAllRanges();sel.addRange(r);
+   try{box.scrollIntoView({block:'center'})}catch(_){}
+   return String(sel.toString()||'').replace(/\s+/g,'').length>4;
+  }catch(_){return false}
+ }
  const linkCopy=$('#shareLinkCopy');
  if(linkCopy)linkCopy.addEventListener('click',async function(){
   if(!SHARE_LINK)return;
+  const b=linkCopy;
+  const label=TX('انسخ اللينك','Copy the link');
+  b.disabled=true;
   let okCopy=false;
   try{ await navigator.clipboard.writeText(SHARE_LINK); okCopy=true }catch(_){}
-  if(!okCopy){
-   try{
-    const ta=document.createElement('textarea');
-    ta.value=SHARE_LINK;ta.style.position='fixed';ta.style.opacity='0';
-    document.body.appendChild(ta);ta.select();
-    okCopy=document.execCommand('copy');ta.remove();
-   }catch(_){}
+  if(!okCopy)okCopy=legacyCopy(SHARE_LINK);
+  if(okCopy){
+   b.textContent=TX('اتنسخ ✓','Copied ✓');
+   shareSay('اتنسخ — الصقه في واتساب.','Copied — paste it in WhatsApp.','ok');
+  }else{
+   const picked=shareSelectUrl();
+   b.textContent=TX('النسخ مش متاح','Copy is not available');
+   shareSay(picked?TX('النسخ مش متاح هنا، فحددنا اللينك لك — اضغط عليه مطولًا وانسخه.','Copying is not available here, so the link is selected — press and hold it and copy.'):TX('النسخ مش متاح هنا. اللينك مكتوب فوق — حدده وانسخه.','Copying is not available here. The link is written above — select it and copy.'),'','bad');
   }
-  shareSay(okCopy?TX('اللينك اتنسخ. الصقه في واتساب.','The link is copied. Paste it in WhatsApp.'):TX('النسخ مش متاح هنا. اللينك مكتوب فوق، حدده وانسخه.','Copying is not available here. The link is written above — select it and copy.'),'',okCopy?'ok':'bad');
+  setTimeout(function(){b.disabled=false;b.textContent=label},2600);
  });
  const linkSend=$('#shareLinkSend');
  if(linkSend)linkSend.addEventListener('click',async function(){
