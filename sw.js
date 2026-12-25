@@ -17,7 +17,7 @@
    Registration lives in index.html with updateViaCache:'none', so the browser
    never checks the HTTP cache for a newer worker. */
 
-const VERSION='2026-12-25.89';
+const VERSION='2026-12-25.90';
 const CACHE = 'xtra-study-' + VERSION;
 
 /* The shell that is worth having offline. A missing file must not fail the
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname === '/sw.js') return;              // never serve the worker from a cache
   /* صفحة المالك باب خاص: متخزّنش ولا تخدم من الكاش أبدًا. نسخة قديمة منها
      بتخلي صاحبها يشوف خانة مفتاح بدل بابه. */
-  if (url.pathname === '/owner' || url.pathname === '/owner.html') return;
+  if (url.pathname === '/owner' || url.pathname === '/owner.html' || url.pathname === '/o') return;
   e.respondWith(networkFirst(req));
 });
 
