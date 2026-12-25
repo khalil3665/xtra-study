@@ -36,6 +36,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
 .btn.ghost{background:var(--brand-soft);color:var(--brand);box-shadow:none}
 .msg{min-height:18px;margin-top:10px;font-size:13px;font-weight:700;color:#c2334d}
 .msg.ok{color:var(--ok)}
+.msg.wait{color:var(--ink2)}
 .totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 @media(min-width:560px){.totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
@@ -133,6 +134,8 @@ button{font:inherit;font-weight:700;cursor:pointer}
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
  }
  function say(t,ok){var m=$('msg');m.textContent=t||'';m.className='msg'+(ok?' ok':'')}
+ /* a line that means "still working" is not an error: it takes the quiet ink */
+ function sayWait(t){var m=$('msg');m.textContent=t||'';m.className='msg wait'}
  /* Three doors, and the page says which one it is offering instead of showing a
     password box to somebody who never had a password. */
  function showPanel(){ $('gate').classList.add('hide'); $('panel').classList.remove('hide') }
@@ -390,12 +393,12 @@ button{font:inherit;font-weight:700;cursor:pointer}
   var b=$('piGo'); if(b.disabled)return;
   b.disabled=true;
   var t0=Date.now();
-  var tick=setInterval(function(){ say('نسأل Pi عن حسابك… '+arNum(Math.round((Date.now()-t0)/1000))+'ث') },400);
+  var tick=setInterval(function(){ sayWait('نسأل Pi عن حسابك… '+arNum(Math.round((Date.now()-t0)/1000))+'ث') },400);
   function finish(msg,keyToo){ clearInterval(tick); b.disabled=false; if(msg)say(msg); if(keyToo)$('keyToggle').classList.remove('hide') }
-  say('نسأل Pi عن حسابك… ٠ث');
+  sayWait('نسأل Pi عن حسابك… ٠ث');
   try{
    if(typeof window.Pi==='undefined'){
-    say('نجهّز حساب Pi…');
+    sayWait('نجهّز حساب Pi…');
     await withTimeout(new Promise(function(res){
      var sc=document.createElement('script'); sc.src='https://sdk.minepi.com/pi-sdk.js';
      sc.onload=function(){res(1)}; sc.onerror=function(){res(null)}; document.head.appendChild(sc);
@@ -405,7 +408,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
    await withTimeout((function(){ try{ return Pi.init({version:'2.0',sandbox:!PI_UA&&window.top!==window.self}) }catch(_){ return null } })(),5000);
    var a=await withTimeout((function(){ try{ return Pi.authenticate(['username'],function(){}) }catch(_){ return null } })(),60000);
    if(!a||!a.accessToken){ finish('Pi لم يردّ. أعد المحاولة، أو استخدم المفتاح.',true); return }
-   say('نتحقق من الحساب…');
+   sayWait('نتحقق من الحساب…');
    var r=await withTimeout(fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accessToken:a.accessToken})}),20000);
    if(!r){ finish('تعذّر الوصول إلى الخادم. أعد المحاولة.',true); return }
    var d={}; try{ d=await r.json() }catch(_){}
