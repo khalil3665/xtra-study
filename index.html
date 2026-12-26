@@ -6490,7 +6490,12 @@ const PI_CAN=PI_UA||PI_SANDBOX_ENV;
 function isDesktopBuild(){
  try{
   const ua=String((typeof navigator!=='undefined'&&navigator.userAgent)||'');
-  return /Electron|XTRASTUDYDESKTOP/i.test(ua);
+  /* غلاف .exe: Electron أو Nativefier أو علامة الغلاف نفسه */
+  if(/Electron|Nativefier|XTRASTUDYDESKTOP/i.test(ua))return true;
+  /* أو نسخة مثبّتة على ويندوز/ماك (نافذة مستقلة على نظام سطح مكتب) */
+  let standalone=false;
+  try{ standalone=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) }catch(_){}
+  return !!(standalone&&/Windows NT|Macintosh|X11|CrOS/i.test(ua));
  }catch(_){ return false }
 }
 const PI_ONLY=!isDesktopBuild();
