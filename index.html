@@ -11186,21 +11186,50 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   row.appendChild(picker(L('صوّر','Camera'),true));
   row.appendChild(picker(L('اختار صورة','Choose an image'),false));
   var ta=document.createElement('textarea');ta.id='solveText';ta.placeholder=L('أو اكتب المسألة أو السؤال هنا','Or type the problem or question here');
+ /* آخر حاجة دخلت هي اللي بتتحل: الصورة بتشيل النص، والكتابة بتشيل الصورة.
+    والسطر ده بيقول دايمًا ايه اللي هيتحل، فمفيش حاجة مستخبية بتقرر الإجابة. */
+ var what=document.createElement('div');what.className='shint';what.id='solveWhat';what.style.margin='2px 0 0';
   var go=document.createElement('button');go.type='button';go.className='btn wide';go.id='solveGo';
   go.textContent=L('احللها','Solve it');
   go.onclick=function(){run(false)};
+  ta.addEventListener('input',function(){
+   if(!SOLVE.img){paintWhat();return}
+   if(String(ta.value||'').trim())clearPhoto(false);
+   paintWhat();
+  });
   var msg=document.createElement('div');msg.className='smsg';msg.id='solveMsg';msg.setAttribute('role','status');
   var out=document.createElement('div');out.id='solveOut';
   var close=document.createElement('button');close.type='button';close.className='btn ghost wide';close.style.marginTop='10px';
   close.textContent=L('إغلاق','Close');
   close.onclick=function(){w.hidden=true};
   w.onclick=function(e){if(e.target===w)w.hidden=true};
-  box.appendChild(h3);box.appendChild(hint);box.appendChild(prev);box.appendChild(row);box.appendChild(ta);box.appendChild(go);box.appendChild(msg);box.appendChild(out);box.appendChild(close);
+  box.appendChild(h3);box.appendChild(hint);box.appendChild(prev);box.appendChild(row);box.appendChild(ta);box.appendChild(what);box.appendChild(go);box.appendChild(msg);box.appendChild(out);box.appendChild(close);
   w.appendChild(box);document.body.appendChild(w);
  }
- function open(){sheet();$('solveSheet').hidden=false;try{$('solveSheet').scrollTop=0}catch(_){}}
+ function open(){sheet();paintWhat();$('solveSheet').hidden=false;try{$('solveSheet').scrollTop=0}catch(_){}}
 
  function say(t,kind){var m=$('solveMsg');if(!m)return;m.textContent=t||'';m.className='smsg'+(kind?' '+kind:'')}
+ function paintWhat(){
+  var w=$('solveWhat');if(!w)return;
+  var typed=String(($('solveText')||{}).value||'').trim();
+  if(SOLVE.img)w.textContent=L('هحل الصورة اللي مرفوعة.','I will solve the attached photo.');
+  else if(typed)w.textContent=L('هحل النص اللي كتبته.','I will solve the text you typed.');
+  else w.textContent=L('صوّر المسألة أو اكتبها.','Photograph the problem or type it.');
+ }
+ function clearPhoto(quiet){
+  SOLVE.img=null;SOLVE.mime='';SOLVE.last=null;
+  var p=$('solvePrev');if(p){p.removeAttribute('src');p.style.display='none'}
+  if(!quiet)say(L('شيلت الصورة — الحل هيبقى على اللي كتبته.','The photo is cleared — I will solve what you typed.'),'');
+  paintWhat();
+ }
+ function clearText(quiet){
+  var t=$('solveText');
+  if(!t||!String(t.value||'').trim()){paintWhat();return false}
+  t.value='';
+  if(!quiet)say(L('شيلت النص اللي كتبته — الحل هيبقى على الصورة.','Your typed text is cleared — I will solve the photo.'),'');
+  paintWhat();
+  return true;
+ }
 
  function shrink(file){
   return new Promise(function(res){
@@ -11230,9 +11259,14 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   say(L('بنجهّز الصورة…','Preparing the image…'));
   var s=await shrink(file);
   if(!s||!s.b64){say(L('مش قادر أقرا الصورة دي. جرّب صورة تانية.','I could not read that image. Try another one.'),'bad');return}
-  SOLVE.img=s.b64;SOLVE.mime=s.mime;
+  SOLVE.img=s.b64;SOLVE.mime=s.mime;SOLVE.last=null;
   var p=$('solvePrev');if(p){p.src=s.url;p.style.display='block'}
-  say(L('الصورة جاهزة — دوس «احللها».','The image is ready — press “Solve it”.'),'ok');
+  /* الصورة هي آخر حاجة دخلت، فهي اللي بتتحل — والنص بيتشال بقوله */
+  var dropped=clearText(true);
+  paintWhat();
+  say(dropped
+   ?L('الصورة جاهزة، وشيلت النص اللي كتبته — دوس «احللها».','The photo is ready and your typed text is cleared — press “Solve it”.')
+   :L('الصورة جاهزة — دوس «احللها».','The image is ready — press “Solve it”.'),'ok');
  }
 
  function prompt(cont){
@@ -11249,7 +11283,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   if(cont&&SOLVE.last&&SOLVE.last.questions&&SOLVE.last.questions.length){
    base.splice(1,0,'دي بقية ورقة بدأت قبل كده. كمّل من السؤال رقم '+(SOLVE.last.questions.length+1)+' وبعده، بنفس الشكل، من غير ما تعيد اللي اتحل.');
   }
-  var typed=String(($('solveText')||{}).value||'').trim();
+  /* واحد بس: لو فيه صورة، النص مش بيروح للموديل خالص */
+  var typed=SOLVE.img?'':String(($('solveText')||{}).value||'').trim();
   if(typed)base.push('المسألة أو السؤال المكتوب:\n'+typed);
   return base.join('\n');
  }
