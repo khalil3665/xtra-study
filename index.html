@@ -11283,15 +11283,17 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var n=document.createElement('div');n.className='sqn';
    n.textContent=(qs.length>1?L('سؤال ','Question ')+String(q.n||i+1):L('المسألة','The problem'));
    c.appendChild(n);
-   if(q.prompt){var p=document.createElement('p');p.className='sqp';p.textContent=String(q.prompt);c.appendChild(p)}
+   /* كل نص بيتكتب باتجاهه هو: الخطوة الإنجليزية بتفضل إنجليزي LTR جوه صفحة
+      عربية، والعربي بيفضل RTL — نفس قاعدة التطبيق إن لغة المحتوى هي اللي تحكم */
+   if(q.prompt){var p=document.createElement('p');p.className='sqp';p.dir='auto';p.textContent=String(q.prompt);c.appendChild(p)}
    var steps=Array.isArray(q.steps)?q.steps:[];
    if(steps.length){
-    var ol=document.createElement('ol');
-    steps.forEach(function(x){var li=document.createElement('li');li.textContent=String(x);ol.appendChild(li)});
+    var ol=document.createElement('ol');ol.dir='auto';
+    steps.forEach(function(x){var li=document.createElement('li');li.dir='auto';li.textContent=String(x);ol.appendChild(li)});
     c.appendChild(ol);
    }
    if(q.answer){
-    var an=document.createElement('div');an.className='sqa';
+    var an=document.createElement('div');an.className='sqa';an.dir='auto';
     an.textContent=L('الإجابة: ','Answer: ')+String(q.answer);
     c.appendChild(an);
    }
