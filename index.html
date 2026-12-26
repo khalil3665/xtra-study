@@ -7602,7 +7602,7 @@ function wipeWork(){
   if(PI_GATE)return PI_GATE;
   const sec=document.createElement('section');
   sec.id='piGate'; sec.setAttribute('role','dialog'); sec.setAttribute('aria-modal','true');
-  sec.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg,#f4f3fb);overflow:auto';
+  sec.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-start;justify-content:center;padding:18px 18px 26px;background:var(--bg,#f4f3fb);overflow:auto;-webkit-overflow-scrolling:touch';
   const card=document.createElement('div');
   card.style.cssText='width:100%;max-width:420px;background:var(--card,#fff);color:var(--ink,#171528);border:1px solid var(--line,#e4dff2);border-radius:20px;padding:24px 20px;box-shadow:0 18px 50px rgba(20,16,50,.14);text-align:start';
   const eb=document.createElement('div'); eb.id='piGateEyebrow';
