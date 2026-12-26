@@ -7644,8 +7644,9 @@ function wipeWork(){
   set('piGateTitle',t.title);
   set('piGateBody',t.body);
   const b=q('piGateGo'), n=q('piGateNote'), m=q('piGateMsg');
-  if(b){ b.textContent=t.go; b.style.display=PI_CAN?'':'none'; b.disabled=!PI_CAN }
-  if(n)n.textContent=PI_CAN?t.noteIn:t.noteOut;
+  /* الزرار بيظهر جوّه متصفح Pi بس: برّاه مفيش زرار ميّت، فيه سطر بيقول إيه المطلوب */
+  if(b){ b.textContent=t.go; b.style.display=PI_UA?'':'none'; b.disabled=!PI_UA }
+  if(n)n.textContent=PI_UA?t.noteIn:t.noteOut;
   if(m){ m.className='msg'; m.textContent='' }
  }
  function showPiGate(){
