@@ -11317,13 +11317,19 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function mathFragment(text){
   var t=plainMath(text);
   var frag=document.createDocumentFragment();
-  var re=/([0-9]+(?:[.,][0-9]+)?(?:\s*[/×÷+−\-=<>√²³]\s*[0-9]+(?:[.,][0-9]+)?)+)/g;
+  /* مقطع واحد لكل تعبير: الأقواس والشرطة بينهم جوه نفس العزل، وإلا بيتقلبوا مع بعض */
+  var re=/[0-9()\/×÷+−\-=<>√²³%.,\s]+/g;
   var last=0,m;
   while((m=re.exec(t))){
-   if(m.index>last)frag.appendChild(document.createTextNode(t.slice(last,m.index)));
-   var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.textContent=m[1];
+   var raw=m[0],a=0,b=raw.length;
+   while(a<b&&/[\s,]/.test(raw[a]))a++;
+   while(b>a&&/[\s,.،]/.test(raw[b-1]))b--;
+   var core=raw.slice(a,b);
+   if(!/[0-9]/.test(core)){continue}
+   if(m.index+a>last)frag.appendChild(document.createTextNode(t.slice(last,m.index+a)));
+   var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.textContent=core;
    frag.appendChild(sp);
-   last=m.index+m[1].length;
+   last=m.index+b;
   }
   if(last<t.length)frag.appendChild(document.createTextNode(t.slice(last)));
   return frag;
