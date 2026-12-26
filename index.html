@@ -5973,7 +5973,7 @@ async function verifySub(opts){
  paintSub();
  if(!say)return e;
  if(err)subMsg(T('مش عارفين نتحقق دلوقتي (','Could not check right now (')+err+'). '+T('جرّب تاني بعد لحظة.','Try again in a moment.'));
- else if(!e)subMsg(T('التحقق محتاج متصفح Pi أو حساب مسجّل. افتح التطبيق من Pi Browser، أو سجّل دخولك بحسابك.','Checking needs Pi Browser or a signed-in account. Open the app in Pi Browser, or sign in to your account.'));
+ else if(!e)subMsg(T('التحقق محتاج متصفح Pi. افتح التطبيق من Pi Browser وسجّل الدخول بحساب Pi.','Checking needs Pi Browser. Open the app there and sign in with your Pi account.'));
  else if(e.active)subMsg(T('اشتراكك سارٍ حتى '+fmtDate(e.expiresAt)+'.','Your subscription runs until '+fmtDate(e.expiresAt)+'.'));
  else subMsg(T('مفيش اشتراك نشط على هذا الحساب.','There is no active subscription on this account.')+' '+payFailLine());
  return e;
@@ -7586,21 +7586,23 @@ function wipeWork(){
   return en?{
    eyebrow:'XTRA STUDY',
    title:'This app is for Pi users',
-   body:'The app is open to Pi accounts only right now. There is no email account and no guest entry.',
+   body:'The app opens for Pi accounts only right now. There is no email account and no guest entry.',
    go:'Sign in with Pi',
-   noteIn:'Pi will ask you to share your username and wallet address, then the account is checked on the server.',
-   noteOut:'Signing in needs Pi Browser: open the app there and sign in with your Pi account. A build running outside Pi Browser — the Windows app included — cannot sign in.',
-   waiting:'Waiting for Pi…',
+   get:'Get Pi Browser',
+   noteIn:'Pi will ask you for your username and wallet address, then we check the account on the server.',
+   noteOut:'The app opens inside Pi Browser. Get it from Pi\u2019s official page, then open the app there and sign in with your Pi account.',
+   waiting:'Waiting for Pi\u2026',
    fail:'Could not sign in with Pi. Try again.'
   }:{
    eyebrow:'XTRA STUDY',
-   title:'هذا التطبيق لمستخدمي Pi',
-   body:'التطبيق مفتوح لأصحاب حسابات Pi فقط في الوقت الحالي. لا يوجد حساب بالبريد، ولا دخول كضيف.',
+   title:'التطبيق لمستخدمي Pi',
+   body:'التطبيق بيفتح لأصحاب حسابات Pi بس دلوقتي. مفيش حساب بالإيميل ولا دخول كضيف.',
    go:'الدخول بحساب Pi',
-   noteIn:'سيطلب منك Pi اسم المستخدم وعنوان المحفظة، ثم يُتحقق من الحساب على الخادم.',
-   noteOut:'الدخول يحتاج متصفح Pi (Pi Browser): افتح التطبيق من هناك وسجّل الدخول بحساب Pi. النسخة التي تعمل خارج متصفح Pi — ومنها نسخة الويندوز — لا تستطيع تسجيل الدخول.',
+   get:'نزّل متصفح Pi',
+   noteIn:'Pi هيطلب منك اسم المستخدم وعنوان المحفظة، وبعدها بنتأكد من الحساب على الخادم.',
+   noteOut:'التطبيق بيفتح جوّه متصفح Pi (Pi Browser). نزّله من صفحة Pi الرسمية، وافتح التطبيق من جوّاه وسجّل الدخول بحساب Pi.',
    waiting:'بانتظار Pi…',
-   fail:'تعذّر الدخول بحساب Pi. أعد المحاولة.'
+   fail:'معرفناش ندخل بحساب Pi. جرّب تاني.'
   };
  }
  function piGateBuild(){
@@ -7617,11 +7619,13 @@ function wipeWork(){
   const p=document.createElement('p'); p.id='piGateBody';
   p.style.cssText='font-size:14.5px;line-height:1.95;margin:0 0 18px;color:var(--ink2,#3b3756)';
   const b=document.createElement('button'); b.id='piGateGo'; b.type='button'; b.className='btn wide';
+  /* الباب اللي بيفتح: صفحة Pi الرسمية لمتصفح Pi، جوّه متصفح Pi الزرار ده بيختفي */
+  const lk=document.createElement('a'); lk.id='piGateLink'; lk.className='btn ghost wide'; lk.style.cssText='display:none;margin-top:10px;text-decoration:none;text-align:center'; lk.target='_blank'; lk.rel='noopener'; lk.href='https://minepi.com/pi-browser/';
   const n=document.createElement('p'); n.id='piGateNote';
   n.style.cssText='font-size:12.5px;line-height:1.9;margin:14px 0 0;color:var(--mute,#6f6b8a)';
   const m=document.createElement('div'); m.id='piGateMsg'; m.className='msg';
   m.setAttribute('role','status'); m.setAttribute('aria-live','polite');
-  card.appendChild(eb); card.appendChild(h); card.appendChild(p); card.appendChild(b); card.appendChild(n); card.appendChild(m);
+  card.appendChild(eb); card.appendChild(h); card.appendChild(p); card.appendChild(b); card.appendChild(lk); card.appendChild(n); card.appendChild(m);
   sec.appendChild(card);
   b.onclick=async function(){
    const t=piGateT();
@@ -7648,9 +7652,10 @@ function wipeWork(){
   set('piGateEyebrow',t.eyebrow);
   set('piGateTitle',t.title);
   set('piGateBody',t.body);
-  const b=q('piGateGo'), n=q('piGateNote'), m=q('piGateMsg');
-  /* الزرار بيظهر جوّه متصفح Pi بس: برّاه مفيش زرار ميّت، فيه سطر بيقول إيه المطلوب */
+  const b=q('piGateGo'), n=q('piGateNote'), m=q('piGateMsg'), lk=q('piGateLink');
+  /* الزرار بيظهر جوّه متصفح Pi بس: برّاه مفيش زرار ميّت، فيه لينك حقيقي لصفحة Pi الرسمية */
   if(b){ b.textContent=t.go; b.style.display=PI_UA?'':'none'; b.disabled=!PI_UA }
+  if(lk){ lk.textContent=t.get; lk.style.display=PI_UA?'none':'' }
   if(n)n.textContent=PI_UA?t.noteIn:t.noteOut;
   if(m){ m.className='msg'; m.textContent='' }
  }
