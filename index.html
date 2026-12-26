@@ -7637,19 +7637,21 @@ function wipeWork(){
  function piGatePaint(){
   if(!PI_GATE)return;
   const t=piGateT();
-  const set=function(id,txt){const el=document.getElementById(id); if(el)el.textContent=txt};
+  /* العناصر بتتقرأ من جوه الشاشة نفسها: قبل ما تتضاف للصفحة مفيش getElementById */
+  const q=function(id){return PI_GATE.querySelector('#'+id)};
+  const set=function(id,txt){const el=q(id); if(el)el.textContent=txt};
   set('piGateEyebrow',t.eyebrow);
   set('piGateTitle',t.title);
   set('piGateBody',t.body);
-  const b=document.getElementById('piGateGo'), n=document.getElementById('piGateNote'), m=document.getElementById('piGateMsg');
+  const b=q('piGateGo'), n=q('piGateNote'), m=q('piGateMsg');
   if(b){ b.textContent=t.go; b.style.display=PI_CAN?'':'none'; b.disabled=!PI_CAN }
   if(n)n.textContent=PI_CAN?t.noteIn:t.noteOut;
   if(m){ m.className='msg'; m.textContent='' }
  }
  function showPiGate(){
   const sec=piGateBuild();
-  piGatePaint();
   if(!sec.parentNode)document.body.appendChild(sec);
+  piGatePaint();
   try{document.body.style.overflow='hidden'}catch(_){}
   try{ if(typeof setScreen==='function')setScreen(false) }catch(_){}
  }
