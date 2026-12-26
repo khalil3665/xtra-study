@@ -11310,6 +11310,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   t=t.replace(/[{}]/g,'');
   t=t.replace(/\s*\^\s*\{?2\}?/g,'²').replace(/\s*\^\s*\{?3\}?/g,'³');
   t=t.replace(/\\(?=\s|$)/g,' ');
+  /* الكسر ملزوق: 3 / 60 -> 3/60، (1 × 1) / (5 × 6) -> (1 × 1)/(5 × 6) */
+  t=t.replace(/([0-9)])\s*\/\s*(?=[0-9(])/g,'$1/');
   t=t.replace(/\s{2,}/g,' ');
   return t.trim();
  }
