@@ -6403,6 +6403,7 @@ function applyLang(){
  i18nTree(document.body);syncLegalLinks();if(window.__syncHdr)window.__syncHdr();
  try{if(window.__paintDay)window.__paintDay()}catch(_){}
  try{if(window.__syncAcct)window.__syncAcct()}catch(_){}
+ try{if(window.__piGateRepaint)window.__piGateRepaint()}catch(_){}
 
  const sw=document.getElementById('langSwitch');
  if(sw){
@@ -6479,6 +6480,20 @@ const PI_SANDBOX_ENV=(function(){
  }catch(_){return true}
 })();
 const PI_CAN=PI_UA||PI_SANDBOX_ENV;
+
+/* ---------- الباب المقفول: الويب لمستخدمي Pi فقط ----------
+   مفتاح واحد بيحكم كل حاجة: true = Pi بس (مفيش حساب بالبريد ولا دخول كضيف)،
+   false = الدنيا زي ما كانت قبل كده بالظبط. كود الإيميل والضيف كله لسه موجود
+   زي ما هو ورا المفتاح، فمافيش منطق جديد يتكتب لما يرجع.
+   نسخة الكمبيوتر (exe) مش داخلة تحت المفتاح ده: بتفضل تفتح بالإيميل زي ما هي،
+   وبتتعرف من الـUA بتاع غلافها. */
+function isDesktopBuild(){
+ try{
+  const ua=String((typeof navigator!=='undefined'&&navigator.userAgent)||'');
+  return /Electron|XTRASTUDYDESKTOP/i.test(ua);
+ }catch(_){ return false }
+}
+const PI_ONLY=!isDesktopBuild();
 const PRINT_HINT=PI_UA
  ?'قد لا تفتح الطباعة داخل متصفح Pi. إذا لم يعمل زر الطباعة كما ينبغي، استخدم «تنزيل» واختر PDF.'
  :'يفتح زر الطباعة معاينة الطباعة في المتصفح. إن لم يعمل عندك، استخدم «تنزيل» واختر PDF.';
@@ -7306,6 +7321,8 @@ function wipeWork(){
     what it buys, because the work itself lives on this device and saying otherwise
     would be a lie he only discovers when it matters. */
  function paintWorkOffer(){
+  /* في وضع Pi بس مفيش «إنشاء حساب» يتعرض: الحساب الوحيد هو حساب Pi */
+  if(PI_ONLY){var old0=document.getElementById('workOffer'); if(old0)old0.remove(); return}
   var host=document.getElementById('sum');
   if(!host)return;
   var el=document.getElementById('workOffer');
@@ -7363,6 +7380,7 @@ function wipeWork(){
  }
 
  async function submit(){
+  if(PI_ONLY){showPiGate();return}
   if(busyAuth)return;
   const e=(document.getElementById('authEmail')||{}).value||'';
   const pw=(document.getElementById('authPass')||{}).value||'';
@@ -7457,6 +7475,7 @@ function wipeWork(){
  }
 
  function asGuest(){
+  if(PI_ONLY){showPiGate();return}
   try{localStorage.setItem('xs_guest','1')}catch(_){}
   AUTH=null; setScreen(false); syncChip(); show('up');
   note('أنت تعمل كضيف. كل شيء يُحفظ على هذا الجهاز، ويمكنك تسجيل الدخول من زر «دخول» أعلى الصفحة.','You are working as a guest. Everything is saved on this device, and you can sign in from the “Sign in” button above.');
@@ -7471,12 +7490,13 @@ function wipeWork(){
   syncChip(); setScreen(false); show('up');
   note('تم تسجيل الخروج. عملك على الجهاز كما هو، ولم يُحذف شيء.','You are signed out. Your work stays on this device, and nothing was deleted.');
   if(b)b.disabled=false;
+  if(PI_ONLY)showPiGate();
  }
 
  /* «احذف حسابي»: there is no undo and no backup, so it asks once, in place, and
     says exactly what will go. The server does the deleting; this only asks. */
  let DEL_ARMED=0, DEL_TIMER=null;
- function openAuth(){ mode='in'; paint(); setScreen(true); }
+ function openAuth(){ if(PI_ONLY){showPiGate();return} mode='in'; paint(); setScreen(true); }
 
  /* The name the account was signed in with: the Pi username, or the email's own
     first half. Nothing is stored on the device; it comes from /api/auth/me, so a
@@ -7551,10 +7571,128 @@ function wipeWork(){
   syncHeroPi();
  }
 
+ /* ---------- شاشة «لمستخدمي Pi بس» ----------
+  مقفولة على أي حد مش داخل بحساب Pi، وبتقول للمستخدم بالظبط إيه اللي محتاجه.
+  جوّه متصفح Pi فيه زرار واحد بيدخّل بحساب Pi؛ وبرّاه مفيش زرار خالص — سطر
+  واحد بيقول إن الدخول محتاج متصفح Pi، عشان مايبقاش فيه زرار ميّت. */
+ let PI_GATE=null;
+ function piGateT(){
+  const en=(typeof LANG!=='undefined'&&LANG==='en');
+  return en?{
+   eyebrow:'XTRA STUDY',
+   title:'This app is for Pi users',
+   body:'The app is open to Pi accounts only right now. There is no email account and no guest entry.',
+   go:'Sign in with Pi',
+   noteIn:'Pi will ask you to share your username and wallet address, then the account is checked on the server.',
+   noteOut:'Signing in needs Pi Browser: open the app there and sign in with your Pi account. A build running outside Pi Browser — the Windows app included — cannot sign in.',
+   waiting:'Waiting for Pi…',
+   fail:'Could not sign in with Pi. Try again.'
+  }:{
+   eyebrow:'XTRA STUDY',
+   title:'هذا التطبيق لمستخدمي Pi',
+   body:'التطبيق مفتوح لأصحاب حسابات Pi فقط في الوقت الحالي. لا يوجد حساب بالبريد، ولا دخول كضيف.',
+   go:'الدخول بحساب Pi',
+   noteIn:'سيطلب منك Pi اسم المستخدم وعنوان المحفظة، ثم يُتحقق من الحساب على الخادم.',
+   noteOut:'الدخول يحتاج متصفح Pi (Pi Browser): افتح التطبيق من هناك وسجّل الدخول بحساب Pi. النسخة التي تعمل خارج متصفح Pi — ومنها نسخة الويندوز — لا تستطيع تسجيل الدخول.',
+   waiting:'بانتظار Pi…',
+   fail:'تعذّر الدخول بحساب Pi. أعد المحاولة.'
+  };
+ }
+ function piGateBuild(){
+  if(PI_GATE)return PI_GATE;
+  const sec=document.createElement('section');
+  sec.id='piGate'; sec.setAttribute('role','dialog'); sec.setAttribute('aria-modal','true');
+  sec.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg,#f4f3fb);overflow:auto';
+  const card=document.createElement('div');
+  card.style.cssText='width:100%;max-width:420px;background:var(--card,#fff);color:var(--ink,#171528);border:1px solid var(--line,#e4dff2);border-radius:20px;padding:24px 20px;box-shadow:0 18px 50px rgba(20,16,50,.14);text-align:start';
+  const eb=document.createElement('div'); eb.id='piGateEyebrow';
+  eb.style.cssText='font-size:11.5px;letter-spacing:.16em;font-weight:800;opacity:.65;margin-bottom:10px';
+  const h=document.createElement('h2'); h.id='piGateTitle';
+  h.style.cssText='font-size:21px;line-height:1.4;margin:0 0 10px;font-weight:800';
+  const p=document.createElement('p'); p.id='piGateBody';
+  p.style.cssText='font-size:14.5px;line-height:1.95;margin:0 0 18px;color:var(--ink2,#3b3756)';
+  const b=document.createElement('button'); b.id='piGateGo'; b.type='button'; b.className='btn wide';
+  const n=document.createElement('p'); n.id='piGateNote';
+  n.style.cssText='font-size:12.5px;line-height:1.9;margin:14px 0 0;color:var(--mute,#6f6b8a)';
+  const m=document.createElement('div'); m.id='piGateMsg'; m.className='msg';
+  m.setAttribute('role','status'); m.setAttribute('aria-live','polite');
+  card.appendChild(eb); card.appendChild(h); card.appendChild(p); card.appendChild(b); card.appendChild(n); card.appendChild(m);
+  sec.appendChild(card);
+  b.onclick=async function(){
+   const t=piGateT();
+   m.className='msg'; m.textContent=t.waiting;
+   b.disabled=true;
+   try{ await piSignIn() }catch(_){}
+   b.disabled=false;
+   let st=null; try{ st=window.__authState&&window.__authState() }catch(_){}
+   if(st&&st.signedIn&&st.kind==='pi'){ hidePiGate(); return }
+   const am=document.getElementById('authMsg');
+   const said=am&&String(am.textContent||'').trim();
+   m.className='msg err';
+   m.textContent=said||t.fail;
+  };
+  PI_GATE=sec;
+  return sec;
+ }
+ function piGatePaint(){
+  if(!PI_GATE)return;
+  const t=piGateT();
+  const set=function(id,txt){const el=document.getElementById(id); if(el)el.textContent=txt};
+  set('piGateEyebrow',t.eyebrow);
+  set('piGateTitle',t.title);
+  set('piGateBody',t.body);
+  const b=document.getElementById('piGateGo'), n=document.getElementById('piGateNote'), m=document.getElementById('piGateMsg');
+  if(b){ b.textContent=t.go; b.style.display=PI_CAN?'':'none'; b.disabled=!PI_CAN }
+  if(n)n.textContent=PI_CAN?t.noteIn:t.noteOut;
+  if(m){ m.className='msg'; m.textContent='' }
+ }
+ function showPiGate(){
+  const sec=piGateBuild();
+  piGatePaint();
+  if(!sec.parentNode)document.body.appendChild(sec);
+  try{document.body.style.overflow='hidden'}catch(_){}
+  try{ if(typeof setScreen==='function')setScreen(false) }catch(_){}
+ }
+ function hidePiGate(){
+  if(PI_GATE&&PI_GATE.parentNode)PI_GATE.parentNode.removeChild(PI_GATE);
+  try{document.body.style.overflow=''}catch(_){}
+ }
+ window.__piGateRepaint=piGatePaint;
+
+ /* المالك لازم يفضل داخل: السيرفر هو اللي بيقول إن الجلسة دي حساب المالك،
+    فلو قال آه الباب بيفتح، ولو قال لأ أو ما ردّش الباب بيفضل مقفول. */
+ async function ownerSession(){
+  try{
+   const tok=whoTok(); if(!tok)return false;
+   const r=await fetch('/api/owner/who',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:tok,check:1})});
+   const d=await r.json().catch(()=>({}));
+   return !!(d&&d.owner);
+  }catch(_){ return false }
+ }
+ async function endSessionQuietly(){
+  try{ await post('/api/auth/logout',{who:whoTok()}) }catch(_){}
+  try{ setWhoTok('') }catch(_){}
+  try{ localStorage.removeItem('xs_guest'); localStorage.removeItem('xs_had_session') }catch(_){}
+ }
+
  async function boot(){
   build();
   let me=null,answered=false;
   try{ const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{'accept':'application/json'}}); answered=r.ok; me=await r.json() }catch(_){ me=null }
+  if(PI_ONLY){
+   /* جلسة Pi قديمة بتفتح زي ما هي. جلسة بريد قديمة ما بتعدّيش: لو السيرفر
+      شايفها حساب المالك بتفتح، وغير كده بتتقفل والشاشة بتظهر. */
+   let ok=false;
+   if(answered&&me&&me.signedIn){
+    if((me.kind||'email')==='pi')ok=true;
+    else if(await ownerSession())ok=true;
+    else await endSessionQuietly();
+   }
+   AUTH=ok?{kind:me.kind||'email',email:me.email||'',username:me.username||null}:null;
+   setScreen(false); syncChip();
+   if(ok)hidePiGate(); else showPiGate();
+   return;
+  }
   if(answered&&me&&me.signedIn){
    /* the cookie from the last visit still checks out: back in, no Pi prompt */
    AUTH={kind:me.kind||'email',email:me.email||'',username:me.username||null};
@@ -7583,6 +7721,7 @@ window.__authState=()=>({signedIn:!!AUTH,kind:AUTH?(AUTH.kind||'email'):null,ema
  window.__isGuest=function(){return !AUTH};
  /* the hero's one primary action: from the door to the box in a single tap */
  function heroStart(){
+  if(PI_ONLY){showPiGate();return}
   var door=document.getElementById('auth');
   if(door&&!door.classList.contains('hide')){try{asGuest()}catch(_){}}
   setTimeout(function(){
