@@ -11297,7 +11297,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   var t=String(v==null?'':v);
   /* الكسر الأول: frac{a}{b} -> a/b، قبل ما نشيل أسماء الأوامر (وإلا بقى 15) */
   for(var f=0;f<4;f++)t=t.replace(/\\?(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,function(m,a,b){
-   var wrap=function(x){return /[×÷+−=\-]/.test(x)?('('+x+')'):x};
+   var wrap=function(x){return /[\\×÷+−=\-]/.test(x)?('('+x+')'):x};
    return wrap(a)+'/'+wrap(b);
   });
   t=t.replace(/\\+([a-zA-Z]+)/g,function(m,c){
