@@ -11276,6 +11276,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    'لو كانت ورقة امتحان فيها أسئلة مرقّمة، حل كل سؤال على حدة بنفس ترتيبه ورقمه.',
    'لكل سؤال: خطوات الحل واحدة واحدة في steps، ثم الإجابة النهائية في answer.',
    'اكتب الشرح بلغة السؤال نفسه (عربي إن كان عربيًا)، وبأسلوب واضح لطالب.',
+   'اكتب الرياضيات بشكل بسيط ومقروء: الكسر 1/5 مش \\frac{1}{5}، والضرب × والقسمة ÷ والناقص −. ممنوع LaTeX أو شرطة مائلة عكسية أو رموز زي \\times و \\div.',
+   'الطول على قد المسألة: المسألة البسيطة تاخد خطوتين أو تلاتة قصيرة والإجابة، والشرح الطويل للمسائل المركبة أو البراهين بس. متكتبش كلام عن ترتيب العمليات أو قواعد عامة لو المسألة مش محتاجاها.',
    'لو سؤال ناقص أو الصورة غير واضحة، اكتب ذلك في note بدل تخمين إجابة.',
    'أعد JSON فقط، بلا أي كلام قبله أو بعده:',
    '{"title":"","questions":[{"n":1,"prompt":"نص السؤال","steps":["خطوة"],"answer":"","note":""}]}'
@@ -11289,19 +11291,100 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   return base.join('\n');
  }
 
+ /* LaTeX بيتحوّل لكتابة عادية: 1/5 مش \frac{1}{5}. وبيتنفّذ على كل نص بيظهر،
+    سواء جه من JSON سليم أو من نص اتقطّع. */
+ function plainMath(v){
+  var t=String(v==null?'':v);
+  /* الكسر الأول: frac{a}{b} -> a/b، قبل ما نشيل أسماء الأوامر (وإلا بقى 15) */
+  for(var f=0;f<4;f++)t=t.replace(/\\?(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,'$1/$2');
+  t=t.replace(/\\+([a-zA-Z]+)/g,function(m,c){
+   var map={frac:'',dfrac:'',tfrac:'',times:'×',cdot:'×',div:'÷',pm:'±',mp:'∓',le:'≤',ge:'≥',ne:'≠',approx:'≈',infty:'∞',pi:'π',alpha:'α',beta:'β',theta:'θ',sqrt:'√',left:'',right:'',text:'',mathrm:'',mathbf:'',displaystyle:'',quad:' ',qquad:' ',to:'→',rightarrow:'→'};
+   return (c in map)?map[c]:'';
+  });
+  t=t.replace(/\\[()\[\]]/g,'');
+  t=t.replace(/[{}]/g,'');
+  t=t.replace(/\s*\^\s*\{?2\}?/g,'²').replace(/\s*\^\s*\{?3\}?/g,'³');
+  t=t.replace(/\\(?=\s|$)/g,' ');
+  t=t.replace(/\s{2,}/g,' ');
+  return t.trim();
+ }
+
+ /* حماية الاتجاه: أي مقطع رياضي بيتعزل LTR جوه النص العربي، فما بيتقلبش */
+ function mathFragment(text){
+  var t=plainMath(text);
+  var frag=document.createDocumentFragment();
+  var re=/([0-9]+(?:[.,][0-9]+)?(?:\s*[/×÷+−\-=<>√²³]\s*[0-9]+(?:[.,][0-9]+)?)+)/g;
+  var last=0,m;
+  while((m=re.exec(t))){
+   if(m.index>last)frag.appendChild(document.createTextNode(t.slice(last,m.index)));
+   var sp=document.createElement('span');sp.dir='ltr';sp.style.unicodeBidi='isolate';sp.textContent=m[1];
+   frag.appendChild(sp);
+   last=m.index+m[1].length;
+  }
+  if(last<t.length)frag.appendChild(document.createTextNode(t.slice(last)));
+  return frag;
+ }
+ function setMath(el,prefix,text){
+  el.replaceChildren();
+  if(prefix)el.appendChild(document.createTextNode(prefix));
+  el.appendChild(mathFragment(text));
+ }
+
+ /* آخر طريق: لو الـJSON ما اتقراش، بنطلّع نص مقروء بدل ما نرمي الأقواس على الشاشة */
+ function readable(raw){
+  var t=String(raw||'').replace(/```[a-zA-Z]*/g,'').replace(/```/g,'');
+  t=t.replace(/\\(["\\])/g,'$1').replace(/\\n/g,'\n');
+  var vals=[],m,re=/[:\[]\s*"((?:[^"\\]|\\.)*)"/g;
+  while((m=re.exec(t))){var v=String(m[1]||'').trim();if(v&&v.length>1)vals.push(v)}
+  if(!vals.length){
+   t=t.replace(/[{}[\]]/g,' ').replace(/"[a-zA-Z_]+"\s*:/g,' ').replace(/"/g,' ');
+   return plainMath(t).replace(/\s{2,}/g,' ').trim().slice(0,2000);
+  }
+  var out=[],seen={};
+  vals.forEach(function(v){
+   var k=plainMath(v);
+   if(!k||k.length<2||seen[k])return;
+   if(/^(title|prompt|steps|answer|note|questions|n)$/i.test(k))return;
+   seen[k]=1;out.push(k);
+  });
+  return out.join('\n').slice(0,4000);
+ }
+
  function parse(txt){
-  var t=String(txt||'').replace(/^```(json)?/i,'').replace(/```$/,'').trim();
+  var t=String(txt||'').replace(/```[a-zA-Z]*/g,'').replace(/```/g,'').trim();
   var a=t.indexOf('{'),b=t.lastIndexOf('}');
   if(a>=0&&b>a)t=t.slice(a,b+1);
-  try{return JSON.parse(t)}catch(_){}
-  var cut=t.lastIndexOf('"}');
-  if(cut>0){
-   for(var k=cut;k>0;k=t.lastIndexOf('"}',k-1)){
-    try{return JSON.parse(t.slice(0,k+2)+']}')}catch(_){}
-    if(k<10)break;
-   }
+  var tries=[t,t.replace(/,\s*([}\]])/g,'$1')];
+  for(var i=0;i<tries.length;i++){
+   try{var d=JSON.parse(tries[i]);return tidy(d)}catch(_){}
+  }
+  /* ورقة اتقطعت: بنقفل آخر سؤال كامل ونقفل معاه */
+  var cut=t.lastIndexOf('}');
+  while(cut>0){
+   var head=t.slice(0,cut+1);
+   var fixed=(head.match(/\{/g)||[]).length;
+   var closes=(head.match(/\}/g)||[]).length;
+   var pad='';
+   for(var c=0;c<fixed-closes;c++)pad+='}';
+   try{return tidy(JSON.parse(head.replace(/,\s*$/,'')+pad))}catch(_){}
+   cut=t.lastIndexOf('}',cut-1);
+   if(cut<20)break;
   }
   return null;
+ }
+ /* الشكل النهائي واحد مهما كان اللي رجع: {title, questions:[{n,prompt,steps,answer,note}]} */
+ function tidy(d){
+  if(!d||typeof d!=='object')return null;
+  var qs=Array.isArray(d.questions)?d.questions:(Array.isArray(d)?d:(d.question?[d]:null));
+  if(!qs&&Array.isArray(d.items))qs=d.items;
+  if(!qs)return null;
+  var out=[];
+  qs.forEach(function(q,i){
+   if(!q||typeof q!=='object')return;
+   var steps=Array.isArray(q.steps)?q.steps:(typeof q.steps==='string'?[q.steps]:[]);
+   out.push({n:q.n||i+1,prompt:String(q.prompt||q.question||''),steps:steps.map(String),answer:String(q.answer||''),note:String(q.note||'')});
+  });
+  return out.length?{title:String(d.title||''),questions:out}:null;
  }
 
  function render(d,raw){
@@ -11309,9 +11392,14 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   out.replaceChildren();
   var qs=(d&&Array.isArray(d.questions))?d.questions:[];
   if(!qs.length){
-   var pre=document.createElement('div');pre.className='sq';
-   pre.textContent=String(raw||'').slice(0,4000);
-   out.appendChild(pre);return;
+   /* مفيش بنية: بنعرض نص مقروء سطر سطر، من غير أقواس ولا أسماء حقول ولا LaTeX */
+   var box=document.createElement('div');box.className='sq';
+   String(readable(raw)).split(/\n+/).forEach(function(line){
+    var t=String(line||'').trim();if(!t)return;
+    var p=document.createElement('p');p.className='sqp';p.dir='auto';p.style.fontWeight='600';setMath(p,'',t);box.appendChild(p);
+   });
+   if(!box.childNodes.length){var p2=document.createElement('p');p2.className='sqp';p2.textContent=L('الرد ما اتقراش. جرّب صورة أوضح.','The answer could not be read. Try a clearer photo.');box.appendChild(p2)}
+   out.appendChild(box);return;
   }
   qs.forEach(function(q,i){
    var c=document.createElement('div');c.className='sq';
@@ -11320,19 +11408,19 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    c.appendChild(n);
    /* كل نص بيتكتب باتجاهه هو: الخطوة الإنجليزية بتفضل إنجليزي LTR جوه صفحة
       عربية، والعربي بيفضل RTL — نفس قاعدة التطبيق إن لغة المحتوى هي اللي تحكم */
-   if(q.prompt){var p=document.createElement('p');p.className='sqp';p.dir='auto';p.textContent=String(q.prompt);c.appendChild(p)}
+   if(q.prompt){var p=document.createElement('p');p.className='sqp';p.dir='auto';setMath(p,'',q.prompt);c.appendChild(p)}
    var steps=Array.isArray(q.steps)?q.steps:[];
    if(steps.length){
     var ol=document.createElement('ol');ol.dir='auto';
-    steps.forEach(function(x){var li=document.createElement('li');li.dir='auto';li.textContent=String(x);ol.appendChild(li)});
+    steps.forEach(function(x){var li=document.createElement('li');li.dir='auto';setMath(li,'',x);ol.appendChild(li)});
     c.appendChild(ol);
    }
    if(q.answer){
     var an=document.createElement('div');an.className='sqa';an.dir='auto';
-    an.textContent=L('الإجابة: ','Answer: ')+String(q.answer);
+    setMath(an,L('الإجابة: ','Answer: '),q.answer);
     c.appendChild(an);
    }
-   if(q.note){var nn=document.createElement('div');nn.className='sqn2';nn.textContent=String(q.note);c.appendChild(nn)}
+   if(q.note){var nn=document.createElement('div');nn.className='sqn2';nn.dir='auto';setMath(nn,'',q.note);c.appendChild(nn)}
    out.appendChild(c);
   });
   if(d&&d.title){say(String(d.title),'ok')}
