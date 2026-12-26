@@ -139,6 +139,40 @@ async function callAnthropic(apiKey, prompt, maxTokens, userKey) {
   return { status: 200, body: normalise(text, d.stop_reason === 'max_tokens' ? 'max_tokens' : 'end_turn', 'anthropic', ANTHROPIC_MODEL), retryable: false };
 }
 
+const SOLVE_USER_DAY = 15;
+const SOLVE_GUEST_DAY = 5;
+
+async function solveGate(req, body) {
+  let id = '';
+  try {
+    const who = String((body && body.who) || '');
+    if (who) {
+      const uid = await auth.whoValid(who);
+      if (uid) id = 'u:' + String(uid).slice(0, 64);
+    }
+  } catch (e) { /* an unreadable token is simply not an identity */ }
+  if (!id) {
+    const dev = String((body && body.dev) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    id = dev ? 'd:' + dev : 'ip:' + (function () { try { return clientIp(req); } catch (e) { return 'unknown'; } })();
+  }
+  const limit = id.slice(0, 2) === 'u:' ? SOLVE_USER_DAY : SOLVE_GUEST_DAY;
+  const day = new Date().toISOString().slice(0, 10);
+  const key = 'xtra:solve:' + day + ':' + id;
+  try {
+    const { redisCommand } = require('../lib/pi-core');
+    const inc = await redisCommand(['INCR', key]);
+    const n = inc && inc.data ? Number(inc.data.result) || 0 : 0;
+    if (n === 1) await redisCommand(['EXPIRE', key, String(60 * 60 * 30)]);
+    if (n > limit) {
+      return {
+        ok: false,
+        message: 'وصلت لحد الحلول النهاردة (' + limit + ' حل في اليوم). الحد بيتجدّد بكرة، ولو محتاج أكتر سجّل دخول بحسابك.',
+      };
+    }
+  } catch (e) { /* a store hiccup must not stop a student in the middle of a problem */ }
+  return { ok: true };
+}
+
 module.exports = async function handler(req, res) {
   /* /api/tts is rewritten to this function (see vercel.json): reading aloud is
      audio, not a model call, so it leaves here at once */
@@ -258,6 +292,15 @@ module.exports = async function handler(req, res) {
   }
   if (prompt.length > MAX_PROMPT_CHARS) {
     return send(res, 413, { error: { message: 'المحتوى أطول من الحد المسموح. قسّمه وأعد المحاولة.' } });
+  }
+
+  /* A daily cap on solutions, per student. The solve mode sends a whole photo of
+     a paper, so it is the most expensive call the app makes; one person must not
+     be able to spend the shared free quota. A signed-in Pioneer gets more than a
+     guest, and the refusal is a plain sentence, never a silent failure. */
+  if (String(body.kind || '') === 'solve') {
+    const gate = await solveGate(req, body);
+    if (!gate.ok) return send(res, 429, { error: { message: gate.message } });
   }
 
   const asked = Number(body.max_tokens);

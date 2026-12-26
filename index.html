@@ -11109,6 +11109,253 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 
 
 
+
+<script>
+/* ---------- حل مسألة أو ورقة امتحان ----------
+   صورة من الكاميرا أو من الجهاز، أو نص مكتوب، وأي مادة أو أي ناحية من الحياة.
+   الخطوات الأول، والإجابة النهائية بعدها واضحة، وورقة الامتحان بتتحل سؤالًا
+   بسؤال بنفس ترقيمها. الصورة بتتصغّر على الجهاز قبل ما تتبعت، وبتتبعت للقراءة
+   بس — مش بتتحفظ عندنا. */
+(function(){
+ var L=function(ar,en){try{return (typeof PT==='function')?PT(ar,en):ar}catch(_){return ar}};
+ var $=function(id){return document.getElementById(id)};
+ var SOLVE={busy:false,img:null,mime:'',last:null};
+
+ var st=document.createElement('style');
+ st.textContent=
+ '#solveCard{margin-top:14px}'+
+ '#solveSheet{position:fixed;inset:0;z-index:126;background:rgba(12,10,24,.9);display:flex;align-items:center;justify-content:center;padding:10px}'+
+ '#solveSheet[hidden]{display:none!important}'+
+ '#solveSheet .sbox{width:100%;max-width:560px;max-height:94vh;overflow:auto;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}'+
+ '#solveSheet h3{margin:0 0 6px;font-size:17px}'+
+ '#solveSheet .shint{font-size:12.5px;line-height:1.7;color:var(--mute);margin:0 0 10px}'+
+ '.srow{display:flex;gap:8px;margin:8px 0}'+
+ '.srow .btn{flex:1}'+
+ '#solvePrev{width:100%;height:auto;border-radius:12px;margin:8px 0;display:none;max-height:42vh;object-fit:contain;background:var(--bg2)}'+
+ '#solveText{width:100%;min-height:74px;font:inherit;font-size:14px;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}'+
+ '#solveOut{margin-top:10px}'+
+ '.sq{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin:0 0 10px;background:var(--card)}'+
+ '.sq .sqn{font-size:12px;font-weight:800;color:var(--brand);margin-bottom:4px}'+
+ '.sq .sqp{font-size:13px;font-weight:700;line-height:1.7;margin:0 0 6px;color:var(--ink2)}'+
+ '.sq ol{margin:0;padding-inline-start:20px}'+
+ '.sq ol li{font-size:13.5px;line-height:1.85;margin:0 0 5px}'+
+ '.sq .sqa{margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--brand-soft);color:var(--ink);font-weight:800;font-size:14px;line-height:1.7}'+
+ '.sq .sqn2{font-size:12px;font-weight:600;color:#a15c00;margin-top:6px}'+
+ '.smsg{font-size:13px;line-height:1.7;margin:8px 0 0;min-height:1.1em}'+
+ '.smsg.ok{color:#0f8a5f}.smsg.bad{color:#c2334d}';
+ document.head.appendChild(st);
+
+ function card(){
+  var host=document.getElementById('up');
+  if(!host||document.getElementById('solveCard'))return;
+  var c=document.createElement('div');
+  c.className='card';c.id='solveCard';
+  var e=document.createElement('span');e.className='eyebrow';e.textContent=L('حل','Solve');
+  var h2=document.createElement('h2');h2.textContent=L('حل مسألة أو ورقة امتحان','Solve a problem or an exam paper');
+  var p=document.createElement('p');p.className='small';p.style.margin='0 0 10px';
+  p.textContent=L('صوّر المسألة أو ورقة الامتحان — عربي أو إنجليزي، مطبوع أو بخط اليد — والتطبيق يحلها لك خطوة بخطوة، والإجابة النهائية واضحة في الآخر. أي مادة، وأي حاجة.',
+                  'Photograph the problem or the whole paper — Arabic or English, printed or handwritten — and the app solves it step by step, with the final answer marked at the end. Any subject, anything.');
+  var b=document.createElement('button');b.type='button';b.className='btn wide';
+  b.textContent=L('صوّر المسألة أو اختار صورة','Photograph it or choose an image');
+  b.onclick=open;
+  c.appendChild(e);c.appendChild(h2);c.appendChild(p);c.appendChild(b);
+  var first=host.firstElementChild;
+  if(first&&first.parentNode===host)host.insertBefore(c,first.nextSibling);else host.appendChild(c);
+ }
+
+ function sheet(){
+  if($('solveSheet'))return;
+  var w=document.createElement('div');w.id='solveSheet';w.hidden=true;
+  var box=document.createElement('div');box.className='sbox';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+  var h3=document.createElement('h3');h3.textContent=L('حل مسألة أو ورقة امتحان','Solve a problem or an exam paper');
+  var hint=document.createElement('p');hint.className='shint';
+  hint.textContent=L('اختار صورة واضحة للصفحة كلها. لو الورقة طويلة، صوّرها من فوق في صورة واحدة — التطبيق بيقرأ الخط اليدوي والمطبوع.',
+                     'Choose a clear photo of the whole page. If the paper is long, shoot it from above in one picture — the app reads handwriting and print.');
+  var prev=document.createElement('img');prev.id='solvePrev';prev.alt='';
+  var row=document.createElement('div');row.className='srow';
+  function picker(label,capture){
+   var d=document.createElement('div');d.className='btn ghost';d.setAttribute('role','button');d.tabIndex=0;
+   d.textContent=label;
+   var inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.className='vhidden';
+   if(capture)inp.setAttribute('capture','environment');
+   inp.onchange=function(){var f=inp.files&&inp.files[0];inp.value='';if(f)take(f)};
+   d.onclick=function(){try{inp.click()}catch(_){}};
+   d.appendChild(inp);
+   return d;
+  }
+  row.appendChild(picker(L('صوّر','Camera'),true));
+  row.appendChild(picker(L('اختار صورة','Choose an image'),false));
+  var ta=document.createElement('textarea');ta.id='solveText';ta.placeholder=L('أو اكتب المسألة أو السؤال هنا','Or type the problem or question here');
+  var go=document.createElement('button');go.type='button';go.className='btn wide';go.id='solveGo';
+  go.textContent=L('احللها','Solve it');
+  go.onclick=function(){run(false)};
+  var msg=document.createElement('div');msg.className='smsg';msg.id='solveMsg';msg.setAttribute('role','status');
+  var out=document.createElement('div');out.id='solveOut';
+  var close=document.createElement('button');close.type='button';close.className='btn ghost wide';close.style.marginTop='10px';
+  close.textContent=L('إغلاق','Close');
+  close.onclick=function(){w.hidden=true};
+  w.onclick=function(e){if(e.target===w)w.hidden=true};
+  box.appendChild(h3);box.appendChild(hint);box.appendChild(prev);box.appendChild(row);box.appendChild(ta);box.appendChild(go);box.appendChild(msg);box.appendChild(out);box.appendChild(close);
+  w.appendChild(box);document.body.appendChild(w);
+ }
+ function open(){sheet();$('solveSheet').hidden=false;try{$('solveSheet').scrollTop=0}catch(_){}}
+
+ function say(t,kind){var m=$('solveMsg');if(!m)return;m.textContent=t||'';m.className='smsg'+(kind?' '+kind:'')}
+
+ function shrink(file){
+  return new Promise(function(res){
+   try{
+    var fr=new FileReader();
+    fr.onload=function(){
+     var img=new Image();
+     img.onload=function(){
+      try{
+       var max=1500,w=img.naturalWidth,h=img.naturalHeight;
+       if(Math.max(w,h)>max){var k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+       var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+       cv.getContext('2d').drawImage(img,0,0,w,h);
+       var url=cv.toDataURL('image/jpeg',0.82);
+       res({url:url,mime:'image/jpeg',b64:String(url.split(',')[1]||'')});
+      }catch(_){var u=String(fr.result||'');res({url:u,mime:file.type||'image/jpeg',b64:String(u.split(',')[1]||'')})}
+     };
+     img.onerror=function(){res(null)};
+     img.src=String(fr.result||'');
+    };
+    fr.onerror=function(){res(null)};
+    fr.readAsDataURL(file);
+   }catch(_){res(null)}
+  });
+ }
+ async function take(file){
+  say(L('بنجهّز الصورة…','Preparing the image…'));
+  var s=await shrink(file);
+  if(!s||!s.b64){say(L('مش قادر أقرا الصورة دي. جرّب صورة تانية.','I could not read that image. Try another one.'),'bad');return}
+  SOLVE.img=s.b64;SOLVE.mime=s.mime;
+  var p=$('solvePrev');if(p){p.src=s.url;p.style.display='block'}
+  say(L('الصورة جاهزة — دوس «احللها».','The image is ready — press “Solve it”.'),'ok');
+ }
+
+ function prompt(cont){
+  var base=[
+   'أنت معلّم خبير بيحل أي مسألة أو ورقة امتحان في أي مادة أو أي ناحية من الحياة.',
+   'اقرأ ما في الصورة بدقة: عربي مطبوع أو مكتوب بخط اليد، إنجليزي، أرقام، معادلات، جداول، رسومات.',
+   'لو كانت ورقة امتحان فيها أسئلة مرقّمة، حل كل سؤال على حدة بنفس ترتيبه ورقمه.',
+   'لكل سؤال: خطوات الحل واحدة واحدة في steps، ثم الإجابة النهائية في answer.',
+   'اكتب الشرح بلغة السؤال نفسه (عربي إن كان عربيًا)، وبأسلوب واضح لطالب.',
+   'لو سؤال ناقص أو الصورة غير واضحة، اكتب ذلك في note بدل تخمين إجابة.',
+   'أعد JSON فقط، بلا أي كلام قبله أو بعده:',
+   '{"title":"","questions":[{"n":1,"prompt":"نص السؤال","steps":["خطوة"],"answer":"","note":""}]}'
+  ];
+  if(cont&&SOLVE.last&&SOLVE.last.questions&&SOLVE.last.questions.length){
+   base.splice(1,0,'دي بقية ورقة بدأت قبل كده. كمّل من السؤال رقم '+(SOLVE.last.questions.length+1)+' وبعده، بنفس الشكل، من غير ما تعيد اللي اتحل.');
+  }
+  var typed=String(($('solveText')||{}).value||'').trim();
+  if(typed)base.push('المسألة أو السؤال المكتوب:\n'+typed);
+  return base.join('\n');
+ }
+
+ function parse(txt){
+  var t=String(txt||'').replace(/^```(json)?/i,'').replace(/```$/,'').trim();
+  var a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a)t=t.slice(a,b+1);
+  try{return JSON.parse(t)}catch(_){}
+  var cut=t.lastIndexOf('"}');
+  if(cut>0){
+   for(var k=cut;k>0;k=t.lastIndexOf('"}',k-1)){
+    try{return JSON.parse(t.slice(0,k+2)+']}')}catch(_){}
+    if(k<10)break;
+   }
+  }
+  return null;
+ }
+
+ function render(d,raw){
+  var out=$('solveOut');if(!out)return;
+  out.replaceChildren();
+  var qs=(d&&Array.isArray(d.questions))?d.questions:[];
+  if(!qs.length){
+   var pre=document.createElement('div');pre.className='sq';
+   pre.textContent=String(raw||'').slice(0,4000);
+   out.appendChild(pre);return;
+  }
+  qs.forEach(function(q,i){
+   var c=document.createElement('div');c.className='sq';
+   var n=document.createElement('div');n.className='sqn';
+   n.textContent=(qs.length>1?L('سؤال ','Question ')+String(q.n||i+1):L('المسألة','The problem'));
+   c.appendChild(n);
+   if(q.prompt){var p=document.createElement('p');p.className='sqp';p.textContent=String(q.prompt);c.appendChild(p)}
+   var steps=Array.isArray(q.steps)?q.steps:[];
+   if(steps.length){
+    var ol=document.createElement('ol');
+    steps.forEach(function(x){var li=document.createElement('li');li.textContent=String(x);ol.appendChild(li)});
+    c.appendChild(ol);
+   }
+   if(q.answer){
+    var an=document.createElement('div');an.className='sqa';
+    an.textContent=L('الإجابة: ','Answer: ')+String(q.answer);
+    c.appendChild(an);
+   }
+   if(q.note){var nn=document.createElement('div');nn.className='sqn2';nn.textContent=String(q.note);c.appendChild(nn)}
+   out.appendChild(c);
+  });
+  if(d&&d.title){say(String(d.title),'ok')}
+ }
+
+ async function run(cont){
+  if(SOLVE.busy)return;
+  var typed=String(($('solveText')||{}).value||'').trim();
+  if(!SOLVE.img&&!typed){say(L('صوّر المسألة أو اكتبها الأول.','Photograph the problem or type it first.'),'bad');return}
+  if(cont&&!SOLVE.img){say(L('الاستكمال محتاج نفس الصورة. صوّرها تاني.','Continuing needs the same image. Take it again.'),'bad');return}
+  SOLVE.busy=true;
+  var go=$('solveGo');var label=L('احللها','Solve it');
+  var t0=Date.now();
+  if(go){go.disabled=true;go.textContent=L('بحل… 0ث','Solving… 0s')}
+  var tick=setInterval(function(){
+   if(go)go.textContent=L('بحل… ','Solving… ')+Math.round((Date.now()-t0)/1000)+L('ث','s');
+  },500);
+  say(L('بقرا الصفحة وبحل خطوة بخطوة…','Reading the page and solving it step by step…'));
+  try{
+   var body={prompt:prompt(cont),max_tokens:8000,kind:'solve',who:(function(){try{return whoTok()}catch(_){return ''}})(),dev:(function(){try{var d=localStorage.getItem('xs_dev');if(!d){d='d'+Math.random().toString(36).slice(2,12);localStorage.setItem('xs_dev',d)}return d}catch(_){return ''}})()};
+   if(SOLVE.img)body.image={mime:SOLVE.mime,data:SOLVE.img};
+   var r=await fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+   var j={};try{j=await r.json()}catch(_){}
+   if(!r.ok){
+    var m=(j&&j.error&&j.error.message)||L('مش قادر أحل دلوقتي. جرّب تاني.','I could not solve it now. Try again.');
+    say(m,'bad');return;
+   }
+   var txt='';
+   try{txt=(j.content&&j.content[0]&&j.content[0].text)||''}catch(_){}
+   if(!txt){say(L('الرد وصل فاضي. جرّب تاني.','The answer came back empty. Try again.'),'bad');return}
+   var d=parse(txt);
+   SOLVE.last=d||null;
+   render(d,txt);
+   var truncated=(j.stop_reason==='max_tokens')||!d;
+   if(truncated&&SOLVE.img){
+    var more=document.createElement('button');
+    more.type='button';more.className='btn wide';more.style.marginTop='8px';
+    more.textContent=L('الورقة طويلة — كمّل باقي الأسئلة','The paper is long — continue the remaining questions');
+    more.onclick=function(){more.remove();run(true)};
+    $('solveOut').appendChild(more);
+    say(L('دي اللي قدرت أكمله. دوس الزرار تحت لباقي الأسئلة.','This is as far as it got. Press the button below for the rest.'),'');
+   }else{
+    say(L('خلصت — راجع الخطوات والإجابة تحت.','Done — check the steps and the answer below.'),'ok');
+   }
+  }catch(e){
+   say(L('الاتصال اتقطع. جرّب تاني.','The connection dropped. Try again.'),'bad');
+  }finally{
+   clearInterval(tick);
+   if(go){go.disabled=false;go.textContent=label}
+   SOLVE.busy=false;
+  }
+ }
+
+ function boot(){try{card()}catch(_){}try{sheet()}catch(_){}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ setTimeout(boot,1200);setTimeout(boot,3000);
+ window.__solveOpen=open;
+})();
+</script>
+
 </body>
 </html>
 
