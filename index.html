@@ -7474,6 +7474,15 @@ function wipeWork(){
   skip.onclick=function(){ goalSkip(); box.remove() };
   var out=document.getElementById('sumOut');
   if(out&&out.parentNode===host)host.insertBefore(box,out); else host.appendChild(box);
+  /* البطاقة بتوصل تحت الشريط اللاصق زي بطاقة الحساب: بتزحزح نفسها لتحته عشان
+     عنوانها ما يبانش مخفي */
+  try{
+   var r=box.getBoundingClientRect();
+   var bar=document.getElementById('savedBar');
+   var navh=(document.querySelector('#nav')||{offsetHeight:0}).offsetHeight||0;
+   var limit=navh+(bar?bar.offsetHeight:0)+16;
+   if(r.top<limit)window.scrollBy(0,r.top-limit);
+  }catch(_){}
  }
 
  /* the summary is drawn more than once (first build, restore, language switch), so
