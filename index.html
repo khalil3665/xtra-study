@@ -141,7 +141,7 @@ nav.steps button:not(.on):hover{background:var(--brand-soft);color:var(--brand)}
 
 /* ---------- inputs ---------- */
 label.fld{font-size:13px;font-weight:700;color:var(--mute);display:block;margin:14px 0 6px}
-input[type=number],input[type=password],input[type=text],input[type=email],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;width:100%;transition:.18s}
+input[type=number],input[type=password],input[type=text],input[type=email],input[type=date],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;width:100%;transition:.18s}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 14%,transparent);background:var(--card)}
 textarea{resize:vertical;min-height:92px}
 .num{width:88px;text-align:center;font-weight:700}
@@ -2618,6 +2618,7 @@ function show(t){
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
   if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
   if(t==='sum'&&window.__paintWorkOffer)window.__paintWorkOffer();
+  if(t==='sum'&&window.__paintGoalAsk)window.__paintGoalAsk();
   if(t==='sum'||t==='mentor')paintDay();
  }catch(_){}
  /* the page has a hero above the screens, so "go to the top" is not "go to your
@@ -5730,7 +5731,10 @@ async function openMentorView(id){
    :'المرشد شايف أول '+num(M.usedParts)+' من '+num(M.total)+' أجزاء من المنهج.'):'';
  if(id==='chat'){chatUI(M,note);return true}
  if(id==='plan'){
-  const d=h('input',{type:'number',class:'num',value:'7',min:'1',max:'60'});
+  /* لو الطالب مسجّل تاريخ امتحان، الخطة بتبدأ بعدد الأيام اللي فاضلة فعلًا */
+  let daysDefault=7;
+  try{ const gd=(window.__goal&&window.__goal.days)?window.__goal.days():null; if(gd!=null&&gd>0)daysDefault=Math.max(1,Math.min(30,gd)) }catch(_){}
+  const d=h('input',{type:'number',class:'num',value:String(daysDefault),min:'1',max:'60'});
   const hr=h('input',{type:'number',class:'num',value:'2',min:'1',max:'12'});
   /* the plan starts from what he actually got wrong on this document, not from a
      generic template that would fit any file */
@@ -5842,7 +5846,7 @@ function chatUI(M,note){
   try{
    const secs=((summary&&summary.sections)||[]).map(x=>String(x.heading||'')).filter(Boolean);
    const secList=secs.length?('\n\nأقسام ملخص الطالب:\n- '+secs.join('\n- ')):'';
-   const a=await modelText('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
+   const a=await modelText('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+((window.__goal&&window.__goal.hint)?window.__goal.hint():'')+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
    /* the app only shows a section name that really exists in his own summary, so a
       citation can never be something the model made up */
    let said='',body=a;
@@ -6499,6 +6503,68 @@ function isDesktopBuild(){
  }catch(_){ return false }
 }
 const PI_ONLY=!isDesktopBuild();
+
+/* ---------- المادة والامتحان: حاجة واحدة التطبيق يعرفها عن اللي جاي ----------
+   بتتسأل مرة واحدة بعد أول ملخص، وبتتحفظ على الجهاز (مفيش أي حاجة جديدة بتتبعت
+   للخادم)، وبتتغيّر من الإعدادات في أي وقت. وبتتستخدم في تلات حتت بس، كل واحدة
+   بتتغيّر فعلاً بسببها: خطة المذاكرة بتتقسم على الأيام الباقية، ومراجعة اليوم
+   بتقدّم مادة الامتحان، وطلب المرشد بيعرف المادة والوقت الفاضل.
+   ولو الطالب ما حددهاش، كل حاجة شغالة زي ما هي بالظبط. */
+var GOAL_KEY='xs_goal', GOAL_SKIP='xs_goal_off';
+function goalGet(){
+ try{
+  var raw=localStorage.getItem(GOAL_KEY); if(!raw)return null;
+  var g=JSON.parse(raw); if(!g||typeof g!=='object')return null;
+  var subject=String(g.subject||'').replace(/\s+/g,' ').trim().slice(0,80);
+  var date=String(g.date||'').slice(0,10);
+  if(!subject&&!date)return null;
+  return {subject:subject,date:/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'',at:+g.at||0};
+ }catch(_){ return null }
+}
+function goalSet(g){
+ try{
+  localStorage.setItem(GOAL_KEY,JSON.stringify({subject:String((g&&g.subject)||'').replace(/\s+/g,' ').trim().slice(0,80),date:String((g&&g.date)||'').slice(0,10),at:Date.now()}));
+  localStorage.removeItem(GOAL_SKIP);
+ }catch(_){}
+}
+function goalClear(){ try{ localStorage.removeItem(GOAL_KEY) }catch(_){} }
+function goalSkipped(){ try{ return localStorage.getItem(GOAL_SKIP)==='1' }catch(_){ return false } }
+function goalSkip(){ try{ localStorage.setItem(GOAL_SKIP,'1') }catch(_){} }
+function goalDays(){
+ var g=goalGet(); if(!g||!g.date)return null;
+ var d=new Date(g.date+'T00:00:00'); if(isNaN(d.getTime()))return null;
+ var t=new Date(); t.setHours(0,0,0,0);
+ return Math.round((d.getTime()-t.getTime())/86400000);
+}
+function goalDateText(g){
+ try{ return new Intl.DateTimeFormat((typeof LANG!=='undefined'&&LANG==='en')?'en-GB':'ar-EG',{day:'numeric',month:'long'}).format(new Date(g.date+'T00:00:00')) }catch(_){ return g.date }
+}
+/* سطر واحد للطالب، بيتقال في المكان اللي بيخصه */
+function goalLine(){
+ var g=goalGet(); if(!g)return '';
+ var n=goalDays();
+ if(g.subject&&n!=null){
+  if(n>1)return T('امتحان '+g.subject+' بعد '+n+' يوم ('+goalDateText(g)+').','Your '+g.subject+' exam is in '+n+' days ('+goalDateText(g)+').');
+  if(n===1)return T('امتحان '+g.subject+' بكرة ('+goalDateText(g)+').','Your '+g.subject+' exam is tomorrow ('+goalDateText(g)+').');
+  if(n===0)return T('امتحان '+g.subject+' النهاردة.','Your '+g.subject+' exam is today.');
+  return T('تاريخ امتحان '+g.subject+' فات ('+goalDateText(g)+') — حدّثه من الإعدادات.','The '+g.subject+' exam date has passed ('+goalDateText(g)+') — update it in settings.');
+ }
+ if(g.subject)return T('بتراجع '+g.subject+'، ومن غير تاريخ امتحان.','You are working on '+g.subject+', with no exam date set.');
+ return T('امتحانك '+goalDateText(g)+'، ومن غير اسم مادة.','Your exam is on '+goalDateText(g)+', with no subject set.');
+}
+/* سطر للطلبات: بيتبعت للموديل، فبيقول الحقيقة وبس */
+function goalHint(){
+ var g=goalGet(); if(!g)return '';
+ var n=goalDays(), parts=[];
+ if(g.subject)parts.push('الطالب بيذاكر: '+g.subject+'.');
+ if(g.date){
+  if(n>0)parts.push('امتحانه في '+goalDateText(g)+'، أي بعد '+n+' يوم من النهاردة؛ وزّع الشغل على الأيام الباقية وخلي آخر يوم قبل الامتحان مراجعة سريعة.');
+  else if(n===0)parts.push('امتحانه النهاردة ('+goalDateText(g)+')؛ ركّز على أهم النقاط وأقصر طريق.');
+  else parts.push('تاريخ امتحانه اللي سجّله فات ('+goalDateText(g)+')؛ متبنيش على وقت معيّن.');
+ }
+ return parts.length?('\n'+parts.join(' ')):'';
+}
+window.__goal={get:goalGet,set:goalSet,clear:goalClear,days:goalDays,line:goalLine,hint:goalHint,skipped:goalSkipped,skip:goalSkip};
 const PRINT_HINT=PI_UA
  ?'قد لا تفتح الطباعة داخل متصفح Pi. إذا لم يعمل زر الطباعة كما ينبغي، استخدم «تنزيل» واختر PDF.'
  :'يفتح زر الطباعة معاينة الطباعة في المتصفح. إن لم يعمل عندك، استخدم «تنزيل» واختر PDF.';
@@ -7368,11 +7434,54 @@ function wipeWork(){
    if(r.top<limit)window.scrollBy(0,r.top-limit);
   }catch(_){}
  }
+ /* السؤال الواحد بعد أول ملخص: المادة وامتى الامتحان. مش استمارة: خانتين
+    وزرين، ولو قال «مش دلوقتي» ما بيتسألش تاني تلقائيًا (يفضل يقدر يحددها من
+    الإعدادات). ولو ساب التاريخ فاضي، الخطة والمراجعة بتشتغل من غير تاريخ. */
+ function paintGoalAsk(){
+  var host=document.getElementById('sum');
+  if(!host)return;
+  var card=document.getElementById('goalAsk');
+  var wanted=false;
+  try{ wanted=!!(summary&&summary.sections&&summary.sections.length)&&!goalGet()&&!goalSkipped() }catch(_){ wanted=false }
+  if(!wanted){ if(card)card.remove(); return }
+  if(card)return;
+  var subj=h('input',{type:'text',class:'goal-in',maxlength:'80',placeholder:T('مثال: الاقتصاد','For example: Economics')});
+  try{ if(summary&&summary.title&&!subj.value)subj.value=String(summary.title).slice(0,80) }catch(_){}
+  var date=h('input',{type:'date',class:'goal-in'});
+  var msg=h('div',{class:'small'});
+  var save=h('button',{class:'btn',type:'button'},T('احفظ','Save'));
+  var skip=h('button',{class:'btn ghost',type:'button'},T('مش دلوقتي','Not now'));
+  var box=h('div',{class:'card',id:'goalAsk'},
+   h('div',{class:'nd-top'},h('h2',null,T('مادة الامتحان؟','Which subject, and when is the exam?'))),
+   h('p',null,T('اكتب المادة وامتى الامتحان، وأنا هظبط الخطة والمراجعة على قد الوقت اللي فاضل. لو مش عارف التاريخ، سيبه فاضي.',
+                'Tell me the subject and when the exam is, and the plan and the review will pace themselves against the days left. Leave the date empty if you do not know it yet.')),
+   h('div',{class:'row'},
+    h('div',{},h('label',{class:'fld'},T('المادة','Subject')),subj),
+    h('div',{},h('label',{class:'fld'},T('تاريخ الامتحان (اختياري)','Exam date (optional)')),date)),
+   msg,
+   h('div',{class:'nd-acts'},save,skip));
+  save.onclick=function(){
+   var sv=String(subj.value||'').trim(), dv=String(date.value||'').trim();
+   if(!sv&&!dv){ msg.textContent=T('اكتب المادة، أو التاريخ، أو اضغط «مش دلوقتي».','Write the subject, or the date, or press “Not now”.'); try{subj.focus()}catch(_){} return }
+   goalSet({subject:sv,date:dv});
+   /* بيقول له إنه اتسجّل، وبيفضل يقدر يغيّره من هنا أو من الإعدادات */
+   card.replaceChildren(
+    h('div',{class:'nd-top'},h('h2',null,T('تمام، سجّلته.','Saved.'))),
+    h('p',null,goalLine()),
+    h('div',{class:'nd-acts'},h('button',{class:'btn ghost',type:'button',onclick:function(){card.remove()}},T('تم','Done'))));
+   try{ if(window.__goalPainted)window.__goalPainted() }catch(_){}
+  };
+  skip.onclick=function(){ goalSkip(); card.remove() };
+  var out=document.getElementById('sumOut');
+  if(out&&out.parentNode===host)host.insertBefore(box,out); else host.appendChild(box);
+ }
+
  /* the summary is drawn more than once (first build, restore, language switch), so
     the offer follows the drawing instead of guessing when it is safe to appear */
  try{
   var __so=document.getElementById('sumOut');
-  if(__so&&window.MutationObserver)new MutationObserver(function(){try{paintWorkOffer()}catch(_){}}).observe(__so,{childList:true});
+  if(__so&&window.MutationObserver)new MutationObserver(function(){try{paintWorkOffer()}catch(_){};try{paintGoalAsk()}catch(_){}}).observe(__so,{childList:true});
+  try{ window.__paintGoalAsk=paintGoalAsk }catch(_){}
  }catch(_){}
 
  function reason(status){
@@ -9424,7 +9533,54 @@ window.XSCode=function(code,after){
   pw.onclick=openPassword;rc.onclick=openRecovery;
   return box;
  }
+ /* المادة والامتحان في الإعدادات: نفس الحاجة اللي اتسألت مرة، ظاهرة وقابلة
+    للتغيير في أي وقت — وبتفضل هنا حتى لو ما ردّش على السؤال. */
+ function goalBlock(){
+  var lvl=document.getElementById('lvl');
+  if(!lvl)return null;
+  var card=lvl.closest?lvl.closest('.card'):null;
+  if(!card)return null;
+  var box=document.getElementById('xsGoal');
+  if(!box){
+   box=document.createElement('div'); box.id='xsGoal'; box.className='secblock';
+   var sup=card.querySelector('.sup');
+   if(sup&&sup.parentNode===card)card.insertBefore(box,sup);else card.appendChild(box);
+  }
+  return box;
+ }
+ function paintGoal(){
+  var box=goalBlock(); if(!box)return;
+  var g=goalGet();
+  var t=document.createElement('b'); t.textContent=T('المادة والامتحان','Subject and exam');
+  var sub=document.createElement('p'); sub.className='small'; sub.style.margin='4px 0 0';
+  sub.textContent=g?goalLine():T('مش محدد. حدده وأنا هظبط الخطة والمراجعة على قد الوقت اللي فاضل.','Not set. Set it and the plan and the review will pace themselves against the days left.');
+  var row=document.createElement('div'); row.className='row'; row.style.marginTop='10px';
+  var si=document.createElement('input'); si.type='text'; si.className='goal-in'; si.maxLength=80; si.placeholder=T('المادة','Subject'); si.value=g?g.subject:'';
+  var di=document.createElement('input'); di.type='date'; di.className='goal-in'; di.value=g?g.date:'';
+  var msg=document.createElement('div'); msg.className='small';
+  var save=document.createElement('button'); save.type='button'; save.className='btn'; save.textContent=T('احفظ','Save');
+  save.onclick=function(){
+   var sv=String(si.value||'').trim(), dv=String(di.value||'').trim();
+   if(!sv&&!dv){ msg.textContent=T('اكتب المادة أو التاريخ.','Write the subject or the date.'); try{si.focus()}catch(_){} return }
+   goalSet({subject:sv,date:dv});
+   paintGoal();
+   try{ if(window.__goalPainted)window.__goalPainted() }catch(_){}
+  };
+  row.appendChild(si); row.appendChild(di);
+  var acts=document.createElement('div'); acts.className='nd-acts'; acts.appendChild(save);
+  if(g){
+   var clr=document.createElement('button'); clr.type='button'; clr.className='btn ghost'; clr.textContent=T('مسح','Clear');
+   clr.onclick=function(){ goalClear(); paintGoal(); try{ if(window.__goalPainted)window.__goalPainted() }catch(_){} };
+   acts.appendChild(clr);
+  }
+  box.replaceChildren(t,sub,row,msg,acts);
+ }
+ window.__goalPainted=function(){
+  try{ if(window.__qrev&&window.__qrev.paint)window.__qrev.paint() }catch(_){}
+  try{ paintGoal() }catch(_){}
+ };
  function refreshSec(){
+  try{ paintGoal() }catch(_){}
   var st=(typeof window.__authState==='function')?window.__authState():null;
   var box=secBlock();
   if(!box)return;
@@ -11014,12 +11170,13 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
     لسه قليل، عشان الخطة ترجع زي ما كانت بالظبط. */
  function planHint(){
   var t=topics();
-  if(!t.enough||!t.top.length)return '';
+  var g=(window.__goal&&window.__goal.hint)?window.__goal.hint():'';
+  if(!t.enough||!t.top.length)return g;
   var due=dueItems().length;
   var rows=t.top.map(function(x){
    return '- '+topicName(x,t.mode)+' (أخطأت فيها '+arTimes(x.misses)+' من '+arQs(x.q)+(x.due?'، منها '+arTimes(x.due)+' مستحقة النهاردة':'')+')';
   });
-  return ' ابنِ الخطة من بياناته دي: ابدأ اليوم الأول بالمراجعة المستحقة في طابور المراجعة'+(due?' ('+arQs(due)+' مستحقة)':'')+
+  return g+' ابنِ الخطة من بياناته دي: ابدأ اليوم الأول بالمراجعة المستحقة في طابور المراجعة'+(due?' ('+arQs(due)+' مستحقة)':'')+
    '، وبعدها أعِد قراءة أضعف مواضيعه بالترتيب، وحدّد لكل بند وقته بالدقايق، وخلي آخر كل يوم حاجة صغيرة تثبت إنها ثبتت (خمسة أسئلة قصيرة، أو يشرح الفكرة في تلات سطور). وحط لكل يوم حقل check فيه الإثبات الصغير ده. مواضيعه:'+'\n'+rows.join('\n');
  }
 
@@ -11091,6 +11248,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      +(more
        ?T(' النهاردة نبدأ بـ '+n+' منهم، وخمس دقايق وخلاص.',' Today we start with '+n+' of them, five minutes and done.')
        :T(' خمس دقايق وخلاص.',' Five minutes and done.'))),
+   h('p',{class:'small'},(window.__goal&&window.__goal.line)?window.__goal.line():''),
    h('button',{class:'btn wide',type:'button',onclick:open},T('ابدأ المراجعة','Start the review'))
   );
  }
@@ -11120,7 +11278,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var doc=String(r.subject||''),sec=cleanTopic(String(r.section||''));
    var sc=t.mode==='section'?((sec&&bySec[doc+'|'+sec])||byDoc[doc]||0):(byDoc[doc]||0);
    return {r:r,sc:sc,i:i};
-  }).sort(function(a,b){return (b.sc-a.sc)||(a.r.due-b.r.due)||(a.i-b.i)}).map(function(x){return x.r});
+  }).sort(function(a,b){
+   /* مادة الامتحان بتسبق: السؤال اللي من المادة اللي عليها امتحان بيتبدأ بيه */
+   var gs='';try{var gg=window.__goal&&window.__goal.get?window.__goal.get():null;gs=gg&&gg.subject?String(gg.subject).toLowerCase():''}catch(_){gs=''}
+   if(gs){
+    var am=String(a.r.subject||'').toLowerCase().indexOf(gs)>=0?0:1;
+    var bm=String(b.r.subject||'').toLowerCase().indexOf(gs)>=0?0:1;
+    if(am!==bm)return am-bm;
+   }
+   return (b.sc-a.sc)||(a.r.due-b.r.due)||(a.i-b.i)
+  }).map(function(x){return x.r});
  }
  function open(){
   var list=dueOrder().slice(0,SESSION);
