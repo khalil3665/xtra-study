@@ -6544,7 +6544,7 @@ function goalLine(){
  var g=goalGet(); if(!g)return '';
  var n=goalDays();
  if(g.subject&&n!=null){
-  if(n>1)return T('امتحان '+g.subject+' بعد '+n+' يوم ('+goalDateText(g)+').','Your '+g.subject+' exam is in '+n+' days ('+goalDateText(g)+').');
+  if(n>1)return T('امتحان '+g.subject+' بعد '+(n===2?'يومين':(n<=10?n+' أيام':n+' يومًا'))+' ('+goalDateText(g)+').','Your '+g.subject+' exam is in '+n+' days ('+goalDateText(g)+').');
   if(n===1)return T('امتحان '+g.subject+' بكرة ('+goalDateText(g)+').','Your '+g.subject+' exam is tomorrow ('+goalDateText(g)+').');
   if(n===0)return T('امتحان '+g.subject+' النهاردة.','Your '+g.subject+' exam is today.');
   return T('تاريخ امتحان '+g.subject+' فات ('+goalDateText(g)+') — حدّثه من الإعدادات.','The '+g.subject+' exam date has passed ('+goalDateText(g)+') — update it in settings.');
@@ -7465,13 +7465,13 @@ function wipeWork(){
    if(!sv&&!dv){ msg.textContent=T('اكتب المادة، أو التاريخ، أو اضغط «مش دلوقتي».','Write the subject, or the date, or press “Not now”.'); try{subj.focus()}catch(_){} return }
    goalSet({subject:sv,date:dv});
    /* بيقول له إنه اتسجّل، وبيفضل يقدر يغيّره من هنا أو من الإعدادات */
-   card.replaceChildren(
+   box.replaceChildren(
     h('div',{class:'nd-top'},h('h2',null,T('تمام، سجّلته.','Saved.'))),
     h('p',null,goalLine()),
-    h('div',{class:'nd-acts'},h('button',{class:'btn ghost',type:'button',onclick:function(){card.remove()}},T('تم','Done'))));
+    h('div',{class:'nd-acts'},h('button',{class:'btn ghost',type:'button',onclick:function(){box.remove()}},T('تم','Done'))));
    try{ if(window.__goalPainted)window.__goalPainted() }catch(_){}
   };
-  skip.onclick=function(){ goalSkip(); card.remove() };
+  skip.onclick=function(){ goalSkip(); box.remove() };
   var out=document.getElementById('sumOut');
   if(out&&out.parentNode===host)host.insertBefore(box,out); else host.appendChild(box);
  }
