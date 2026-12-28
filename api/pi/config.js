@@ -3,8 +3,13 @@
 // The network defaults to TESTNET. Mainnet needs PI_SANDBOX=false, written out.
 
 const { run, TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
+const validationKey = require('../../lib/validation-key');
 
 async function main(req, res) {
+  /* Pi's domain verification: /validation-key.txt is rewritten here with
+     __domain_key, because this deployment plan allows only 12 functions and
+     they are all in use. The key served depends on the host. */
+  if (req.query && req.query.__domain_key) return validationKey.send(req, res);
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
   const tiers = Object.keys(TIERS).map((k) => ({
     key: k,

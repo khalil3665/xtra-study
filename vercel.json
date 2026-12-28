@@ -109,7 +109,7 @@
   "rewrites": [
     {
       "source": "/validation-key.txt",
-      "destination": "/api/validation-key"
+      "destination": "/api/pi/config?__domain_key=1"
     },
     {
       "source": "/o",
