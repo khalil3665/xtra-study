@@ -7420,6 +7420,9 @@ function wipeWork(){
  }
 
  function build(){
+  /* في وضع Pi مفيش بطاقة بريد ولا زر ضيف أصلًا: مش مخفيين، مش موجودين في
+     الصفحة. النسخة اللي بره Pi (الكمبيوتر) بتبنيها زي ما هي. */
+  if(PI_ONLY)return;
   if(document.getElementById('auth'))return;
   const sec=document.createElement('section'); sec.id='auth'; sec.className='hide';
   const card=document.createElement('div'); card.className='card';
