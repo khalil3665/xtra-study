@@ -6611,8 +6611,7 @@ function goalDateText(g){
  try{ return new Intl.DateTimeFormat((typeof LANG!=='undefined'&&LANG==='en')?'en-GB':'ar-EG',{day:'numeric',month:'long'}).format(new Date(g.date+'T00:00:00')) }catch(_){ return g.date }
 }
 /* سطر واحد للطالب: بيخص الأقرب، وبيقول اللي بعده لو فيه */
-function goalLine(){
- var g=goalNearest(); if(!g)return '';
+function goalLineOne(g){
  var n=goalDays(g), s='';
  if(g.subject&&n!=null){
   if(n>1)s=T('امتحان '+g.subject+' بعد '+goalDaysPhrase(n)+' ('+goalDateText(g)+').','Your '+g.subject+' exam is in '+n+' days ('+goalDateText(g)+').');
@@ -6624,6 +6623,11 @@ function goalLine(){
  }else{
   s=T('امتحانك '+goalDateText(g)+'، ومن غير اسم مادة.','Your exam is on '+goalDateText(g)+', with no subject set.');
  }
+ return s;
+}
+function goalLine(){
+ var g=goalNearest(); if(!g)return '';
+ var s=goalLineOne(g);
  var nx=goalNext(g);
  if(nx&&nx.subject){
   var nn=goalDays(nx);
@@ -6633,18 +6637,22 @@ function goalLine(){
  return s;
 }
 /* سطر للطلبات: بيتبعت للموديل، فبيقول الحقيقة وبس */
+function goalDateAr(g){
+ if(!g||!g.date)return '';
+ try{ return new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long'}).format(new Date(g.date+'T00:00:00')) }catch(_){ return g.date }
+}
 function goalHint(){
  var l=goalSorted(); if(!l.length)return '';
  var g=l[0], n=goalDays(g), parts=[];
  if(g.subject)parts.push('الطالب بيذاكر: '+g.subject+'.');
  if(g.date){
-  if(n>0)parts.push('امتحانه في '+goalDateText(g)+'، أي بعد '+goalDaysPhrase(n)+' من النهاردة؛ وزّع الشغل على الأيام الباقية وخلي آخر يوم قبل الامتحان مراجعة سريعة.');
-  else if(n===0)parts.push('امتحانه النهاردة ('+goalDateText(g)+')؛ ركّز على أهم النقاط وأقصر طريق.');
-  else parts.push('تاريخ امتحانه اللي سجّله فات ('+goalDateText(g)+')؛ متبنيش على وقت معيّن.');
+  if(n>0)parts.push('امتحانه في '+goalDateAr(g)+'، أي بعد '+goalDaysPhrase(n)+' من النهاردة؛ وزّع الشغل على الأيام الباقية وخلي آخر يوم قبل الامتحان مراجعة سريعة.');
+  else if(n===0)parts.push('امتحانه النهاردة ('+goalDateAr(g)+')؛ ركّز على أهم النقاط وأقصر طريق.');
+  else parts.push('تاريخ امتحانه اللي سجّله فات ('+goalDateAr(g)+')؛ متبنيش على وقت معيّن.');
  }
  var rest=l.slice(1).map(function(x){
   var d=x.date?goalDayDiff(x.date):null;
-  return '- '+(x.subject||'مادة من غير اسم')+(x.date?(' في '+goalDateText(x)+(d!=null&&d>=0?(' (بعد '+goalDaysPhrase(d)+')'):'')):' (من غير تاريخ)');
+  return '- '+(x.subject||'مادة من غير اسم')+(x.date?(' في '+goalDateAr(x)+(d!=null&&d>=0?(' (بعد '+goalDaysPhrase(d)+')'):'')):' (من غير تاريخ)');
  });
  if(rest.length)parts.push('وعنده مواد تانية بامتحانات:'+'\n'+rest.join('\n')+'\nالأقرب هو اللي فوق، فرتّب على أساسه.');
  return parts.length?('\n'+parts.join(' ')):'';
@@ -9681,7 +9689,7 @@ window.XSCode=function(code,after){
   var t=document.createElement('b'); t.textContent=T('المواد والامتحانات','Subjects and exams');
   var sub=document.createElement('p'); sub.className='small'; sub.style.margin='4px 0 0';
   sub.textContent=list.length
-   ?goalLine()
+   ?(list.length>1?goalLineOne(list[0]):goalLine())
    :T('مش محدد. ضيف موادك وامتى امتحاناتها، وأنا هظبط الخطة والمراجعة على الأقرب.','Not set. Add your subjects and their exam dates, and the plan and the review will follow the nearest one.');
   /* كل مادة في سطر، وكل سطر ليه تعديل ومسح لوحده */
   var rows=document.createElement('div'); rows.className='goal-list';
