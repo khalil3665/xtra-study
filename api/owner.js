@@ -12,6 +12,7 @@ const visits = require('../lib/visits');
 const stats = require('../lib/stats');
 const people = require('../lib/people');
 const pays = require('../lib/pays');
+const reward = require('../lib/reward');
 
 function part(req) {
   const q = req.query && req.query.p;
@@ -196,6 +197,19 @@ async function peopleList(req, res) {
   return send(res, 200, out);
 }
 
+/* who has been paid the test reward, with each payment's own status */
+async function rewardsList(req, res) {
+  if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
+  if (!owner.current(req)) return send(res, 401, { error: { message: 'محتاج المفتاح.' } });
+  let rows = [];
+  try {
+    rows = await reward.listPaid();
+  } catch (e) {
+    return send(res, 502, { error: { message: 'تعذّرت قراءة المكافآت الآن.' } });
+  }
+  return send(res, 200, { rows: rows, enabled: reward.enabled() });
+}
+
 async function main(req, res) {
   const what = part(req);
   if (what === 'login') return login(req, res);
@@ -204,6 +218,7 @@ async function main(req, res) {
   if (what === 'visits') return list(req, res);
   if (what === 'stats') return counts(req, res);
   if (what === 'people') return peopleList(req, res);
+  if (what === 'rewards') return rewardsList(req, res);
   return send(res, 404, { error: { message: 'Not found' } });
 };
 

@@ -142,6 +142,10 @@
     {
       "source": "/s/([A-Za-z0-9]+).jpg",
       "destination": "/api/messages?__card=img&id=$1"
+    },
+    {
+      "source": "/api/pi/reward",
+      "destination": "/api/pi/config?__reward=1"
     }
   ],
   "crons": [

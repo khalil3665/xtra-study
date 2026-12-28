@@ -1,0 +1,11 @@
+{
+  "name": "xtra-study",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "pi-backend": "^0.1.3"
+  }
+}

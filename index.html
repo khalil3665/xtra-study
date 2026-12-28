@@ -2019,6 +2019,8 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .goal-row:last-child{border-bottom:0}
 .goal-lab{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--ink);line-height:1.45}
 .goal-row .linkbtn{min-height:40px;flex:0 0 auto;padding:0 6px}
+.rew-row{font-size:12.5px;font-weight:700;color:var(--ink2);padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}
+.rew-row:last-child{border-bottom:0}
 .seclinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:8px}
 .seclinks .lnk,.seclinks .btn{min-height:44px;display:inline-flex;align-items:center}
 .librow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -6001,11 +6003,13 @@ async function ensurePi(){
  if(!PAY.loaded){try{await loadConfig()}catch(_){}}
  try{await Pi.init({version:'2.0',sandbox:PI_SANDBOX_ENV});PI_READY=true;return true}catch(_){return false}
 }
-/* The sign-in dialog asks for exactly what the reference app asks for: the
-   username and the public wallet address. The payments permission is a
-   separate ask, made only when a Pioneer actually starts a subscription, so a
-   plain sign-in never asks for payment access. */
-const PI_SCOPES=['username','wallet_address'];
+/* The sign-in dialog asks for the three things the app needs: the username, the
+   public wallet address, and the payments permission. Payments is asked here
+   and not only at checkout, because the server has to know a Pioneer's uid to
+   pay him a reward (A2U), and a Pioneer who signed in before this asks once
+   more on his next sign-in. The narrower fallbacks below stay, so a Pioneer who
+   refuses any one scope still gets in. */
+const PI_SCOPES=['username','payments','wallet_address'];
 const PI_SCOPES_PAY=['username','wallet_address','payments'];
 /* A Pioneer who has never created a wallet must never be locked out of signing
    in, so a wider ask that Pi refuses falls back to the narrower one instead of
@@ -6161,6 +6165,7 @@ async function ensureAccess(){
 async function loadConfig(){
  try{const r=await fetch('/api/pi/config');if(r.ok){PAY=await r.json();PAY.loaded=true}}catch(_){}
  renderTiers();paintSub();
+ try{window.__paintReward&&window.__paintReward()}catch(_){}
 }
 loadConfig();
 /* one check on load, after the rest of this block has run: a subscriber must see
@@ -9684,6 +9689,71 @@ window.XSCode=function(code,after){
   }
   return box;
  }
+ /* ---------- المكافأة التجريبية: Testnet بس ----------
+    الزر بيبان بس لو الخادم قال إن المكافأة متظبطة (يعني مفتاح محفظة التطبيق
+    موجود في إعدادات المشروع ده). المشروع الرئيسي مالوش المفتاح، فالزر ما
+    بيظهرش عليه أصلًا. والدفع نفسه على الخادم: مرة واحدة للحساب، وبمبلغ ثابت. */
+ var REW={busy:false,done:null,tick:null};
+ function rewardOn(){
+  try{
+   if(!PI_UA)return false;
+   if(!(PAY&&PAY.reward&&PAY.reward.enabled))return false;
+   /* حاجز تاني مش أساسي: الدومين الرئيسي ما بيعرضه حتى لو الإعداد اتنسخ غلط */
+   if(/^xtra-study-mainnet\./.test(String(location.hostname||'')))return false;
+   return true;
+  }catch(_){return false}
+ }
+ function rewardBlock(){
+  if(!rewardOn()){var old=document.getElementById('xsReward'); if(old)old.remove(); return null}
+  var lvl=document.getElementById('lvl'); if(!lvl)return null;
+  var card=lvl.closest?lvl.closest('.card'):null; if(!card)return null;
+  var box=document.getElementById('xsReward');
+  if(!box){
+   box=document.createElement('div'); box.id='xsReward'; box.className='secblock';
+   var sup=card.querySelector('.sup');
+   if(sup&&sup.parentNode===card)card.insertBefore(box,sup);else card.appendChild(box);
+  }
+  return box;
+ }
+ function paintReward(){
+  var box=rewardBlock(); if(!box)return;
+  var amount=(PAY&&PAY.reward&&PAY.reward.amount)||0.1;
+  var t=document.createElement('b'); t.textContent=T('مكافأة تجريبية','Test reward');
+  var sub=document.createElement('p'); sub.className='small'; sub.style.margin='4px 0 0';
+  sub.textContent=REW.done
+   ?T('وصلت '+amount+' Test-Pi على حسابك. رقم الدفعة: '+String(REW.done.paymentId||'').slice(0,8)+'…','You received '+amount+' Test-Pi. Payment: '+String(REW.done.paymentId||'').slice(0,8)+'…')
+   :T('التطبيق على شبكة التجربة. تستلم '+amount+' Test-Pi على حساب Pi بتاعك مرة واحدة، للتجربة بس — مش فلوس حقيقية.','The app is on the test network. You receive '+amount+' Test-Pi on your Pi account once, for testing only — not real money.');
+  var msg=document.createElement('div'); msg.className='small'; msg.id='xsRewardMsg';
+  var acts=document.createElement('div'); acts.className='nd-acts';
+  if(!REW.done){
+   var btn=document.createElement('button'); btn.type='button'; btn.className='btn'; btn.id='xsRewardGo';
+   btn.textContent=REW.busy?T('بيتبعت…','Sending…'):T('استلم '+amount+' Test-Pi','Get '+amount+' Test-Pi');
+   btn.disabled=!!REW.busy;
+   btn.onclick=function(){ claimReward(btn,msg) };
+   acts.appendChild(btn);
+  }
+  box.replaceChildren(t,sub,acts,msg);
+ }
+ /* زر واحد، ضغطة واحدة: بيتقفل وهو شغال، وبيفضل مقفول بعد ما تنجح */
+ async function claimReward(btn,msg){
+  if(REW.busy||REW.done)return;
+  REW.busy=true; btn.disabled=true;
+  var t0=Date.now();
+  REW.tick=setInterval(function(){try{btn.textContent=T('بيتبعت… ','Sending… ')+Math.round((Date.now()-t0)/1000)+(LANG==='en'?'s':' ث')}catch(_){}},250);
+  try{
+   var a=await ensureAuth(true);
+   if(!a||!a.accessToken){ msg.textContent=T('محتاج تسجيل الدخول بحساب Pi الأول.','Sign in with Pi first.'); return }
+   var d=await postJson('/api/pi/reward',{accessToken:a.accessToken,lang:(typeof LANG!=='undefined'&&LANG==='en')?'en':'ar'});
+   REW.done=d;
+   try{if(window.__rewardDone)window.__rewardDone(d)}catch(_){}
+  }catch(e){
+   msg.textContent=(e&&e.message)?e.message:T('الدفعة ما تمتش.','The payment did not go through.');
+  }finally{
+   REW.busy=false; if(REW.tick){clearInterval(REW.tick);REW.tick=null}
+   paintReward();
+  }
+ }
+ window.__paintReward=function(){try{paintReward()}catch(_){}};
  var goalFlash='';
  function paintGoal(){
   var box=goalBlock(); if(!box)return;
@@ -9737,6 +9807,7 @@ window.XSCode=function(code,after){
  };
  function refreshSec(){
   try{ paintGoal() }catch(_){}
+  try{ paintReward() }catch(_){}
   var st=(typeof window.__authState==='function')?window.__authState():null;
   var box=secBlock();
   if(!box)return;

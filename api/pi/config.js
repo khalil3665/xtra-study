@@ -4,6 +4,10 @@
 
 const { run, TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
 const validationKey = require('../../lib/validation-key');
+/* the A2U test reward rides inside this handler: the project is at Vercel's
+   12-function ceiling, so /api/pi/reward is a rewrite to here, the same way
+   /api/tts and /api/card ride inside /api/messages. */
+const reward = require('../../lib/reward');
 
 async function main(req, res) {
   /* Pi's domain verification: /validation-key.txt is rewritten here with
@@ -31,9 +35,16 @@ async function main(req, res) {
     /* the male/female choice exists only when the Google voice key is on the
        project; without it the page must not offer a choice it cannot keep */
     tts: { google: !!String(process.env.GOOGLE_TTS_API_KEY || '').trim(), voices: ['male', 'female'] },
+    /* the test reward exists only where its wallet key is configured. The page
+       shows the button only when this says true, so the Mainnet build, which has
+       no seed, never shows it at all. */
+    reward: { enabled: reward.enabled(), amount: reward.AMOUNT },
   });
 };
 
 /* Anything that throws, including a store that answers with an error, becomes
    one honest answer instead of a wrong one. */
-module.exports = function handler(req, res) { return run(res, () => main(req, res)); };
+module.exports = function handler(req, res) {
+  if (req.query && req.query.__reward) return run(res, () => reward.main(req, res));
+  return run(res, () => main(req, res));
+};

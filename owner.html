@@ -124,6 +124,11 @@ button{font:inherit;font-weight:700;cursor:pointer}
       <div class="stamp" id="evStamp"></div>
     </section>
     <section class="card">
+      <h1>مكافآت التجربة (Testnet)</h1>
+      <p class="sub">كل حساب استلم مكافأة 0.1 Test-Pi، بحالة الدفعة ورقمها. الدفعات بتتم واحدة واحدة، ومرة واحدة لكل حساب. القائمة دي بتظهر للمالك بس.</p>
+      <div id="rewards"></div>
+    </section>
+    <section class="card">
       <h1>الذين سجلوا الدخول بحساب Pi</h1>
       <p class="sub">الأحدث أولًا. الاسم هو اسم مستخدم Pi الذي وافق عليه، وuid هو المعرّف الثابت الذي يمنحه Pi للتطبيق.</p>
       <div id="list"></div>
@@ -231,6 +236,34 @@ button{font:inherit;font-weight:700;cursor:pointer}
   return wrap;
  }
 
+ function rewardRow(d){
+  var wrap=document.createElement('div'); wrap.className='who';
+  var body=document.createElement('div'); body.className='body';
+  var name=document.createElement('div'); name.className='name';
+  name.textContent=(d.username?('@'+d.username):'حساب من غير اسم')+' · '+(d.amount||0.1)+' Test-Pi';
+  var meta=document.createElement('div'); meta.className='uid';
+  meta.textContent=(d.status||'')+(d.paymentId?(' · '+d.paymentId):'')+(d.txid?(' · txid '+String(d.txid).slice(0,10)+'…'):'')+(d.at?(' · '+d.at):'');
+  body.appendChild(name); body.appendChild(meta); wrap.appendChild(body);
+  return wrap;
+ }
+
+ async function loadRewards(){
+  var r;
+  try{ r=await fetch('/api/owner/rewards',{headers:oh({cache:'no-store'})}) }catch(_){ return }
+  if(!r.ok) return;
+  var d={}; try{ d=await r.json() }catch(_){ return }
+  var box=$('rewards'); if(!box)return;
+  box.replaceChildren();
+  var rows=(d&&d.rows)||[];
+  if(!rows.length){
+   var e=document.createElement('div'); e.className='empty';
+   e.textContent=(d&&d.enabled===false)?'المكافأة مش متظبطة على المشروع ده (مفيش مفتاح محفظة).':'لسه محدش استلم المكافأة.';
+   box.appendChild(e);
+  } else {
+   rows.forEach(function(x){ box.appendChild(rewardRow(x)) });
+  }
+ }
+
  async function loadPeople(){
   var r;
   try{ r=await fetch('/api/owner/people',{headers:oh({cache:'no-store'})}) }catch(_){ return }
@@ -335,7 +368,7 @@ button{font:inherit;font-weight:700;cursor:pointer}
   if(r.status===401){ setOwnerTok(''); showGate(); return false }
   if(!r.ok){ showGate(); say('حدثت مشكلة في القراءة. أعد المحاولة.'); return false }
   var d={}; try{ d=await r.json() }catch(_){}
-  showPanel(); render(d); renderSince(d&&d.since); renderPays(d&&d.payments, d&&d.users); loadStats(); loadPeople();
+  showPanel(); render(d); renderSince(d&&d.since); renderPays(d&&d.payments, d&&d.users); loadStats(); loadPeople(); loadRewards();
   return true;
  }
 
