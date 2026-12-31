@@ -2647,6 +2647,7 @@ function show(t){
  try{
   if(t==='sum'&&summary&&SCREEN_LANG.sum!==LANG)renderSummary();
   if(t==='exam'&&lastExam&&lastExam.length&&SCREEN_LANG.exam!==LANG)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers);
+  if(t==='conv'&&window.__convReveal)window.__convReveal();
   if(t==='sum'&&window.__paintWorkOffer)window.__paintWorkOffer();
   if(t==='sum'&&window.__paintGoalAsk)window.__paintGoalAsk();
   if(t==='sum'||t==='mentor')paintDay();
@@ -12331,7 +12332,15 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   paint();
  }
 
- window.__paintConv=function(){ try{build()}catch(_){} };
+ /* الشريحة المختارة بتتجاب لنص الشاشة أول ما التاب يفتح، حتى لو كانت في آخر
+    الصف وبرّه النظر */
+ window.__convReveal=function(){
+  try{
+   var on=root.querySelector('.conv-cat[aria-pressed="true"]');
+   if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+  }catch(_){}
+ };
+ window.__paintConv=function(){ try{build(); window.__convReveal()}catch(_){} };
  build();
 })();
 </script>
