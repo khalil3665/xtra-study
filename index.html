@@ -2021,6 +2021,25 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .goal-row .linkbtn{min-height:40px;flex:0 0 auto;padding:0 6px}
 .rew-row{font-size:12.5px;font-weight:700;color:var(--ink2);padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}
 .rew-row:last-child{border-bottom:0}
+/* ---------- محوّل المقاييس ---------- */
+#conv .conv-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#conv .conv-cats::-webkit-scrollbar{display:none}
+#conv .conv-cat{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+ background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+#conv .conv-cat[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px -8px var(--brand)}
+#conv .conv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:6px}
+#conv .conv-swap{grid-column:1 / -1;justify-self:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);
+ background:var(--card);color:var(--brand);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+#conv .conv-out{margin-top:14px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--brand) 8%,var(--card));
+ border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));direction:ltr;text-align:center}
+#conv .conv-big{font-size:26px;font-weight:900;color:var(--ink);letter-spacing:.2px;word-break:break-word}
+#conv .conv-sub{font-size:12.5px;font-weight:700;color:var(--ink2);margin-top:4px}
+#conv .conv-table{margin-top:14px;border-top:1px solid var(--line)}
+#conv .conv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+#conv .conv-row:last-child{border-bottom:0}
+#conv .conv-row b{font-size:12.5px;font-weight:800;color:var(--ink2)}
+#conv .conv-row span{font-size:14px;font-weight:800;color:var(--ink);direction:ltr;word-break:break-all;text-align:end}
+#conv .conv-note{font-size:12px;color:var(--mute);margin-top:10px;line-height:1.5}
 .seclinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:8px}
 .seclinks .lnk,.seclinks .btn{min-height:44px;display:inline-flex;align-items:center}
 .librow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -2384,6 +2403,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <button data-t="sum"><span class="n">2</span><span class="lbl">الملخص</span></button>
  <button data-t="exam"><span class="n">3</span><span class="lbl">الامتحان</span></button>
  <button data-t="mentor"><span class="n">4</span><span class="lbl">المرشدون</span></button>
+ <button data-t="conv"><span class="n">5</span><span class="lbl">التحويل</span></button>
 </nav>
 
 <div class="savedbar hide" id="savedBar" role="status">
@@ -2541,6 +2561,9 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <div id="mres"></div>
 </section>
 
+<!-- محوّل المقاييس: صفحة كاملة في تاب لوحده، مفيش أي طلب للخادم -->
+<section id="conv" class="hide"></section>
+
 <div class="foot">XTRA STUDY · مذاكرة أذكى، لا أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه <bdi>XTRA STUDY</bdi>؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
@@ -2614,7 +2637,7 @@ function landOn(el){
  },520);
 }
 function show(t){
- ['up','sum','exam','mentor'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
+ ['up','sum','exam','mentor','conv'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  /* past the upload step the page is a workspace, not a landing page */
  try{document.body.classList.toggle('work',t!=='up')}catch(_){}
@@ -6183,7 +6206,7 @@ const I18N_EN={
 'الدعم والمساعدة':'Support','إن واجهت مشكلة أو لديك اقتراح، راسلنا على هذا البريد.':'If something goes wrong or you have an idea, email us.','نسخ':'Copy','تم النسخ ✓':'Copied ✓','الدعم':'Support',
 'XTRA STUDY — لخّص منهجك وامتحن نفسك':'XTRA STUDY — summarise your syllabus and test yourself',
 /* nav */
-'الرفع':'Upload','الملخص':'Summary','الامتحان':'Exam','المرشدون':'Mentors',
+'الرفع':'Upload','الملخص':'Summary','الامتحان':'Exam','المرشدون':'Mentors','التحويل':'Convert',
 /* upload card */
 'الخطوة 1':'Step 1','الخطوة 3':'Step 3','الخطوة 4':'Step 4','الخطوة 2':'Step 2','الخطوة ١':'Step 1','الخطوة ٢':'Step 2','الخطوة ٣':'Step 3',
 'ارفع مادة المذاكرة':'Upload your study material',
@@ -6438,6 +6461,7 @@ function applyLang(){
  try{if(typeof summary!=='undefined'&&summary&&document.querySelector('#sumOut')&&!document.querySelector('#sum').classList.contains('hide'))renderSummary()}catch(_){}
  try{if(typeof lastExam!=='undefined'&&lastExam&&lastExam.length&&document.querySelector('#examOut').children.length)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers)}catch(_){}
  try{if(typeof paintSub==='function')paintSub()}catch(_){}
+ try{if(window.__paintConv)window.__paintConv()}catch(_){}
  try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
 }
 function setLang(next){
@@ -12042,6 +12066,261 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
  setTimeout(boot,1200);setTimeout(boot,3000);
  window.__solveOpen=open;
+})();
+</script>
+
+<script>
+/* ---------- محوّل المقاييس العالمية ----------
+   صفحة كاملة في تاب لوحده، وبتحسب على الجهاز: مفيش أي طلب للخادم ومفيش أي
+   حاجة بتتسجل. كل مقياس ليه وحداته، والتحويل بيمشي على وحدة أساس واحدة
+   (المتر، الكيلوجرام، اللتر، إلخ)، والحرارة استثناء لأنها إزاحة مش ضرب.
+   الأرقام بتتعرض لاتيني عشان تفضل مقروءة في العربي والإنجليزي. */
+(function(){
+ var T=function(a,b){return (typeof LANG!=='undefined'&&LANG==='en')?b:a};
+ var CONV_KEY='xs_conv';
+
+ var CATS=[
+  {id:'length',ar:'الطول',en:'Length',base:['m','متر'],units:[
+   {id:'mm',ar:'مليمتر',en:'Millimetre',sym:'mm',f:0.001},
+   {id:'cm',ar:'سنتيمتر',en:'Centimetre',sym:'cm',f:0.01},
+   {id:'m',ar:'متر',en:'Metre',sym:'m',f:1},
+   {id:'km',ar:'كيلومتر',en:'Kilometre',sym:'km',f:1000},
+   {id:'in',ar:'بوصة',en:'Inch',sym:'in',f:0.0254},
+   {id:'ft',ar:'قدم',en:'Foot',sym:'ft',f:0.3048},
+   {id:'yd',ar:'يارد',en:'Yard',sym:'yd',f:0.9144},
+   {id:'mi',ar:'ميل',en:'Mile',sym:'mi',f:1609.344},
+   {id:'nmi',ar:'ميل بحري',en:'Nautical mile',sym:'nmi',f:1852}]},
+  {id:'weight',ar:'الوزن',en:'Weight',base:['kg','كيلوجرام'],units:[
+   {id:'mg',ar:'مليجرام',en:'Milligram',sym:'mg',f:1e-6},
+   {id:'g',ar:'جرام',en:'Gram',sym:'g',f:0.001},
+   {id:'kg',ar:'كيلوجرام',en:'Kilogram',sym:'kg',f:1},
+   {id:'t',ar:'طن',en:'Tonne',sym:'t',f:1000},
+   {id:'oz',ar:'أونصة',en:'Ounce',sym:'oz',f:0.028349523125},
+   {id:'lb',ar:'رطل',en:'Pound',sym:'lb',f:0.45359237},
+   {id:'st',ar:'ستون',en:'Stone',sym:'st',f:6.35029318}]},
+  {id:'temp',ar:'الحرارة',en:'Temperature',base:['°C','مئوية'],temp:true,units:[
+   {id:'c',ar:'مئوية',en:'Celsius',sym:'°C'},
+   {id:'f',ar:'فهرنهايت',en:'Fahrenheit',sym:'°F'},
+   {id:'k',ar:'كلفن',en:'Kelvin',sym:'K'}]},
+  {id:'area',ar:'المساحة',en:'Area',base:['m²','متر مربع'],units:[
+   {id:'mm2',ar:'مليمتر مربع',en:'Square millimetre',sym:'mm²',f:1e-6},
+   {id:'cm2',ar:'سنتيمتر مربع',en:'Square centimetre',sym:'cm²',f:1e-4},
+   {id:'m2',ar:'متر مربع',en:'Square metre',sym:'m²',f:1},
+   {id:'km2',ar:'كيلومتر مربع',en:'Square kilometre',sym:'km²',f:1e6},
+   {id:'ha',ar:'هكتار',en:'Hectare',sym:'ha',f:10000},
+   {id:'acre',ar:'أكر',en:'Acre',sym:'ac',f:4046.8564224},
+   {id:'in2',ar:'بوصة مربعة',en:'Square inch',sym:'in²',f:0.00064516},
+   {id:'ft2',ar:'قدم مربع',en:'Square foot',sym:'ft²',f:0.09290304},
+   {id:'yd2',ar:'يارد مربع',en:'Square yard',sym:'yd²',f:0.83612736},
+   {id:'mi2',ar:'ميل مربع',en:'Square mile',sym:'mi²',f:2589988.110336}]},
+  {id:'volume',ar:'الحجم',en:'Volume',base:['L','لتر'],units:[
+   {id:'ml',ar:'ملليلتر',en:'Millilitre',sym:'ml',f:0.001},
+   {id:'l',ar:'لتر',en:'Litre',sym:'L',f:1},
+   {id:'m3',ar:'متر مكعب',en:'Cubic metre',sym:'m³',f:1000},
+   {id:'cm3',ar:'سنتيمتر مكعب',en:'Cubic centimetre',sym:'cm³',f:0.001},
+   {id:'tsp',ar:'ملعقة صغيرة',en:'Teaspoon (US)',sym:'tsp',f:0.00492892159375},
+   {id:'tbsp',ar:'ملعقة كبيرة',en:'Tablespoon (US)',sym:'tbsp',f:0.01478676478125},
+   {id:'cup',ar:'كوب',en:'Cup (US)',sym:'cup',f:0.2365882365},
+   {id:'floz',ar:'أونصة سائلة',en:'Fluid ounce (US)',sym:'fl oz',f:0.0295735295625},
+   {id:'pt',ar:'باينت',en:'Pint (US)',sym:'pt',f:0.473176473},
+   {id:'qt',ar:'كوارت',en:'Quart (US)',sym:'qt',f:0.946352946},
+   {id:'gal',ar:'جالون أمريكي',en:'Gallon (US)',sym:'gal',f:3.785411784},
+   {id:'galuk',ar:'جالون بريطاني',en:'Gallon (UK)',sym:'gal UK',f:4.54609}]},
+  {id:'speed',ar:'السرعة',en:'Speed',base:['m/s','متر/ثانية'],units:[
+   {id:'ms',ar:'متر في الثانية',en:'Metres per second',sym:'m/s',f:1},
+   {id:'kmh',ar:'كيلومتر في الساعة',en:'Kilometres per hour',sym:'km/h',f:0.2777777777777778},
+   {id:'mph',ar:'ميل في الساعة',en:'Miles per hour',sym:'mph',f:0.44704},
+   {id:'kn',ar:'عقدة',en:'Knot',sym:'kn',f:0.5144444444444445},
+   {id:'fts',ar:'قدم في الثانية',en:'Feet per second',sym:'ft/s',f:0.3048}]},
+  {id:'time',ar:'الوقت',en:'Time',base:['s','ثانية'],units:[
+   {id:'ms',ar:'مللي ثانية',en:'Millisecond',sym:'ms',f:0.001},
+   {id:'s',ar:'ثانية',en:'Second',sym:'s',f:1},
+   {id:'min',ar:'دقيقة',en:'Minute',sym:'min',f:60},
+   {id:'h',ar:'ساعة',en:'Hour',sym:'h',f:3600},
+   {id:'d',ar:'يوم',en:'Day',sym:'d',f:86400},
+   {id:'wk',ar:'أسبوع',en:'Week',sym:'wk',f:604800},
+   {id:'mo',ar:'شهر (٣٠٫٤٤ يوم)',en:'Month (30.44 days)',sym:'mo',f:2629800},
+   {id:'yr',ar:'سنة (٣٦٥٫٢٥ يوم)',en:'Year (365.25 days)',sym:'yr',f:31557600}]},
+  {id:'pressure',ar:'الضغط',en:'Pressure',base:['Pa','باسكال'],units:[
+   {id:'pa',ar:'باسكال',en:'Pascal',sym:'Pa',f:1},
+   {id:'kpa',ar:'كيلوباسكال',en:'Kilopascal',sym:'kPa',f:1000},
+   {id:'bar',ar:'بار',en:'Bar',sym:'bar',f:100000},
+   {id:'atm',ar:'ضغط جوي',en:'Atmosphere',sym:'atm',f:101325},
+   {id:'psi',ar:'رطل/بوصة مربعة',en:'Pounds per square inch',sym:'psi',f:6894.757293168},
+   {id:'mmhg',ar:'مليمتر زئبق',en:'Millimetre of mercury',sym:'mmHg',f:133.322387415}]},
+  {id:'energy',ar:'الطاقة',en:'Energy',base:['J','جول'],units:[
+   {id:'j',ar:'جول',en:'Joule',sym:'J',f:1},
+   {id:'kj',ar:'كيلوجول',en:'Kilojoule',sym:'kJ',f:1000},
+   {id:'cal',ar:'كالوري',en:'Calorie',sym:'cal',f:4.184},
+   {id:'kcal',ar:'كيلوكالوري',en:'Kilocalorie',sym:'kcal',f:4184},
+   {id:'wh',ar:'واط/ساعة',en:'Watt-hour',sym:'Wh',f:3600},
+   {id:'kwh',ar:'كيلوواط/ساعة',en:'Kilowatt-hour',sym:'kWh',f:3600000},
+   {id:'btu',ar:'وحدة حرارية بريطانية',en:'British thermal unit',sym:'BTU',f:1055.05585262},
+   {id:'ev',ar:'إلكترون فولت',en:'Electronvolt',sym:'eV',f:1.602176634e-19}]},
+  {id:'data',ar:'حجم البيانات',en:'Data size',base:['B','بايت'],units:[
+   {id:'bit',ar:'بت',en:'Bit',sym:'bit',f:0.125},
+   {id:'b',ar:'بايت',en:'Byte',sym:'B',f:1},
+   {id:'kb',ar:'كيلوبايت',en:'Kilobyte',sym:'KB',f:1000},
+   {id:'mb',ar:'ميجابايت',en:'Megabyte',sym:'MB',f:1e6},
+   {id:'gb',ar:'جيجابايت',en:'Gigabyte',sym:'GB',f:1e9},
+   {id:'tb',ar:'تيرابايت',en:'Terabyte',sym:'TB',f:1e12},
+   {id:'kib',ar:'كيبي بايت',en:'Kibibyte',sym:'KiB',f:1024},
+   {id:'mib',ar:'ميبي بايت',en:'Mebibyte',sym:'MiB',f:1048576},
+   {id:'gib',ar:'جيبي بايت',en:'Gibibyte',sym:'GiB',f:1073741824},
+   {id:'tib',ar:'تيبي بايت',en:'Tebibyte',sym:'TiB',f:1099511627776}]}
+ ];
+
+ var S={cat:'length',from:{},to:{},val:'1'};
+ try{ var raw=localStorage.getItem(CONV_KEY); if(raw){var g=JSON.parse(raw); if(g&&g.cat)S=g;} }catch(_){}
+
+ function catById(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i];return CATS[0]}
+ function unitById(cat,id){var u=cat.units;for(var i=0;i<u.length;i++)if(u[i].id===id)return u[i];return null}
+ function baseUnit(cat){
+  var want=String((cat.base&&cat.base[0])||'').toLowerCase();
+  for(var i=0;i<cat.units.length;i++)if(String(cat.units[i].sym).toLowerCase()===want)return cat.units[i];
+  return cat.units[0];
+ }
+ function ensure(cat){
+  if(!unitById(cat,S.from[cat.id]))S.from[cat.id]=baseUnit(cat).id;
+  if(!unitById(cat,S.to[cat.id]))S.to[cat.id]=cat.units[0].id;
+ }
+ function save(){try{localStorage.setItem(CONV_KEY,JSON.stringify(S))}catch(_){}}
+
+ /* الأرقام: لاتينية، وبأقصر شكل يوصّل المعنى */
+ function clean(v){
+  var t=String(v==null?'':v).trim();
+  try{ if(typeof latinDigits==='function')t=latinDigits(t) }catch(_){}
+  return t.replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))})
+          .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})
+          .replace(/[٫،]/g,'.').replace(/[^\d.\-+eE]/g,'');
+ }
+ function num(n){
+  if(n===null||n===undefined||!isFinite(n))return '—';
+  if(n===0)return '0';
+  var a=Math.abs(n);
+  if(a>=1e15||a<1e-9)return n.toExponential(6).replace(/\.?0+e/,'e');
+  var r=Number(n.toPrecision(10));
+  return String(r);
+ }
+ function toBase(cat,u,v){
+  if(cat.temp){
+   if(u.id==='c')return v;
+   if(u.id==='f')return (v-32)*5/9;
+   return v-273.15;
+  }
+  return v*u.f;
+ }
+ function fromBase(cat,u,b){
+  if(cat.temp){
+   if(u.id==='c')return b;
+   if(u.id==='f')return b*9/5+32;
+   return b+273.15;
+  }
+  return b/u.f;
+ }
+ function convert(cat,fromU,toU,v){ return fromBase(cat,toU,toBase(cat,fromU,v)) }
+ function unitName(cat,u){ return T(u.ar,u.en)+' ('+u.sym+')' }
+
+ var root=document.getElementById('conv');
+ if(!root)return;
+
+ function build(){
+  var cat=catById(S.cat); ensure(cat);
+  var cats=document.createElement('div'); cats.className='conv-cats';
+  CATS.forEach(function(c){
+   var b=document.createElement('button'); b.type='button'; b.className='conv-cat';
+   b.textContent=T(c.ar,c.en); b.setAttribute('aria-pressed',c.id===cat.id?'true':'false');
+   b.onclick=function(){ S.cat=c.id; save(); build() };
+   cats.appendChild(b);
+  });
+
+  var val=document.createElement('input'); val.type='text'; val.className='num'; val.id='convVal';
+  val.inputMode='decimal'; val.autocomplete='off'; val.dir='ltr'; val.value=S.val;
+  val.setAttribute('aria-label',T('الرقم','Value'));
+
+  var fromSel=document.createElement('select'); fromSel.id='convFromU';
+  var toSel=document.createElement('select'); toSel.id='convToU';
+  cat.units.forEach(function(u){
+   var o1=document.createElement('option'); o1.value=u.id; o1.textContent=unitName(cat,u); fromSel.appendChild(o1);
+   var o2=document.createElement('option'); o2.value=u.id; o2.textContent=unitName(cat,u); toSel.appendChild(o2);
+  });
+  fromSel.value=S.from[cat.id]; toSel.value=S.to[cat.id];
+
+  var swap=document.createElement('button'); swap.type='button'; swap.className='conv-swap';
+  swap.textContent=T('⇄ اقلب الوحدتين','⇄ Swap');
+
+  var out=document.createElement('div'); out.className='conv-out'; out.id='convOut';
+  var big=document.createElement('div'); big.className='conv-big'; big.id='convBig';
+  var sub=document.createElement('div'); sub.className='conv-sub'; sub.id='convSub';
+  out.appendChild(big); out.appendChild(sub);
+
+  var table=document.createElement('div'); table.className='conv-table'; table.id='convTable';
+  var note=document.createElement('div'); note.className='conv-note';
+  note.textContent=T('كل التحويلات بتتم على الجهاز، ومفيش أي رقم بيتبعت للخادم. اضغط على أي وحدة تحت تختارها.',
+                    'Every conversion runs on this device and no number is sent anywhere. Tap a unit below to pick it.');
+
+  var grid=document.createElement('div'); grid.className='conv-grid';
+  var fwrap=document.createElement('div');
+  var flab=document.createElement('label'); flab.className='fld'; flab.textContent=T('من','From'); flab.setAttribute('for','convFromU');
+  fwrap.appendChild(flab); fwrap.appendChild(fromSel);
+  var twrap=document.createElement('div');
+  var tlab=document.createElement('label'); tlab.className='fld'; tlab.textContent=T('إلى','To'); tlab.setAttribute('for','convToU');
+  twrap.appendChild(tlab); twrap.appendChild(toSel);
+  var vwrap=document.createElement('div'); vwrap.style.gridColumn='1 / -1';
+  var vlab=document.createElement('label'); vlab.className='fld'; vlab.textContent=T('الرقم','Value'); vlab.setAttribute('for','convVal');
+  vwrap.appendChild(vlab); vwrap.appendChild(val);
+  grid.appendChild(vwrap); grid.appendChild(fwrap); grid.appendChild(twrap); grid.appendChild(swap);
+
+  var head=document.createElement('div');
+  var eye=document.createElement('span'); eye.className='eyebrow'; eye.textContent=T('تحويل','Convert');
+  var h2=document.createElement('h2'); h2.textContent=T('محوّل المقاييس العالمية','World units converter');
+  var p=document.createElement('p'); p.className='small';
+  p.textContent=T('الطول والوزن والحرارة والمساحة والحجم والسرعة والوقت والضغط والطاقة وحجم البيانات — في مكان واحد، ويشتغل من غير إنترنت.',
+                  'Length, weight, temperature, area, volume, speed, time, pressure, energy and data size — in one place, and it works offline.');
+  head.appendChild(eye); head.appendChild(h2); head.appendChild(p);
+
+  var card=document.createElement('div'); card.className='card';
+  card.appendChild(head); card.appendChild(cats); card.appendChild(grid); card.appendChild(out); card.appendChild(table); card.appendChild(note);
+  root.replaceChildren(card);
+
+  function paint(){
+   var v=clean(val.value);
+   S.val=val.value; save();
+   var fromU=unitById(cat,fromSel.value), toU=unitById(cat,toSel.value);
+   S.from[cat.id]=fromSel.value; S.to[cat.id]=toSel.value; save();
+   if(v===''||v==='-'||v==='.'||v==='+'){
+    big.textContent='—'; sub.textContent=T('اكتب رقمًا','Type a number');
+    table.replaceChildren(); return;
+   }
+   var n=Number(v);
+   if(!isFinite(n)){ big.textContent='—'; sub.textContent=T('الرقم مش مفهوم','That is not a number'); table.replaceChildren(); return }
+   var r=convert(cat,fromU,toU,n);
+   big.textContent=num(r)+' '+toU.sym;
+   sub.textContent=num(n)+' '+fromU.sym+' = '+num(r)+' '+toU.sym;
+   table.replaceChildren();
+   cat.units.forEach(function(u){
+    if(u.id===toU.id)return;
+    var row=document.createElement('button'); row.type='button'; row.className='conv-row';
+    row.style.cssText='width:100%;background:none;border:0;font:inherit;cursor:pointer;text-align:inherit';
+    var lab=document.createElement('b'); lab.textContent=unitName(cat,u);
+    var numEl=document.createElement('span'); numEl.textContent=num(convert(cat,fromU,u,n));
+    row.appendChild(lab); row.appendChild(numEl);
+    row.onclick=function(){ toSel.value=u.id; S.to[cat.id]=u.id; save(); paint() };
+    table.appendChild(row);
+   });
+  }
+  val.addEventListener('input',paint);
+  fromSel.addEventListener('change',paint);
+  toSel.addEventListener('change',paint);
+  swap.onclick=function(){
+   var a=fromSel.value; fromSel.value=toSel.value; toSel.value=a;
+   S.from[cat.id]=fromSel.value; S.to[cat.id]=toSel.value; save(); paint();
+  };
+  paint();
+ }
+
+ window.__paintConv=function(){ try{build()}catch(_){} };
+ build();
 })();
 </script>
 
