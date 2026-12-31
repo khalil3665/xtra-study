@@ -12295,6 +12295,14 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   var card=document.createElement('div'); card.className='card';
   card.appendChild(head); card.appendChild(cats); card.appendChild(grid); card.appendChild(out); card.appendChild(table); card.appendChild(note);
   root.replaceChildren(card);
+  /* الرسم بيعيد الشريط لأوله، فالشريحة المختارة بتتجاب تاني بعد كل رسم — سواء
+     الطالب لمس شريحة أو التاب اتفتح على مقياس محفوظ */
+  try{
+   if(root.offsetParent!==null){
+    var onChip=cats.querySelector('.conv-cat[aria-pressed="true"]');
+    if(onChip)onChip.scrollIntoView({block:'nearest',inline:'center'});
+   }
+  }catch(_){}
 
   function paint(){
    var v=clean(val.value);
