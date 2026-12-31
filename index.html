@@ -12112,7 +12112,13 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    {id:'in2',ar:'بوصة مربعة',en:'Square inch',sym:'in²',f:0.00064516},
    {id:'ft2',ar:'قدم مربع',en:'Square foot',sym:'ft²',f:0.09290304},
    {id:'yd2',ar:'يارد مربع',en:'Square yard',sym:'yd²',f:0.83612736},
-   {id:'mi2',ar:'ميل مربع',en:'Square mile',sym:'mi²',f:2589988.110336}]},
+   {id:'mi2',ar:'ميل مربع',en:'Square mile',sym:'mi²',f:2589988.110336},
+   /* الوحدات المصرية للأرض: الفدان ٤٢٠٠٫٨٣٣ م² (قانون ١ لسنة ١٩٩٤، الهيئة المصرية
+      العامة للمساحة)، والقيراط والسهم ٢٤ جزء من اللي فوقه بالظبط — فالتحويل بينهم
+      بيطلع عدد صحيح: فدان = ٢٤ قيراط = ٥٧٦ سهم. */
+   {id:'feddan',ar:'فدان',en:'Feddan',latin:'Feddan',sym:'Feddan',f:4200.833},
+   {id:'qirat',ar:'قيراط',en:'Qirat',latin:'Qirat',sym:'Qirat',f:4200.833/24},
+   {id:'sahm',ar:'سهم',en:'Sahm',latin:'Sahm',sym:'Sahm',f:4200.833/576}]},
   {id:'volume',ar:'الحجم',en:'Volume',base:['L','لتر'],units:[
    {id:'ml',ar:'ملليلتر',en:'Millilitre',sym:'ml',f:0.001},
    {id:'l',ar:'لتر',en:'Litre',sym:'L',f:1},
@@ -12219,7 +12225,11 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   return b/u.f;
  }
  function convert(cat,fromU,toU,v){ return fromBase(cat,toU,toBase(cat,fromU,v)) }
- function unitName(cat,u){ return T(u.ar,u.en)+' ('+u.sym+')' }
+ function unitName(cat,u){
+  /* الوحدات المصرية بتتقري بالاسم العربي وجنبه اللاتيني في العربي، وباللاتيني في الإنجليزي */
+  if(u.latin)return T(u.ar+' ('+u.latin+')',u.en);
+  return T(u.ar,u.en)+' ('+u.sym+')';
+ }
 
  var root=document.getElementById('conv');
  if(!root)return;
