@@ -12163,17 +12163,15 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    {id:'kwh',ar:'كيلوواط/ساعة',en:'Kilowatt-hour',sym:'kWh',f:3600000},
    {id:'btu',ar:'وحدة حرارية بريطانية',en:'British thermal unit',sym:'BTU',f:1055.05585262},
    {id:'ev',ar:'إلكترون فولت',en:'Electronvolt',sym:'eV',f:1.602176634e-19}]},
+  /* حجم البيانات بقاعدة ١٠٢٤ زي ويندوز والموبايل: ١ بايت = ٨ بت، و١ كيلوبايت =
+      ١٠٢٤ بايت. ومفيش مجموعة تانية جنبها بقاعدة ١٠٠٠ عشان الطالب ما يتلخبطش. */
   {id:'data',ar:'حجم البيانات',en:'Data size',base:['B','بايت'],units:[
    {id:'bit',ar:'بت',en:'Bit',sym:'bit',f:0.125},
    {id:'b',ar:'بايت',en:'Byte',sym:'B',f:1},
-   {id:'kb',ar:'كيلوبايت',en:'Kilobyte',sym:'KB',f:1000},
-   {id:'mb',ar:'ميجابايت',en:'Megabyte',sym:'MB',f:1e6},
-   {id:'gb',ar:'جيجابايت',en:'Gigabyte',sym:'GB',f:1e9},
-   {id:'tb',ar:'تيرابايت',en:'Terabyte',sym:'TB',f:1e12},
-   {id:'kib',ar:'كيبي بايت',en:'Kibibyte',sym:'KiB',f:1024},
-   {id:'mib',ar:'ميبي بايت',en:'Mebibyte',sym:'MiB',f:1048576},
-   {id:'gib',ar:'جيبي بايت',en:'Gibibyte',sym:'GiB',f:1073741824},
-   {id:'tib',ar:'تيبي بايت',en:'Tebibyte',sym:'TiB',f:1099511627776}]}
+   {id:'kb',ar:'كيلوبايت',en:'Kilobyte',sym:'KB',f:1024},
+   {id:'mb',ar:'ميجابايت',en:'Megabyte',sym:'MB',f:1048576},
+   {id:'gb',ar:'جيجابايت',en:'Gigabyte',sym:'GB',f:1073741824},
+   {id:'tb',ar:'تيرابايت',en:'Terabyte',sym:'TB',f:1099511627776}]}
  ];
 
  var S={cat:'length',from:{},to:{},val:'1'};
@@ -12205,8 +12203,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   if(n===0)return '0';
   var a=Math.abs(n);
   /* الأرقام الصغيرة جدًا بتتكتب عشري عادي مش أس، لأن الأس مش مقروء في جدول */
-  if(a>=1e15||a<1e-9)return n.toExponential(4).replace(/\.?0+e/,'e');
-  if(a<1e-4)return n.toFixed(10).replace(/0+$/,'').replace(/\.$/,'');
+  if(a>=1e15||a<1e-12)return n.toExponential(4).replace(/\.?0+e/,'e');
+  if(a<1e-4)return n.toFixed(12).replace(/0+$/,'').replace(/\.$/,'');
   return String(Number(n.toPrecision(sig||10)));
  }
  function toBase(cat,u,v){
@@ -12267,8 +12265,11 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 
   var table=document.createElement('div'); table.className='conv-table'; table.id='convTable';
   var note=document.createElement('div'); note.className='conv-note';
-  note.textContent=T('كل التحويلات بتتم على الجهاز، ومفيش أي رقم بيتبعت للخادم. اضغط على أي وحدة تحت تختارها.',
-                    'Every conversion runs on this device and no number is sent anywhere. Tap a unit below to pick it.');
+  note.textContent=cat.id==='data'
+   ?T('١ بايت = ٨ بت، و١ كيلوبايت = ١٠٢٤ بايت، و١ ميجابايت = ١٠٢٤ كيلوبايت — نفس الحساب اللي ويندوز والموبايل بيستخدموه. وكل التحويلات بتتم على الجهاز.',
+      '1 byte = 8 bits, 1 KB = 1024 bytes, 1 MB = 1024 KB — the counting Windows and phones use. Every conversion runs on this device.')
+   :T('كل التحويلات بتتم على الجهاز، ومفيش أي رقم بيتبعت للخادم. اضغط على أي وحدة تحت تختارها.',
+      'Every conversion runs on this device and no number is sent anywhere. Tap a unit below to pick it.');
 
   var grid=document.createElement('div'); grid.className='conv-grid';
   var fwrap=document.createElement('div');
