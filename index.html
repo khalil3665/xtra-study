@@ -12200,13 +12200,14 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
           .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})
           .replace(/[٫،]/g,'.').replace(/[^\d.\-+eE]/g,'');
  }
- function num(n){
+ function num(n,sig){
   if(n===null||n===undefined||!isFinite(n))return '—';
   if(n===0)return '0';
   var a=Math.abs(n);
-  if(a>=1e15||a<1e-9)return n.toExponential(6).replace(/\.?0+e/,'e');
-  var r=Number(n.toPrecision(10));
-  return String(r);
+  /* الأرقام الصغيرة جدًا بتتكتب عشري عادي مش أس، لأن الأس مش مقروء في جدول */
+  if(a>=1e15||a<1e-9)return n.toExponential(4).replace(/\.?0+e/,'e');
+  if(a<1e-4)return n.toFixed(10).replace(/0+$/,'').replace(/\.$/,'');
+  return String(Number(n.toPrecision(sig||10)));
  }
  function toBase(cat,u,v){
   if(cat.temp){
@@ -12313,7 +12314,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
     var row=document.createElement('button'); row.type='button'; row.className='conv-row';
     row.style.cssText='width:100%;background:none;border:0;font:inherit;cursor:pointer;text-align:inherit';
     var lab=document.createElement('b'); lab.textContent=unitName(cat,u);
-    var numEl=document.createElement('span'); numEl.textContent=num(convert(cat,fromU,u,n));
+    var numEl=document.createElement('span'); numEl.textContent=num(convert(cat,fromU,u,n),6);
     row.appendChild(lab); row.appendChild(numEl);
     row.onclick=function(){ toSel.value=u.id; S.to[cat.id]=u.id; save(); paint() };
     table.appendChild(row);
