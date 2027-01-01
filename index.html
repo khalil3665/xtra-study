@@ -1850,6 +1850,11 @@ html body #examOut .xr-verdict{color:#fff!important}
 html body #examOut .xr-pct{color:#fff0cd!important}
 html body #examOut .xr-note{color:rgba(255,255,255,.92)!important;background:rgba(255,255,255,.14)!important}
 
+/* سطر بيقول الامتحان المعروض على أنهي مادة، فوق الامتحان نفسه */
+#examOut .xr-owner{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:2px 4px 10px;font-size:14px;line-height:1.55;color:var(--ink2)}
+#examOut .xr-owner .xr-owner-l{color:var(--mute);font-weight:700}
+#examOut .xr-owner b{color:var(--brand);font-weight:800}
+
 /* ---------- 10. the primary button's light end ---------- */
 /* white on the top of the button gradient (#9a80ff) measured 2.99:1 on "أنشئ الامتحان".
    The gradient starts deeper, so white clears 4.5 at the lightest point of the button. */
@@ -3124,6 +3129,9 @@ function addFiles(list){
    summary=null;SUMDOC=null;
    try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
    try{const o=$('#sumOut');if(o)o.replaceChildren()}catch(_){}
+   /* الامتحان القديم بدرجته ما يفضلش معروض كأنه امتحان الملف الجديد */
+   try{clearExam()}catch(_){}
+   try{LESSON_CTX=null}catch(_){}
    try{toast({kind:'ok',title:TX('مادة جديدة','New material'),sub:TX('بدأنا مادة جديدة بـ«'+files[0].name+'». الملف القديم لا يزال في المكتبة.','Started a new document with «'+files[0].name+'». The old file is still in your library.')})}catch(_){}
   }
  }catch(_){}
@@ -3756,11 +3764,19 @@ $('#goSum').addEventListener('click',async()=>{
   count('summary');
   try{dayNote('s')}catch(_){}
   SUMDOC={id:docId(t),names:currentNames(),at:Date.now()};saveSumDoc(SUMDOC);
+  /* ملخص لمادة غير اللي الامتحان المعروض اتبنى عليها: الامتحان بيتشال بدل ما
+     يفضل على الشاشة كأنه امتحان الملخص الجديد */
+  try{if(EXAM_DOC&&EXAM_DOC!==SUMDOC.id)clearExam()}catch(_){}
+  try{LESSON_CTX=null}catch(_){}
   bar.done(TX('اكتمل التلخيص','Summary ready'));
   renderSummary();
   try{var docRes=saveDoc({id:docId(t),title:String(summary.title||''),text:t,at:Date.now(),pages:(Object.keys(FILEPAGES).length?FILEPAGES[Object.keys(FILEPAGES)[0]]:0),ocr:Object.keys(OCR_FILES).length>0});paintDocNote(docRes)}catch(_){}
   try{localStorage.setItem('xs_sum',JSON.stringify(summary))}catch(_){} try{saveState()}catch(_){} try{window.__obCollapse&&window.__obCollapse()}catch(_){} $('#smsg').textContent='';show('sum');
- }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})}
+ }catch(e){bar.fail();showGenError($('#smsg'),e,function(){$('#goSum').click()})
+  /* لو الفشل حصل وانت جاي من درس في المنهج، الرسالة تقول الدرس ده وأنهي، وتاخده
+     راجع للدروس — بدل رسالة عامة على شاشة الرفع من غير سياق */
+  try{if(LESSON_CTX&&LESSON_CTX.lesson){var box=$('#smsg .errbox');if(box){box.insertBefore(h('div',{class:'small',style:'margin-bottom:6px'},PT('درس: ','Lesson: ')+'«'+LESSON_CTX.lesson+'»'),box.firstChild);box.appendChild(h('button',{class:'btn ghost',type:'button',style:'margin-top:8px',onclick:function(){try{show('cur')}catch(_){};try{window.__paintCur&&window.__paintCur()}catch(_){}}},TX('رجوع للدروس','Back to lessons')))}}}catch(_){}
+ }
  $('#goSum').disabled=false});
 
 /* Text lifted out of a PDF is not always the text a reader sees: bidi marks ride
@@ -4746,6 +4762,9 @@ $('#goExam').addEventListener('click',async()=>{
   count('exam');
   REVIEW_FOCUS=null;
   bar.done(TX('الامتحان جاهز','Exam ready'));
+  /* الامتحان ده اتبنى على المادة اللي في الخانة دلوقتي: السطر اللي فوقه بيعرض
+     اسمها، وأول ما المادة تتغير بيتشال هو */
+  try{EXAM_DOC=docId(t);EXAM_TITLE=(summary&&summary.title)?String(summary.title):''}catch(_){}
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
   setTimeout(function(){try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f)landOn(f)}catch(_){}},90);
  }catch(e){
@@ -5534,7 +5553,10 @@ function renderExam(qs,sampled,asked,restore,focus){
  const misses=(typeof missedSections==='function')?missedSections():[];
  const reviewBtn=misses.length?h('button',{class:'btn wide',type:'button',onclick:function(){REVIEW_FOCUS=misses.slice();try{$('#goExam').click()}catch(_){}}},PT('امتحان على اللي غلطت فيه ('+misses.length+')','An exam on what you missed ('+misses.length+')')):'';
  const reviewLine=misses.length?h('div',{class:'small',style:'margin:2px 0 8px'},PT('أسئلة على ما أخطأت فيه فقط: '+misses.join(' · '),'Questions on exactly what you missed: '+misses.join(' · '))):'';
- $('#examOut').replaceChildren(sc,advice,progLine,reviewBtn,reviewLine,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
+ /* الامتحان بيقول هو على أنهي مادة، فوق كل حاجة: بعد درس أو ملف جديد ما ينفعش
+    الطالب يفتكر إن ده امتحان المادة الجديدة */
+ const ownerLine=h('div',{class:'xr-owner'},h('span',{class:'xr-owner-l'},PT('امتحان على','Exam on')),h('b',{},'«'+(EXAM_TITLE||(summary&&summary.title)||PT('المادة الحالية','current material'))+'»'));
+ $('#examOut').replaceChildren(ownerLine,sc,advice,progLine,reviewBtn,reviewLine,short,note,focusLine,...cards,h('button',{class:'btn ghost wide',onclick:()=>$('#goExam').click()},'امتحان جديد'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',false)},'طباعة الأسئلة'),
   h('button',{class:'btn wide',onclick:()=>printKind('exam',true)},'طباعة + مفتاح الإجابة'),
   h('button',{class:'btn ghost wide',onclick:()=>openDownloadSheet('exam')},'تنزيل الامتحان'),
@@ -7321,7 +7343,7 @@ function saveState(){
  try{
   if(lastExam&&lastExam.length){
    localStorage.setItem(STATE_KEY,JSON.stringify({v:STATE_V,ts:Date.now(),
-    exam:{qs:lastExam,asked:lastExamAsked||null,sampled:!!lastExamSampled},
+    exam:{qs:lastExam,asked:lastExamAsked||null,sampled:!!lastExamSampled,doc:EXAM_DOC,title:EXAM_TITLE},
     answers:examAnswers||{}}));
   }else{
    localStorage.removeItem(STATE_KEY);
@@ -7339,6 +7361,36 @@ function loadState(){
   s.answers=(s.answers&&typeof s.answers==='object')?s.answers:{};
   return s;
  }catch(_){try{localStorage.removeItem(STATE_KEY)}catch(__){}return null}
+}
+/* الامتحان المعروض على الشاشة بيخصّ مادة واحدة بعينها، ومعاه إجاباته ودرجته.
+   أول ما الطالب يفتح مادة تانية، ولا حاجة من دول تفضل معروضة كأنها امتحان المادة
+   الجديدة: كان بيلاقي امتحان قديم عليه درجته، فبيصححه تاني ويتلخبط. */
+var EXAM_DOC='',EXAM_TITLE='',LESSON_CTX=null;
+function examOnScreen(){
+ try{return !!(document.querySelector('#examOut .qcard')||(typeof lastExam!=='undefined'&&lastExam&&lastExam.length))}catch(_){return false}
+}
+function clearExam(){
+ if(!examOnScreen()&&!EXAM_DOC&&!EXAM_TITLE)return false;
+ lastExam=null;lastExamAsked=null;lastExamSampled=false;examAnswers={};EXAM_DOC='';EXAM_TITLE='';
+ try{localStorage.removeItem(STATE_KEY)}catch(_){}
+ try{localStorage.removeItem('xs_exam_result')}catch(_){}
+ try{var o=document.getElementById('examOut');if(o)o.replaceChildren()}catch(_){}
+ try{var m=document.getElementById('emsg');if(m)m.textContent=''}catch(_){}
+ try{var b=document.getElementById('exBanner');if(b)b.remove()}catch(_){}
+ try{if(typeof paintBanner==='function')paintBanner()}catch(_){}
+ try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
+ return true;
+}
+/* مادة جديدة تبدأ نضيفة: نص الملف القديم ما يفضلش ملزوق مع الدرس الجديد. كان
+   الدرس بيتلخص مع الكتاب القديم اللي فوقه، فالملخص يرجع عن الكتاب مش عن الدرس،
+   والطالب يقول «مش بيكمل تلخيص الدرس». */
+function beginNewMaterial(){
+ try{Object.keys(texts).forEach(function(k){delete texts[k]})}catch(_){}
+ try{summary=null;SUMDOC=null}catch(_){}
+ try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
+ try{var o=document.getElementById('sumOut');if(o)o.replaceChildren()}catch(_){}
+ try{LESSON_CTX=null}catch(_){}
+ return clearExam();
 }
 function hasWork(){
  try{return !!(localStorage.getItem('xs_sum')||localStorage.getItem(STATE_KEY))}catch(_){return false}
@@ -7412,6 +7464,11 @@ function wipeWork(){
  });
  /* bring back the last exam with the answers the student had already marked */
  var st=loadState();
+ /* امتحان محفوظ لمادة غير الملخص المحفوظ: ما ينفعش يظهر كأنه امتحانه */
+ if(st&&st.exam){
+  try{EXAM_DOC=st.exam.doc||'';EXAM_TITLE=st.exam.title||''}catch(_){}
+  try{var sd=(typeof SUMDOC!=='undefined'&&SUMDOC&&SUMDOC.id)||'';if(EXAM_DOC&&sd&&EXAM_DOC!==sd){clearExam();st=null}}catch(_){}
+ }
  if(st&&st.exam){
   restoring=true;
   try{renderExam(st.exam.qs,!!st.exam.sampled,st.exam.asked,st.answers||{})}
@@ -12695,10 +12752,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
  function startLesson(lesson,unit){
   try{
+   /* درس جديد = مادة جديدة: نص أي ملف قديم بيتشال قبل التلخيص، والامتحان القديم
+      بدرجته بيتشال كمان — الاتنين كانوا بيفضلوا ملزوقين مع الدرس الجديد */
+   var hadOld=false;
+   try{hadOld=beginNewMaterial()}catch(_){}
+   try{LESSON_CTX={lesson:lesson,unit:unit?String(unit.title||''):''}}catch(_){}
    var ta=document.getElementById('paste');
    if(ta){ ta.value=brief(lesson,unit); try{ta.dispatchEvent(new Event('input',{bubbles:true}))}catch(_){} }
    var lvl=document.getElementById('lvl'); if(lvl&&!lvl.value)lvl.value='detailed';
    show('up');
+   if(hadOld)try{toast({kind:'ok',title:T('درس جديد','New lesson'),sub:T('بدأنا درس «'+lesson+'»، والامتحان القديم اللي كان معروض اتشال.','Started «'+lesson+'»; the exam that was on screen is cleared.')})}catch(_){}
    var g=document.getElementById('goSum');
    if(g){ try{g.scrollIntoView({block:'center'})}catch(_){}; setTimeout(function(){ try{g.click()}catch(_){} },350) }
   }catch(_){}
