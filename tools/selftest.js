@@ -327,6 +327,22 @@ const load = (p) => require(path.join(root, p));
   ok(r.statusCode === 200, 'a subscriber gets his exam through the same gate', r.statusCode);
   r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam', who: authCore.whoToken('pi-user-u9') }, '', '5.5.5.5');
   ok(r.statusCode === 403, 'an account with no subscription is still refused', r.statusCode);
+
+  // the bug from 1 Jan: the payment is granted under the Pi uid, the session is
+  // an account id, and the check asked only the account id — a paying student was
+  // told he was not subscribed.
+  const sess = await authCore.currentSession(mkReq('GET', null, cookie));
+  await core.extendEntitlement(sess.uid, 3, 'test-payment-under-pi-uid');
+  r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam' }, cookie, '5.5.5.6');
+  ok(r.statusCode === 200, 'a signed-in session whose payment sits under its Pi uid is let in', r.statusCode);
+  const em = await authCore.accountEntitlement(sess.uid);
+  ok(em.active === false, 'the account-id record really is empty in that case', em);
+
+  // and a second account with nothing at all is still refused
+  const signup2 = await call(load('api/auth/signup.js'), 'POST', { email: 'b@test.com', password: 'password-1' }, '', '6.6.6.1');
+  const cookieB = cookieOf(signup2);
+  r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam' }, cookieB, '6.6.6.2');
+  ok(r.statusCode === 403, 'another account with no payment is still refused', r.statusCode);
   delete process.env.PAYWALL_ENABLED;
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');

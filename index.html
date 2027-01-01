@@ -6049,17 +6049,22 @@ let SUB_BUSY=false;
    and answers in any browser; inside Pi Browser the Pi account answers. Outside
    both there is nothing to ask, and that is not a "no". */
 async function readEntitlement(){
+ let signedInNo=null;
  try{
   const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''),{headers:{accept:'application/json'}});
   const m=r.ok?await r.json():null;
   if(m&&m.signedIn){
    try{if(m.who)setWhoTok(m.who)}catch(_){}
-   if(m.entitlement)return {active:!!m.entitlement.active,expiresAt:m.entitlement.expiresAt||null};
+   /* الجلسة اللي ردّت «مفيش اشتراك» مش دليل كفاية: ممكن تكون جلسة حساب تاني
+      مربوط بنفس الشخص، والدفعة متسجلة على معرّف Pi. الساري بيرجع هنا على طول،
+      وغير الساري بيسيب مجال إن Pi يجاوب — قبل كده كان بيرجع «مش مشترك» وخلاص. */
+   if(m.entitlement&&m.entitlement.active)return {active:true,expiresAt:m.entitlement.expiresAt||null};
+   if(m.entitlement)signedInNo={active:false,expiresAt:m.entitlement.expiresAt||null};
   }
   if(m&&m.signedIn===false){try{setWhoTok('')}catch(_){}}
  }catch(_){}
- if(PI_UA){const e=await entitlement();if(e)return e}
- return null;
+ if(PI_UA){try{const e=await entitlement();if(e&&e.active)return e}catch(_){}}
+ return signedInNo;
 }
 /* Every outcome ends here: a date, a plain no, or the reason it could not tell. */
 async function verifySub(opts){
@@ -6232,7 +6237,9 @@ async function subscribe(tierKey,btn){
  }finally{ workOff(btn) }
 }
 async function entitlement(){
- if(ENT)return ENT;
+ /* إجابة «مش مشترك» محفوظة من أول تحميل (قبل ما Pi يرد) ما ينفعش تمنع سؤال
+    جديد: الساري المحفوظ بيرجع فورًا، والسلبي بيتسأل تاني. */
+ if(ENT&&ENT.active)return ENT;
  if(!PAY.paymentsReady)return ENT={active:false};
  /* a signed-in session already knows the subscription: no Pi prompt needed */
  try{const r=await fetch('/api/auth/me'+(whoTok()?('?who='+encodeURIComponent(whoTok())):''));const m=r.ok?await r.json():null;if(m&&m.signedIn&&m.entitlement&&m.entitlement.active)return ENT=m.entitlement}catch(_){}
