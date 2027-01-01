@@ -12786,13 +12786,39 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   bb.textContent=T('رجوع للرفع','Back to upload'); bb.onclick=function(){ try{show('up')}catch(_){} };
   back.appendChild(bb); card.appendChild(back);
   root.replaceChildren(card);
-  try{ if(root.offsetParent!==null){ var on=root.querySelector('.conv-cat[aria-pressed="true"]'); if(on)on.scrollIntoView({block:'nearest',inline:'center'}) } }catch(_){}
+  /* كل صف بيتزحّز لنفسه: الكود كان بيوسّط أول زرار مختار في الصفحة (زرار
+     المرحلة)، فالمادة المختارة كانت تفضل بره الشاشة */
+  try{
+   if(root.offsetParent!==null){
+    [].slice.call(root.querySelectorAll('.conv-cats')).forEach(function(row){
+     var on=row.querySelector('.conv-cat[aria-pressed="true"]');
+     if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+    });
+   }
+  }catch(_){}
  }
 
  /* الدرس بيبقى نص في خانة اللصق، وبيمشي في نفس طريق أي مادة مرفوعة */
  function brief(lesson,unit){
   var subject=ST.subject||'';
   var book=bookFor();
+  /* درس عنوانه مش عربي (رياضيات أو علوم بالإنجليزي، أو لغة أجنبية): لو النص اللي
+     بيتبعت للموديل عربي، الملخص بيرجع عربي لمادة إنجليزية. النص بيتكتب بلغة
+     الدرس، والتعليمات الأخيرة بتقول يكتب بنفس لغة عناوين الدرس. */
+  if(!/[\u0600-\u06FF]/.test(String(lesson||''))){
+   var L=[];
+   L.push('Curriculum: Egypt — '+stageLabel()+', '+gradeLabel());
+   L.push('Subject: '+subject);
+   if(book&&book.termEn)L.push('Term: '+book.termEn);
+   if(unit)L.push('Unit '+unit.number+': '+unit.title);
+   L.push('Lesson: '+lesson);
+   L.push('');
+   L.push('This is the lesson «'+lesson+'»'+(unit?' from the unit «'+unit.title+'»':'')+' in the '+subject+' curriculum for '+gradeLabel()+', as it appears in the ministry book.');
+   L.push('Cover the lesson as it is taught at this stage: the key concepts and their definitions, the rules and relations if any, worked examples from everyday life, the mistakes students commonly make, and a few quick revision questions.');
+   L.push('Important: stay with what is known and certain in this lesson. Do not invent numbers, units, constants, dates or terms you are not sure of — if you are unsure of a value, write the idea without it rather than a wrong number.');
+   L.push('Write the whole answer in the language of the lesson title above, in the lesson’s own order of topics, and do not translate the terms into another language.');
+   return L.join('\n');
+  }
   var lines=[];
   lines.push('منهج: مناهج مصر الدراسية — '+stageLabel()+' — '+gradeLabel());
   lines.push('المادة: '+subject);
