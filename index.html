@@ -2030,6 +2030,8 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
  color:var(--brand);font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
 #cur .cur-lesson span{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4}
 #cur .cur-lesson:active{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+#cur .cur-unit{margin:14px 0 4px;font-size:12.5px;font-weight:900;color:var(--brand);line-height:1.5}
+#cur .cur-page{flex:0 0 auto;font-style:normal;font-size:11.5px;font-weight:700;color:var(--mute)}
 /* ---------- محوّل المقاييس ---------- */
 #conv .conv-cats,#cur .conv-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #conv .conv-cats::-webkit-scrollbar,#cur .conv-cats::-webkit-scrollbar{display:none}
@@ -12515,6 +12517,46 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   ]
  };
 
+ /* ---------- الكتب الرسمية ----------
+    لما يكون عندنا هيكل كتاب الوزارة نفسه (وحدات ودروس وترتيبها وأرقام صفحاتها)،
+    الدروس بتيجي منه مش من القائمة المولَّدة. المفتاح: مرحلة+صف|المادة، زي 'e2|العلوم'.
+    عشان نضيف كتاب تاني: بنحط كائن جديد بنفس الشكل ده وبس — مفيش كود بيتغيّر. */
+ var BOOKS={
+  'e2|العلوم':{
+   term:'الفصل الدراسي الأول',
+   termEn:'First term',
+   year:'2026-2027',
+   source:'كتاب الوزارة — العلوم، الصف الثاني الإعدادي، الترم الأول',
+   sourceEn:'the ministry book — Science, Grade 8, first term',
+   units:[
+    {number:1,title:'المادة والطاقة',lessons:[
+     {order:1,title:'حالات المادة',page:2},
+     {order:2,title:'تغير حالات المادة',page:10},
+     {order:3,title:'الطاقة الداخلية ودرجة الحرارة',page:21},
+     {order:4,title:'طرق انتقال الحرارة',page:30}]},
+    {number:2,title:'المادة والتفاعلات الكيميائية',lessons:[
+     {order:5,title:'التفاعلات الكيميائية',page:40},
+     {order:6,title:'المعادلة الكيميائية',page:49},
+     {order:7,title:'كيمياء التغذية',page:57}]},
+    {number:3,title:'تدفق الطاقة في عمليتي البناء الضوئي والتنفس الخلوي',lessons:[
+     {order:8,title:'عملية البناء الضوئي',page:65},
+     {order:9,title:'عملية التنفس الخلوي',page:75}]},
+    {number:4,title:'العمليات الجيولوجية',lessons:[
+     {order:10,title:'تغير سطح الأرض',page:83},
+     {order:11,title:'تكوين المعادن والتربة',page:91}]}
+   ]
+  }
+ };
+ function bookFor(){ return BOOKS[gradeId()+'|'+(ST.subject||'')]||null }
+ function bookLesson(book,title){
+  if(!book)return null;
+  for(var i=0;i<book.units.length;i++){
+   var u=book.units[i];
+   for(var j=0;j<u.lessons.length;j++)if(u.lessons[j].title===title)return {unit:u,lesson:u.lessons[j]};
+  }
+  return null;
+ }
+
  var GRADE_AR={p:['الأول','الثاني','الثالث','الرابع','الخامس','السادس'],e:['الأول','الثاني','الثالث'],s:['الأول','الثاني','الثالث']};
  var GRADE_EN={p:['Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6'],e:['Grade 7','Grade 8','Grade 9'],s:['Grade 10','Grade 11','Grade 12']};
 
@@ -12522,6 +12564,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  try{ var raw=localStorage.getItem(CUR_KEY); if(raw){var g=JSON.parse(raw); if(g&&g.stage)ST=g;} }catch(_){}
  function save(){try{localStorage.setItem(CUR_KEY,JSON.stringify(ST))}catch(_){}}
 
+ function countLessons(book){ var n=0; (book.units||[]).forEach(function(u){n+=(u.lessons||[]).length}); return n }
  function gradeId(){ return ST.stage+ST.grade }
  function subjects(){ return SUBJ[gradeId()]||[] }
  function gradeLabel(){ var i=ST.grade-1; return T('الصف '+GRADE_AR[ST.stage][i]+' '+({p:'الابتدائي',e:'الإعدادي',s:'الثانوي'})[ST.stage], GRADE_EN[ST.stage][i]) }
@@ -12538,8 +12581,12 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  function build(){
   var subs=subjects();
   if(ST.subject&&!subs.some(function(s){return s.ar===ST.subject}))ST.subject=null;
-  if(ST.lesson){ var cur=subs.filter(function(s){return s.ar===ST.subject})[0];
-   if(!cur||cur.lessons.indexOf(ST.lesson)<0)ST.lesson=null; }
+  if(ST.lesson){
+   var cur=subs.filter(function(s){return s.ar===ST.subject})[0];
+   var bk=bookFor();
+   var ok=bk?!!bookLesson(bk,ST.lesson):(cur&&cur.lessons.indexOf(ST.lesson)>=0);
+   if(!ok)ST.lesson=null;
+  }
 
   var head=document.createElement('div');
   var eye=document.createElement('span'); eye.className='eyebrow'; eye.textContent=T('مناهج','Curricula');
@@ -12548,9 +12595,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   p.textContent=T('اختار المرحلة والصف والمادة والدرس، وأنا أجهزلك ملخص وامتحان على الدرس ده، ويكمل معاك باقي المنهج.',
                  'Pick the stage, grade, subject and lesson, and you get a summary and an exam on that lesson, and you can carry on through the curriculum.');
   var note=document.createElement('div'); note.className='conv-note';
-  note.textContent=T('المادة هنا محتوى دراسي مولَّد على موضوعات المنهج، مش نسخة من الكتاب المدرسي.',
-                    'This is generated study content on the curriculum topics, not a copy of the textbook.');
-  head.appendChild(eye); head.appendChild(h2); head.appendChild(p); head.appendChild(note);
+  var bkNote=bookFor();
+  note.textContent=bkNote
+   ?T('الوحدات والدروس هنا مطابقة لمنهج الوزارة ('+bkNote.source+')، والمادة الدراسية مولَّدة عليها — مش منقولة من الكتاب المدرسي.',
+      'The units and lessons here match the ministry curriculum ('+(bkNote.sourceEn||bkNote.source)+'), and the study material is generated on them — not copied from the textbook.')
+   :T('المادة هنا محتوى دراسي مولَّد على موضوعات المنهج، مش نسخة من الكتاب المدرسي.',
+      'This is generated study content on the curriculum topics, not a copy of the textbook.');
+  var upNote=document.createElement('div'); upNote.className='conv-note'; upNote.style.marginTop='6px';
+  upNote.textContent=T('وعايز نص كتابك بالحرف؟ ارفعه من تاب «الرفع» وأنا ألخصه هو نفسه.',
+                       'Want the exact text of your own book? Upload it from the “Upload” tab and I will summarise that.');
+  head.appendChild(eye); head.appendChild(h2); head.appendChild(p); head.appendChild(note); head.appendChild(upNote);
 
   var stageRow=document.createElement('div'); stageRow.className='conv-cats';
   STAGES.forEach(function(s){
@@ -12574,6 +12628,30 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var hint=document.createElement('div'); hint.className='small';
    hint.textContent=T('اختار المادة عشان تشوف دروسها.','Pick a subject to see its lessons.');
    lessonBox.appendChild(hint);
+  } else if(bookFor()){
+   var book=bookFor();
+   var meta=document.createElement('div'); meta.className='small';
+   meta.style.margin='10px 0 2px';
+   var nu=book.units.length, nl=countLessons(book);
+   var unitsAr=nu===1?'وحدة واحدة':(nu===2?'وحدتان':(nu<=10?nu+' وحدات':nu+' وحدة'));
+   var lesAr=nl===1?'درس واحد':(nl===2?'درسان':(nl<=10?nl+' دروس':nl+' درسًا'));
+   meta.textContent=T(book.term+' · '+book.year+' · '+unitsAr+' و'+lesAr,
+                      (book.termEn||book.term)+' · '+book.year+' · '+nu+' units, '+nl+' lessons');
+   lessonBox.appendChild(meta);
+   book.units.forEach(function(u){
+    var uh=document.createElement('div'); uh.className='cur-unit';
+    uh.textContent=T('الوحدة '+u.number+': '+u.title,'Unit '+u.number+': '+u.title);
+    lessonBox.appendChild(uh);
+    u.lessons.forEach(function(l){
+     var b=document.createElement('button'); b.type='button'; b.className='cur-lesson';
+     var n=document.createElement('b'); n.textContent=String(l.order);
+     var t=document.createElement('span'); t.textContent=l.title;
+     var pg=document.createElement('i'); pg.className='cur-page'; pg.textContent=T('ص '+l.page,'p. '+l.page);
+     b.appendChild(n); b.appendChild(t); b.appendChild(pg);
+     b.onclick=function(){ ST.lesson=l.title; save(); startLesson(l.title,u) };
+     lessonBox.appendChild(b);
+    });
+   });
   } else {
    var cur=subs.filter(function(s){return s.ar===ST.subject})[0];
    cur.lessons.forEach(function(l,ix){
@@ -12598,22 +12676,27 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }
 
  /* الدرس بيبقى نص في خانة اللصق، وبيمشي في نفس طريق أي مادة مرفوعة */
- function brief(lesson){
+ function brief(lesson,unit){
   var subject=ST.subject||'';
+  var book=bookFor();
   var lines=[];
   lines.push('منهج: مناهج مصر الدراسية — '+stageLabel()+' — '+gradeLabel());
   lines.push('المادة: '+subject);
+  if(book&&book.term)lines.push('الفصل الدراسي: '+(book.termEn?book.term:book.term));
+  if(unit)lines.push('الوحدة '+unit.number+': '+unit.title);
   lines.push('الدرس: '+lesson);
   lines.push('');
-  lines.push('هذا درس من المنهج المصري في '+subject+' لـ'+gradeLabel()+'.');
+  lines.push('هذا هو درس «'+lesson+'»'+(unit?' من الوحدة «'+unit.title+'»':'')+' في منهج '+subject+' لـ'+gradeLabel()+'، كما ورد في كتاب الوزارة.');
   lines.push('غطِّ الدرس كما يُدرَّس في هذه المرحلة: المفاهيم الأساسية وتعريفاتها، القوانين والعلاقات إن وُجدت، أمثلة محلولة من الحياة اليومية، والأخطاء الشائعة عند الطلبة، وأسئلة سريعة للمراجعة.');
-  lines.push('اكتب بلغة عربية واضحة مناسبة للمرحلة، وبنفس ترتيب موضوعات الدرس.');
+  /* الدرس الرسمي بيتطلب أمانة في الأرقام: الرقم الغلط أسوأ من الرقم الغايب */
+  lines.push('مهم: التزم بما هو معروف ومؤكد في هذا الدرس. ما تختلقش أرقامًا ولا وحدات قياس ولا ثوابت ولا تواريخ ولا مصطلحات إنجليزية غير متأكد منها — لو مش متأكد من قيمة، اكتب الفكرة بدونها بدل ما تكتب رقمًا غلط.');
+  lines.push('اكتب بلغة عربية فصحى واضحة مناسبة للمرحلة، وبنفس ترتيب موضوعات الدرس.');
   return lines.join('\n');
  }
- function startLesson(lesson){
+ function startLesson(lesson,unit){
   try{
    var ta=document.getElementById('paste');
-   if(ta){ ta.value=brief(lesson); try{ta.dispatchEvent(new Event('input',{bubbles:true}))}catch(_){} }
+   if(ta){ ta.value=brief(lesson,unit); try{ta.dispatchEvent(new Event('input',{bubbles:true}))}catch(_){} }
    var lvl=document.getElementById('lvl'); if(lvl&&!lvl.value)lvl.value='detailed';
    show('up');
    var g=document.getElementById('goSum');
