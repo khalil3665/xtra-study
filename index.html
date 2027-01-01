@@ -7156,8 +7156,13 @@ function downloadKind(kind,withKey){
    document.documentElement.style.overflow='hidden';
    if(subBtn)subBtn.setAttribute('aria-expanded',which==='sub'?'true':'false');
    if(setBtn)setBtn.setAttribute('aria-expanded',which==='set'?'true':'false');
-   if(target&&target.scrollIntoView)target.scrollIntoView({block:'start'});
-   else sheet.scrollTop=0;
+   /* الشيت بيفتح من فوق عند كارت الاشتراك، حتى لما يتفتح من زرار الإعدادات:
+      كارت الاشتراك هو أول كارت في الشيت، فالفتح بيبدأ منه بدل ما ينط للكارت
+      اللي تحته. وزرار «الاشتراك» بيفضل ينط لكارته زي ما هو. */
+   try{
+    if(which==='sub'&&target&&target.scrollIntoView)target.scrollIntoView({block:'start'});
+    else sheet.scrollTop=0;
+   }catch(_){try{sheet.scrollTop=0}catch(__){}}
    /* The delete row is added when the sheet opens, never when it is built. Built
       that early it reads the session before the page has one, and the throw takes
       the whole settings sheet with it — which is exactly how the settings entry
