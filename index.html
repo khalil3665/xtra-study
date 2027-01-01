@@ -3673,6 +3673,11 @@ async function rawCall(prompt,maxTokens,lang,kind){
     اللي بيتقفلوا على غير المشتركين — والخادم هو اللي بيقرر */
  const payload={prompt:prompt+langDirective(lang),max_tokens:maxTokens||8000};
  if(kind)payload.kind=kind;
+ /* الخادم بيقفل الامتحان والمرشدين على جلسة أو على التوكن الموقّع. جوه متصفح Pi
+    الكوكي مش بيسافر، فالطلب كان بيوصل من غير أي هوية والرد «تحتاج تسجيل الدخول
+    واشتراكًا نشطًا» لطالب دافع. التوكن بيسافر مع الطلب نفسه. */
+ if(kind==='exam'||kind==='mentor'){ try{ if(!whoTok())await entitlement() }catch(_){} }
+ try{ const w=whoTok(); if(w)payload.who=w }catch(_){}
  const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
  /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
