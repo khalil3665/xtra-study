@@ -7392,6 +7392,9 @@ function beginNewMaterial(){
  try{had=had||!!summary;summary=null;SUMDOC=null}catch(_){}
  try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
  try{var o=document.getElementById('sumOut');if(o)o.replaceChildren()}catch(_){}
+ /* كارت قراءة الملفات وعدّاد «ملف واحد · ٥١ كلمة» بتاع المادة القديمة بيتشالوا معاها */
+ try{if(typeof renderFiles==='function')renderFiles()}catch(_){}
+ try{var fp=document.getElementById('fmsg-prog');if(fp)fp.remove()}catch(_){}
  try{LESSON_CTX=null}catch(_){}
  var hadExam=clearExam();
  return had||hadExam;
