@@ -4764,7 +4764,7 @@ $('#goExam').addEventListener('click',async()=>{
   bar.done(TX('الامتحان جاهز','Exam ready'));
   /* الامتحان ده اتبنى على المادة اللي في الخانة دلوقتي: السطر اللي فوقه بيعرض
      اسمها، وأول ما المادة تتغير بيتشال هو */
-  try{EXAM_DOC=docId(t);EXAM_TITLE=(summary&&summary.title)?String(summary.title):''}catch(_){}
+  try{EXAM_DOC=docId(t);EXAM_TITLE=(summary&&summary.title)?String(summary.title):((typeof currentNames==='function')?(currentNames()||[]).join(' · '):'')}catch(_){}
   renderExam(questions,sampled,counts,null,focus);$('#emsg').textContent='';
   setTimeout(function(){try{const o=$('#examOut');const f=o&&o.firstElementChild;if(f)landOn(f)}catch(_){}},90);
  }catch(e){
@@ -7376,6 +7376,8 @@ function clearExam(){
  try{localStorage.removeItem('xs_exam_result')}catch(_){}
  try{var o=document.getElementById('examOut');if(o)o.replaceChildren()}catch(_){}
  try{var m=document.getElementById('emsg');if(m)m.textContent=''}catch(_){}
+ /* كارت «الامتحان جاهز ١٠٠٪» بتاع الامتحان القديم بيتشال معاه */
+ try{var pg=document.getElementById('emsg-prog');if(pg)pg.remove()}catch(_){}
  try{var b=document.getElementById('exBanner');if(b)b.remove()}catch(_){}
  try{if(typeof paintBanner==='function')paintBanner()}catch(_){}
  try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
@@ -7385,12 +7387,14 @@ function clearExam(){
    الدرس بيتلخص مع الكتاب القديم اللي فوقه، فالملخص يرجع عن الكتاب مش عن الدرس،
    والطالب يقول «مش بيكمل تلخيص الدرس». */
 function beginNewMaterial(){
- try{Object.keys(texts).forEach(function(k){delete texts[k]})}catch(_){}
- try{summary=null;SUMDOC=null}catch(_){}
+ var had=false;
+ try{had=Object.keys(texts).length>0;Object.keys(texts).forEach(function(k){delete texts[k]})}catch(_){}
+ try{had=had||!!summary;summary=null;SUMDOC=null}catch(_){}
  try{localStorage.removeItem('xs_sum');localStorage.removeItem('xs_sum_doc')}catch(_){}
  try{var o=document.getElementById('sumOut');if(o)o.replaceChildren()}catch(_){}
  try{LESSON_CTX=null}catch(_){}
- return clearExam();
+ var hadExam=clearExam();
+ return had||hadExam;
 }
 function hasWork(){
  try{return !!(localStorage.getItem('xs_sum')||localStorage.getItem(STATE_KEY))}catch(_){return false}
@@ -12761,7 +12765,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    if(ta){ ta.value=brief(lesson,unit); try{ta.dispatchEvent(new Event('input',{bubbles:true}))}catch(_){} }
    var lvl=document.getElementById('lvl'); if(lvl&&!lvl.value)lvl.value='detailed';
    show('up');
-   if(hadOld)try{toast({kind:'ok',title:T('درس جديد','New lesson'),sub:T('بدأنا درس «'+lesson+'»، والامتحان القديم اللي كان معروض اتشال.','Started «'+lesson+'»; the exam that was on screen is cleared.')})}catch(_){}
+   if(hadOld)try{toast({kind:'ok',title:T('درس جديد','New lesson'),sub:T('بدأنا درس «'+lesson+'» لوحده، من غير أي مادة أو امتحان قديم.','Started «'+lesson+'» on its own, with no old material or exam in it.')})}catch(_){}
    var g=document.getElementById('goSum');
    if(g){ try{g.scrollIntoView({block:'center'})}catch(_){}; setTimeout(function(){ try{g.click()}catch(_){} },350) }
   }catch(_){}
