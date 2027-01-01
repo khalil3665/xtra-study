@@ -2021,6 +2021,15 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 .goal-row .linkbtn{min-height:40px;flex:0 0 auto;padding:0 6px}
 .rew-row{font-size:12.5px;font-weight:700;color:var(--ink2);padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}
 .rew-row:last-child{border-bottom:0}
+/* ---------- المناهج ---------- */
+#cur .cur-lessons{margin-top:12px;border-top:1px solid var(--line)}
+#cur .cur-lesson{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 4px;
+ background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:var(--ink);text-align:inherit;cursor:pointer}
+#cur .cur-lesson:last-child{border-bottom:0}
+#cur .cur-lesson b{flex:0 0 26px;height:26px;border-radius:999px;background:color-mix(in srgb,var(--brand) 12%,var(--card));
+ color:var(--brand);font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+#cur .cur-lesson span{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4}
+#cur .cur-lesson:active{background:color-mix(in srgb,var(--brand) 6%,transparent)}
 /* ---------- محوّل المقاييس ---------- */
 #conv .conv-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #conv .conv-cats::-webkit-scrollbar{display:none}
@@ -2477,6 +2486,16 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
   <textarea id="paste" rows="4" placeholder="الصق المحتوى الدراسي..."></textarea>
  </div>
 
+ <div class="card" id="curCard">
+  <span class="eyebrow">المناهج</span>
+  <h2>مناهج مصر الدراسية</h2>
+  <div class="small">اختار المرحلة والصف والمادة والدرس، ويطلعلك ملخص وامتحان على الدرس — من غير ما ترفع أي ملف.</div>
+  <div class="nd-acts">
+   <button class="btn" id="curOpen" type="button">افتح المناهج</button>
+  </div>
+  <div class="conv-note" style="margin-top:10px">المادة هنا محتوى دراسي مولَّد على موضوعات المنهج، مش نسخة من الكتاب المدرسي.</div>
+ </div>
+
  <div class="card" id="subCard">
   <span class="eyebrow">الاشتراك</span>
   <h2>الاشتراك بـ Pi</h2>
@@ -2564,6 +2583,9 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
 <!-- محوّل المقاييس: صفحة كاملة في تاب لوحده، مفيش أي طلب للخادم -->
 <section id="conv" class="hide"></section>
 
+<!-- المناهج الدراسية: بتتفتح من كارت في الرفع، وبتستخدم نفس طريق التلخيص -->
+<section id="cur" class="hide"></section>
+
 <div class="foot">XTRA STUDY · مذاكرة أذكى، لا أطول<br><a href="/intro" style="color:inherit;text-decoration:underline;opacity:.9">إيه <bdi>XTRA STUDY</bdi>؟</a><a href="/privacy" data-doc="privacy" style="color:inherit;text-decoration:underline;opacity:.9">سياسة الخصوصية</a><a href="/terms" data-doc="terms" style="color:inherit;text-decoration:underline;opacity:.9">شروط الاستخدام</a><a href="mailto:khkma@hotmail.com?subject=XTRA%20STUDY" style="color:inherit;text-decoration:underline;opacity:.9">الدعم</a></div>
 </div>
 
@@ -2637,7 +2659,7 @@ function landOn(el){
  },520);
 }
 function show(t){
- ['up','sum','exam','mentor','conv'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
+ ['up','sum','exam','mentor','conv','cur'].forEach(i=>$('#'+i).classList.toggle('hide',i!==t));
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  /* past the upload step the page is a workspace, not a landing page */
  try{document.body.classList.toggle('work',t!=='up')}catch(_){}
@@ -6463,6 +6485,7 @@ function applyLang(){
  try{if(typeof lastExam!=='undefined'&&lastExam&&lastExam.length&&document.querySelector('#examOut').children.length)renderExam(lastExam,lastExamSampled,lastExamAsked,examAnswers)}catch(_){}
  try{if(typeof paintSub==='function')paintSub()}catch(_){}
  try{if(window.__paintConv)window.__paintConv()}catch(_){}
+ try{if(window.__paintCur)window.__paintCur()}catch(_){}
  try{if(typeof paintSavedBar==='function')paintSavedBar()}catch(_){}
 }
 function setLang(next){
@@ -12071,6 +12094,17 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 </script>
 
 <script>
+/* the curriculum card opens its own screen; the converter tab is untouched */
+(function(){
+ function wire(){
+  var b=document.getElementById('curOpen');
+  if(b&&!b.__wired){ b.__wired=1; b.onclick=function(){ try{show('cur')}catch(_){}; try{window.__paintCur&&window.__paintCur()}catch(_){} } }
+ }
+ wire(); setTimeout(wire,800); setTimeout(wire,2500);
+ document.addEventListener('click',function(e){ if(e.target&&e.target.id==='curOpen'){ try{show('cur')}catch(_){} } },true);
+})();
+</script>
+<script>
 /* ---------- محوّل المقاييس العالمية ----------
    صفحة كاملة في تاب لوحده، وبتحسب على الجهاز: مفيش أي طلب للخادم ومفيش أي
    حاجة بتتسجل. كل مقياس ليه وحداته، والتحويل بيمشي على وحدة أساس واحدة
@@ -12349,6 +12383,245 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
   }catch(_){}
  };
  window.__paintConv=function(){ try{build(); window.__convReveal()}catch(_){} };
+ build();
+})();
+</script>
+
+<script>
+/* ---------- المناهج الدراسية: مصر ----------
+   الطالب بيختار المرحلة، الصف، المادة، الدرس، والتطبيق بيبني له مادة الدرس
+   ويمشي بيها في نفس الطريق اللي بيمشي بيه أي ملف مرفوع: ملخص، امتحان، مرشدين،
+   مراجعة، تنزيل، قراءة صوتية. مفيش أي حاجة جديدة بتتبعت للخادم: الدرس نص
+   بيتكتب في خانة اللصق وبيتلخص زي أي مادة.
+   المنهج نفسه: أسماء المواد للمرحلة الثانوية من القرار الوزاري ٢٣٤ لسنة ٢٠٢٥
+   (المنشور على موقع الوزارة)، ومواد الابتدائي والإعدادي من هيكل المناهج
+   المعروف، والدروس على مستوى الوحدات والموضوعات الأساسية. */
+(function(){
+ var T=function(a,b){return (typeof LANG!=='undefined'&&LANG==='en')?b:a};
+ var CUR_KEY='xs_cur';
+
+ var STAGES=[
+  {id:'p',ar:'الابتدائي',en:'Primary',grades:[1,2,3,4,5,6]},
+  {id:'e',ar:'الإعدادي',en:'Preparatory',grades:[1,2,3]},
+  {id:'s',ar:'الثانوي',en:'Secondary',grades:[1,2,3]}
+ ];
+
+ function S(ar,lessons){return {ar:ar,lessons:lessons}}
+
+ var SUBJ={
+  'p1':[
+   S('اللغة العربية',['الحروف والأصوات','القراءة الجهرية','التعبير الشفهي','الخط والنسخ','المفردات والأناشيد']),
+   S('الرياضيات',['الأعداد من ١ إلى ١٠','الجمع حتى ١٠','الطرح حتى ١٠','الأعداد حتى ١٠٠','الأشكال الهندسية','القياس والمقارنة']),
+   S('اللغة الإنجليزية',['الحروف والأصوات','الكلمات البسيطة','الأرقام','التحيات والأسرة']),
+   S('التربية الدينية',['القرآن الكريم','آداب المسلم','قصص الأنبياء']),
+   S('متعدد التخصصات',['أنا وأسرتي','الحيوانات والنباتات','الماء والهواء','صحتي وسلامتي'])
+  ],
+  'p2':[
+   S('اللغة العربية',['القراءة والفهم','التعبير الكتابي','الأنماط اللغوية','الإملاء','المفردات والجمل']),
+   S('الرياضيات',['الأعداد حتى ٩٩٩','الجمع مع الحمل','الطرح مع الاستلاف','الضرب كجمع متكرر','الأشكال والمساحات','النقود والقياس']),
+   S('اللغة الإنجليزية',['الأصوات والكلمات','الجمل البسيطة','الألوان والأرقام','أفراد الأسرة']),
+   S('التربية الدينية',['القرآن الكريم','أركان الإسلام','آداب التعامل']),
+   S('متعدد التخصصات',['بيئتي من حولي','النباتات والحيوانات','الغذاء والصحة','الماء والكهرباء'])
+  ],
+  'p3':[
+   S('اللغة العربية',['القراءة والاستيعاب','التعبير الكتابي','التراكيب اللغوية','الإملاء والخط','المفردات والتعبيرات']),
+   S('الرياضيات',['الأعداد حتى ٩٩٩٩','الضرب والقسمة','الكسور البسيطة','المحيط والمساحة','الزمن والقياس','الأشكال الهندسية']),
+   S('اللغة الإنجليزية',['الكلمات والجمل','القراءة القصيرة','الأرقام والوقت','الوصف والتحية']),
+   S('العلوم',['المادة وخصائصها','الكائنات الحية','القوى والحركة','الأرض والفضاء']),
+   S('التربية الدينية',['القرآن الكريم','السيرة النبوية','الأخلاق والسلوك'])
+  ],
+  'p4':[
+   S('اللغة العربية',['القراءة والفهم','النحو: الجملة الاسمية','النحو: الجملة الفعلية','التعبير الكتابي','الإملاء','البلاغة والتذوق']),
+   S('الرياضيات',['الأعداد الكبيرة','العمليات الأربع','الكسور','الأعداد العشرية','الهندسة والقياس','الإحصاء البسيط']),
+   S('العلوم',['الخلية والكائنات الحية','أجهزة جسم الإنسان','المادة وتحولاتها','القوى والحركة','الطاقة','الأرض والفضاء']),
+   S('الدراسات الاجتماعية',['موقع مصر وأهميته','مناخ مصر','سكان مصر','تاريخ مصر القديم']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing']),
+   S('تكنولوجيا المعلومات',['مكونات الحاسب','الإنترنت والبحث','البرمجة البسيطة'])
+  ],
+  'p5':[
+   S('اللغة العربية',['القراءة والفهم','النحو: المبتدأ والخبر','النحو: الفاعل والمفعول','التعبير الكتابي','الإملاء','البلاغة']),
+   S('الرياضيات',['الأعداد والعمليات','الكسور والأعداد العشرية','النسبة والتناسب','الهندسة: الزوايا والمضلعات','المحيط والمساحة','الإحصاء']),
+   S('العلوم',['الجهاز الهضمي','الجهاز التنفسي','الجهاز الدوري','المادة والتغيرات','القوى والحركة','الطاقة والكهرباء']),
+   S('الدراسات الاجتماعية',['جغرافيا مصر','الموارد الطبيعية','تاريخ مصر الإسلامية','الحياة الاجتماعية']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing']),
+   S('تكنولوجيا المعلومات',['معالجة النصوص','الإنترنت الآمن','البرمجة بالمربعات'])
+  ],
+  'p6':[
+   S('اللغة العربية',['القراءة والفهم','النحو: كان وأخواتها','النحو: الأسماء والحروف','التعبير الكتابي','الإملاء','البلاغة']),
+   S('الرياضيات',['الأعداد والعمليات','الكسور والعمليات عليها','الأعداد العشرية','النسبة والمعدل','الهندسة والقياس','الإحصاء والاحتمال']),
+   S('العلوم',['الخلية والانقسام','الوراثة','الجهاز العصبي','المادة والتفاعلات','القوى والحركة','الكهرباء والمغناطيسية']),
+   S('الدراسات الاجتماعية',['مصر في العصر الحديث','الاقتصاد المصري','جغرافيا العالم','المواطنة']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing']),
+   S('تكنولوجيا المعلومات',['الجداول الحسابية','العروض التقديمية','البرمجة'])
+  ],
+  'e1':[
+   S('اللغة العربية',['القراءة والنصوص','النحو: المبتدأ والخبر','النحو: الفعل والفاعل','النحو: المفعول به','البلاغة: التشبيه والاستعارة','التعبير الكتابي']),
+   S('الرياضيات',['الأعداد النسبية','المعادلات من الدرجة الأولى','النسبة والتناسب','الهندسة: الزوايا والمستقيمات','المثلثات وتطابقه','المساحات والحجوم']),
+   S('العلوم',['المادة وتركيبها','الذرة والعناصر','الحركة والقوى','الطاقة وتحولاتها','الكائنات الحية وتصنيفها','التغذية والنمو']),
+   S('الدراسات الاجتماعية',['جغرافيا مصر والعالم','التاريخ الإسلامي','الحضارة المصرية','الموارد والتنمية']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing']),
+   S('تكنولوجيا المعلومات',['الحاسب والبرمجيات','الإنترنت','البرمجة']),
+   S('المهارات المهنية',['مهارات الحياة','المشروعات الصغيرة','السلامة والصحة'])
+  ],
+  'e2':[
+   S('اللغة العربية',['القراءة والنصوص','النحو: كان وأخواتها','النحو: إن وأخواتها','النحو: الأسماء المبنية','البلاغة','التعبير']),
+   S('الرياضيات',['الأعداد الحقيقية','المعادلات والمتباينات','كثيرات الحدود','الهندسة: التشابه','الدائرة','الإحصاء']),
+   S('العلوم',['التفاعلات الكيميائية','الجدول الدوري','الحركة والقوى','الشغل والطاقة','الأجهزة الحيوية','البيئة']),
+   S('الدراسات الاجتماعية',['جغرافيا العالم','التاريخ الحديث','مصر والاستعمار','الاقتصاد']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing']),
+   S('تكنولوجيا المعلومات',['قواعد البيانات','البرمجة','الأمن الرقمي']),
+   S('المهارات المهنية',['ريادة الأعمال','مهارات العمل','السلامة المهنية'])
+  ],
+  'e3':[
+   S('اللغة العربية',['القراءة والنصوص','النحو: إعراب الفعل','النحو: الأساليب','البلاغة','العروض','التعبير']),
+   S('الرياضيات',['الدوال','الهندسة التحليلية','المتجهات','حساب المثلثات','الإحصاء والاحتمال']),
+   S('العلوم',['الكيمياء العضوية','الكهرباء','الوراثة','الطاقة','البيئة والتلوث']),
+   S('الدراسات الاجتماعية',['التاريخ المصري الحديث','القضية الفلسطينية','الجغرافيا السياسية','الاقتصاد المصري']),
+   S('اللغة الإنجليزية',['Reading','Vocabulary','Grammar','Writing'])
+  ],
+  's1':[
+   S('اللغة العربية',['القراءة والنصوص','النحو: المبتدأ والخبر','كان وأخواتها','البلاغة','الأدب والنقد','التعبير']),
+   S('اللغة الأجنبية الأولى',['Reading','Vocabulary','Grammar','Writing']),
+   S('التاريخ',['مصر القديمة','الحضارات القديمة','مصر الإسلامية','مصر الحديثة']),
+   S('الرياضيات',['كثيرات الحدود','المعادلات التربيعية','الدوال','حساب المثلثات','الهندسة التحليلية','المتجهات']),
+   S('العلوم المتكاملة',['الحركة والقوى','الطاقة','المادة والتفاعلات','الأنظمة الحيوية','الأرض والفضاء']),
+   S('الفلسفة والمنطق',['مدخل إلى الفلسفة','التفكير الناقد','المنطق الصوري','الأخلاق والقيم']),
+   S('البرمجة والذكاء الاصطناعي',['مفاهيم البرمجة','الخوارزميات','البيانات','مقدمة في الذكاء الاصطناعي']),
+   S('التربية الدينية',['القرآن الكريم','العقيدة','السيرة','الفقه']),
+   S('اللغة الأجنبية الثانية',['Reading','Vocabulary','Grammar'])
+  ],
+  's2':[
+   S('اللغة العربية',['القراءة والنصوص','النحو: إعراب الفعل','البلاغة','الأدب','التعبير']),
+   S('اللغة الأجنبية الأولى',['Reading','Vocabulary','Grammar','Writing']),
+   S('الرياضيات',['الدوال','النهايات','التفاضل','الهندسة الفراغية','الإحصاء']),
+   S('التاريخ',['مصر في العصر الحديث','الثورة والاستقلال','الحروب العالمية','القضية الفلسطينية']),
+   S('الكيمياء',['بنية الذرة','الجدول الدوري','الروابط الكيميائية','التفاعلات والاتزان','الكيمياء العضوية']),
+   S('الفيزياء',['الحركة في خط مستقيم','قوانين نيوتن','الشغل والطاقة','الموجات والصوت','الكهرباء']),
+   S('الجغرافيا',['جغرافيا التنمية','السكان','الموارد الاقتصادية','الصناعة والنقل']),
+   S('علم النفس',['مدخل إلى علم النفس','الذكاء والقدرات','الشخصية','الدافعية والانفعالات']),
+   S('التربية الوطنية',['المواطنة','الدستور','المؤسسات'])
+  ],
+  's3':[
+   S('اللغة العربية',['القراءة والنصوص','النحو والبلاغة','الأدب والنقد','التعبير']),
+   S('اللغة الأجنبية الأولى',['Reading','Vocabulary','Grammar','Writing']),
+   S('الأحياء',['الخلية والانقسام','الوراثة','المناعة','التكاثر','البيئة']),
+   S('الكيمياء',['الاتزان الكيميائي','الكيمياء الكهربية','الكيمياء العضوية','التحليل الكيميائي']),
+   S('الفيزياء',['الكهرباء والمغناطيسية','الحركة الدائرية','الفيزياء الحديثة','الموجات']),
+   S('الرياضيات',['التفاضل والتكامل','الجبر','الهندسة الفراغية','الميكانيكا','الإحصاء']),
+   S('التاريخ',['مصر الحديثة والمعاصرة','الحروب العالمية','الحركات الوطنية','التاريخ الإسلامي']),
+   S('الجغرافيا',['الجغرافيا السياسية','التنمية','الخرائط','جغرافيا مصر']),
+   S('الإحصاء',['المتوسطات','مقاييس التشتت','الارتباط والانحدار','الاحتمال']),
+   S('التربية الدينية',['القرآن الكريم','العقيدة','الفقه','السيرة'])
+  ]
+ };
+
+ var GRADE_AR={p:['الأول','الثاني','الثالث','الرابع','الخامس','السادس'],e:['الأول','الثاني','الثالث'],s:['الأول','الثاني','الثالث']};
+ var GRADE_EN={p:['Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6'],e:['Grade 7','Grade 8','Grade 9'],s:['Grade 10','Grade 11','Grade 12']};
+
+ var ST={stage:'e',grade:1,subject:null,lesson:null};
+ try{ var raw=localStorage.getItem(CUR_KEY); if(raw){var g=JSON.parse(raw); if(g&&g.stage)ST=g;} }catch(_){}
+ function save(){try{localStorage.setItem(CUR_KEY,JSON.stringify(ST))}catch(_){}}
+
+ function gradeId(){ return ST.stage+ST.grade }
+ function subjects(){ return SUBJ[gradeId()]||[] }
+ function gradeLabel(){ var i=ST.grade-1; return T('الصف '+GRADE_AR[ST.stage][i]+' '+({p:'الابتدائي',e:'الإعدادي',s:'الثانوي'})[ST.stage], GRADE_EN[ST.stage][i]) }
+ function stageLabel(){ var s=STAGES.filter(function(x){return x.id===ST.stage})[0]; return s?T(s.ar,s.en):'' }
+
+ var root=document.getElementById('cur');
+ if(!root)return;
+
+ function chip(txt,on,fn){
+  var b=document.createElement('button'); b.type='button'; b.className='conv-cat';
+  b.textContent=txt; b.setAttribute('aria-pressed',on?'true':'false'); b.onclick=fn; return b;
+ }
+
+ function build(){
+  var subs=subjects();
+  if(ST.subject&&!subs.some(function(s){return s.ar===ST.subject}))ST.subject=null;
+  if(ST.lesson){ var cur=subs.filter(function(s){return s.ar===ST.subject})[0];
+   if(!cur||cur.lessons.indexOf(ST.lesson)<0)ST.lesson=null; }
+
+  var head=document.createElement('div');
+  var eye=document.createElement('span'); eye.className='eyebrow'; eye.textContent=T('مناهج','Curricula');
+  var h2=document.createElement('h2'); h2.textContent=T('مناهج مصر الدراسية','Egypt’s school curriculum');
+  var p=document.createElement('p'); p.className='small';
+  p.textContent=T('اختار المرحلة والصف والمادة والدرس، وأنا أجهزلك ملخص وامتحان على الدرس ده، ويكمل معاك باقي المنهج.',
+                 'Pick the stage, grade, subject and lesson, and you get a summary and an exam on that lesson, and you can carry on through the curriculum.');
+  var note=document.createElement('div'); note.className='conv-note';
+  note.textContent=T('المادة هنا محتوى دراسي مولَّد على موضوعات المنهج، مش نسخة من الكتاب المدرسي.',
+                    'This is generated study content on the curriculum topics, not a copy of the textbook.');
+  head.appendChild(eye); head.appendChild(h2); head.appendChild(p); head.appendChild(note);
+
+  var stageRow=document.createElement('div'); stageRow.className='conv-cats';
+  STAGES.forEach(function(s){
+   stageRow.appendChild(chip(T(s.ar,s.en),s.id===ST.stage,function(){ ST.stage=s.id; ST.grade=1; ST.subject=null; ST.lesson=null; save(); build() }));
+  });
+
+  var gradeRow=document.createElement('div'); gradeRow.className='conv-cats';
+  var gs=STAGES.filter(function(x){return x.id===ST.stage})[0];
+  gs.grades.forEach(function(n){
+   var i=n-1;
+   gradeRow.appendChild(chip(T('الصف '+GRADE_AR[ST.stage][i],GRADE_EN[ST.stage][i]),n===ST.grade,function(){ ST.grade=n; ST.subject=null; ST.lesson=null; save(); build() }));
+  });
+
+  var subjRow=document.createElement('div'); subjRow.className='conv-cats';
+  subs.forEach(function(s){
+   subjRow.appendChild(chip(s.ar,s.ar===ST.subject,function(){ ST.subject=s.ar; ST.lesson=null; save(); build() }));
+  });
+
+  var lessonBox=document.createElement('div'); lessonBox.className='cur-lessons';
+  if(!ST.subject){
+   var hint=document.createElement('div'); hint.className='small';
+   hint.textContent=T('اختار المادة عشان تشوف دروسها.','Pick a subject to see its lessons.');
+   lessonBox.appendChild(hint);
+  } else {
+   var cur=subs.filter(function(s){return s.ar===ST.subject})[0];
+   cur.lessons.forEach(function(l,ix){
+    var b=document.createElement('button'); b.type='button'; b.className='cur-lesson';
+    var n=document.createElement('b'); n.textContent=String(ix+1);
+    var t=document.createElement('span'); t.textContent=l;
+    b.appendChild(n); b.appendChild(t);
+    b.onclick=function(){ ST.lesson=l; save(); startLesson(l) };
+    lessonBox.appendChild(b);
+   });
+  }
+
+  var card=document.createElement('div'); card.className='card';
+  card.appendChild(head);
+  card.appendChild(stageRow); card.appendChild(gradeRow); card.appendChild(subjRow); card.appendChild(lessonBox);
+  var back=document.createElement('div'); back.className='nd-acts';
+  var bb=document.createElement('button'); bb.type='button'; bb.className='btn ghost';
+  bb.textContent=T('رجوع للرفع','Back to upload'); bb.onclick=function(){ try{show('up')}catch(_){} };
+  back.appendChild(bb); card.appendChild(back);
+  root.replaceChildren(card);
+  try{ if(root.offsetParent!==null){ var on=root.querySelector('.conv-cat[aria-pressed="true"]'); if(on)on.scrollIntoView({block:'nearest',inline:'center'}) } }catch(_){}
+ }
+
+ /* الدرس بيبقى نص في خانة اللصق، وبيمشي في نفس طريق أي مادة مرفوعة */
+ function brief(lesson){
+  var subject=ST.subject||'';
+  var lines=[];
+  lines.push('منهج: مناهج مصر الدراسية — '+stageLabel()+' — '+gradeLabel());
+  lines.push('المادة: '+subject);
+  lines.push('الدرس: '+lesson);
+  lines.push('');
+  lines.push('هذا درس من المنهج المصري في '+subject+' لـ'+gradeLabel()+'.');
+  lines.push('غطِّ الدرس كما يُدرَّس في هذه المرحلة: المفاهيم الأساسية وتعريفاتها، القوانين والعلاقات إن وُجدت، أمثلة محلولة من الحياة اليومية، والأخطاء الشائعة عند الطلبة، وأسئلة سريعة للمراجعة.');
+  lines.push('اكتب بلغة عربية واضحة مناسبة للمرحلة، وبنفس ترتيب موضوعات الدرس.');
+  return lines.join('\n');
+ }
+ function startLesson(lesson){
+  try{
+   var ta=document.getElementById('paste');
+   if(ta){ ta.value=brief(lesson); try{ta.dispatchEvent(new Event('input',{bubbles:true}))}catch(_){} }
+   var lvl=document.getElementById('lvl'); if(lvl&&!lvl.value)lvl.value='detailed';
+   show('up');
+   var g=document.getElementById('goSum');
+   if(g){ try{g.scrollIntoView({block:'center'})}catch(_){}; setTimeout(function(){ try{g.click()}catch(_){} },350) }
+  }catch(_){}
+ }
+
+ window.__paintCur=function(){try{build()}catch(_){}};
  build();
 })();
 </script>
