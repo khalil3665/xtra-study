@@ -234,8 +234,13 @@ module.exports = async function handler(req, res) {
     return send(res, 200, { ok: true, counted: !!took });
   }
 
-  const paid = await paidAccess(req, body);
-  if (!paid.ok) return send(res, paid.status, { error: { message: paid.message } });
+  /* الملخص مجاني دايمًا. البوابة بتقفل الامتحان والمرشدين بس: الصفحة بتبعت نوع
+     الطلب مع كل نداء، وأي طلب تاني (ملخص، تحويل، كروت) بيعدي زي ما هو. */
+  const KIND = String(body.kind || '').toLowerCase();
+  if (KIND === 'exam' || KIND === 'mentor') {
+    const paid = await paidAccess(req, body);
+    if (!paid.ok) return send(res, paid.status, { error: { message: paid.message } });
+  }
 
   let headerKey = typeof req.headers['x-user-key'] === 'string' ? req.headers['x-user-key'].trim() : '';
   if (headerKey && (headerKey.length > 300 || !/^[\x21-\x7e]+$/.test(headerKey))) {

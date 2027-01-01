@@ -2,7 +2,7 @@
 // and whether payments are wired up at all. No secrets here.
 // The network defaults to TESTNET. Mainnet needs PI_SANDBOX=false, written out.
 
-const { run, TIERS, serverKey, storeMode, send } = require('../../lib/pi-core');
+const { run, TIERS, OFFER_LIMIT, offerLeft, serverKey, storeMode, send } = require('../../lib/pi-core');
 const validationKey = require('../../lib/validation-key');
 /* the A2U test reward rides inside this handler: the project is at Vercel's
    12-function ceiling, so /api/pi/reward is a rewrite to here, the same way
@@ -15,18 +15,30 @@ async function main(req, res) {
      they are all in use. The key served depends on the host. */
   if (req.query && req.query.__domain_key) return validationKey.send(req, res);
   if (req.method !== 'GET') return send(res, 405, { error: { message: 'Method not allowed' } });
-  const tiers = Object.keys(TIERS).map((k) => ({
+  const tiers = Object.keys(TIERS).filter((k) => !TIERS[k].offer).map((k) => ({
     key: k,
     amount: TIERS[k].amount,
     days: TIERS[k].days,
     memo: TIERS[k].memo,
   }));
+  /* عرض الإطلاق بيتقال للأبلكيشن بالعدد الباقي، وبيتقفل لوحده عند ١٠٠ */
+  let left = 0;
+  try { left = await offerLeft(); } catch (e) { left = 0; }
+  const paywall = process.env.PAYWALL_ENABLED === 'true';
   // The network is reported as it is, so nothing in the app or the page can
   // suggest real Pi is being taken while the app is on the test network.
   const sandbox = process.env.PI_SANDBOX !== 'false';
   return send(res, 200, {
     tiers: tiers,
-    paywall: process.env.PAYWALL_ENABLED === 'true',
+    paywall: paywall,
+    launch: {
+      key: 'launch',
+      amount: TIERS.launch.amount,
+      days: TIERS.launch.days,
+      limit: OFFER_LIMIT,
+      left: left,
+      available: paywall && left > 0,
+    },
     paymentsReady: !!serverKey(),
     storeReady: storeMode() !== 'none',
     storeMode: storeMode(),

@@ -2506,6 +2506,7 @@ body .pgstrip .dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;fle
  <div class="card" id="subCard">
   <span class="eyebrow">الاشتراك</span>
   <h2>الاشتراك بـ Pi</h2>
+  <div class="small" id="subSplit" style="margin-bottom:6px"></div>
   <div class="netnote" id="netNote" hidden></div>
   <div class="small" id="subStatus">جارٍ تجهيز حالة الاشتراك...</div>
   <div class="row" id="tierRow" style="margin-top:10px"></div>
@@ -3661,9 +3662,12 @@ function count(what){
   fetch('/api/messages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(who?{event:what,who:who}:{event:what}),keepalive:true}).catch(function(){});
  }catch(_){}
 }
-async function rawCall(prompt,maxTokens,lang){
+async function rawCall(prompt,maxTokens,lang,kind){
  const key=(localStorage.getItem('xs_key')||($('#key')?$('#key').value.trim():''));
+ /* نوع الطلب بيسافر مع كل نداء: الملخص مجاني دايمًا، والامتحان والمرشدين هما
+    اللي بيتقفلوا على غير المشتركين — والخادم هو اللي بيقرر */
  const payload={prompt:prompt+langDirective(lang),max_tokens:maxTokens||8000};
+ if(kind)payload.kind=kind;
  const hdrs=key?{'content-type':'application/json','x-user-key':key}:{'content-type':'application/json'};
  let r=null;
  /* retry once on a server fault; a 429 or a 4xx will not get better by asking again */
@@ -3711,20 +3715,20 @@ function parseJSON(txt){
 }
 /* every model call a student waits on goes through one of these two: one quiet
    retry, then a sentence he can act on */
-async function modelText(prompt,maxTokens,lang){
- let t=await rawCall(prompt,maxTokens,lang);
+async function modelText(prompt,maxTokens,lang,kind){
+ let t=await rawCall(prompt,maxTokens,lang,kind);
  if(String(t||'').trim())return t;
- t=await rawCall(prompt,maxTokens,lang);
+ t=await rawCall(prompt,maxTokens,lang,kind);
  if(String(t||'').trim())return t;
  throw badReply();
 }
-async function ask(prompt,maxTokens,lang){
- try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
+async function ask(prompt,maxTokens,lang,kind){
+ try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang,kind)))}
  catch(e){
   if(!e||!e.badReply)throw e;
   /* a reply that cannot be read is usually one bad generation, not a broken
      service: ask once more before the student hears about it */
-  try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang)))}
+  try{return polishDeep(parseJSON(await rawCall(prompt,maxTokens,lang,kind)))}
   catch(e2){throw (e2&&e2.badReply)?badReply():e2}
  }
 }
@@ -5344,7 +5348,7 @@ async function buildPaper(t,counts,diff,onProgress,focus,correction){
     +' The exact number required: '+tf+' true/false, '+mc+' multiple choice (4 options), '+es+' essay. Return JSON only: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"model answer","explanation":""}]} where answer in mcq is the index of the correct option starting at 0.\n\nMaterial:\n'+parts[i]
    :'أنت مصمم امتحانات جامعية. ضع أسئلة من المادة التالية بمستوى '+diff+' وبنفس لغتها.'+partNote+focusNote+weakNote+avoidNote+fixNote
     +' العدد المطلوب بالضبط: '+tf+' صح/خطأ، '+mc+' اختيار من متعدد (4 اختيارات)، '+es+' مقالي. أعد JSON فقط: {"questions":[{"type":"tf","q":"","answer":true,"explanation":""},{"type":"mcq","q":"","options":["","","",""],"answer":0,"explanation":""},{"type":"essay","q":"","answer":"إجابة نموذجية","explanation":""}]} حيث answer في mcq هو رقم الاختيار الصحيح بدءًا من 0.\n\nالمادة:\n'+parts[i];
-  const r=await ask(prompt,8000,spec);
+  const r=await ask(prompt,8000,spec,'exam');
   let added=0;
   arr(r.questions).forEach(q=>{const nq=shuffleMcq(normQ(q));if(!nq)return;const k=qKey(nq.q);if(!k||seenQ.has(k))return;seenQ.add(k);nq.part=i;all.push(nq);added++});
   return added;
@@ -5499,7 +5503,7 @@ function renderExam(qs,sampled,asked,restore,focus){
     gb.disabled=true;fb.textContent='جاري التصحيح...';
     const armedAt=Date.now();
     try{
-     const r=await ask('صحّح إجابة الطالب مقارنة بالإجابة النموذجية. أعد JSON فقط: {"score":0,"feedback":"ملاحظات قصيرة","missing":["نقاط ناقصة"]} حيث score من 0 إلى 10.\nالسؤال: '+q.q+'\nالإجابة النموذجية: '+(q.answer||'')+'\nإجابة الطالب: '+a,1500);
+     const r=await ask('صحّح إجابة الطالب مقارنة بالإجابة النموذجية. أعد JSON فقط: {"score":0,"feedback":"ملاحظات قصيرة","missing":["نقاط ناقصة"]} حيث score من 0 إلى 10.\nالسؤال: '+q.q+'\nالإجابة النموذجية: '+(q.answer||'')+'\nإجابة الطالب: '+a,1500,null,'exam');
      const got=Math.max(0,Math.min(10,Math.round(+r.score||0)));
      if(!graded){essayScore+=got;essayDone++;graded=true}
      const parts={score:got,feedback:String(r.feedback||''),missing:arr(r.missing).map(String)};
@@ -5598,7 +5602,7 @@ function explainBtn(q,rightText){
  const out=h('div',{class:'exp',hidden:''});
  const b=h('button',{class:'btn ghost',style:'margin-top:8px',onclick:async()=>{
   b.disabled=true;out.hidden=false;out.textContent='جاري الشرح...';
-  try{out.textContent=await modelText('أنت مرشد دراسي. اشرح ببساطة وبنفس لغة السؤال ليه الإجابة الصحيحة هي "'+rightText+'" في السؤال: '+q.q+'\nمع تشبيه أو مثال قصير، وبدون مقدمات.',800)}
+  try{out.textContent=await modelText('أنت مرشد دراسي. اشرح ببساطة وبنفس لغة السؤال ليه الإجابة الصحيحة هي "'+rightText+'" في السؤال: '+q.q+'\nمع تشبيه أو مثال قصير، وبدون مقدمات.',800,null,'mentor')}
   catch(e){out.textContent='تعذّر الشرح: '+(e.message||'')}
   b.disabled=false;
  }},'اشرحلي أكتر');
@@ -5926,7 +5930,7 @@ function chatUI(M,note){
   try{
    const secs=((summary&&summary.sections)||[]).map(x=>String(x.heading||'')).filter(Boolean);
    const secList=secs.length?('\n\nأقسام ملخص الطالب:\n- '+secs.join('\n- ')):'';
-   const a=await modelText('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+((window.__goal&&window.__goal.hint)?window.__goal.hint():'')+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false});
+   const a=await modelText('أنت مرشد دراسي ودود وصبور. جاوب من المادة التالية فقط، ببساطة وبأمثلة، وبنفس لغة السؤال. لو الإجابة مش في المادة قول كده بصراحة.'+((window.__goal&&window.__goal.hint)?window.__goal.hint():'')+secList+'\n\nابدأ ردك بسطر واحد بالظبط بالشكل ده: «القسم: » وبعده اسم القسم من أقسام الملخص اللي جاوبت منه بالحرف زي ما هو مكتوب، أو «القسم: مش في المادة» لو الإجابة مش موجودة. وبعد السطر ده اكتب الرد عادي.\n\nالمادة:\n'+M.text+'\n\nالمحادثة:\n'+hist.map(x=>x.r+': '+x.t).join('\n')+'\nالطالب: '+q,1500,ql.unknown?null:{lang:ql.lang,fromMaterial:false},'mentor');
    /* the app only shows a section name that really exists in his own summary, so a
       citation can never be something the model made up */
    let said='',body=a;
@@ -5995,6 +5999,15 @@ function renderTiers(){
  const row=$('#tierRow');if(!row)return;
  row.replaceChildren();
  const names={day:'يوم',week:'أسبوع',month:'شهر'};
+ /* عرض الإطلاق: أول شهر بـ ١ π لأول ١٠٠ طالب. بيتعرض طول ما فيه مكان، والسعر
+    نفسه هو اللي بيتدفع فعلًا — مفيش خصم بيتحسب بعدين */
+ try{
+  const L=PAY.launch;
+  if(L&&L.available){
+   row.append(h('button',{class:'btn wide',id:'subLaunch',type:'button',style:'margin-bottom:8px',onclick:(e)=>subscribe(L.key,e.currentTarget)},
+    T('عرض الإطلاق — أول شهر ','Launch offer — first month ')+L.amount+(PAY.sandbox?' Test-Pi':' Pi')+' · '+T('باقي '+L.left+' من '+L.limit,'only '+L.left+' left of '+L.limit)));
+  }
+ }catch(_){}
  (PAY.tiers||[]).forEach(t=>{
   row.append(h('button',{class:'btn',style:'flex:1;min-width:120px',onclick:(e)=>subscribe(t.key,e.currentTarget)},(names[t.key]||t.key)+' · '+t.amount+(PAY.sandbox?' Test-Pi':' Pi')));
  });
@@ -6007,6 +6020,8 @@ function paintNet(){
 }
 function paintSub(){
  paintNet();
+ /* البوابة بتقفل الامتحان والمرشدين بس، والطالب لازم يعرف ده من غير ما يجرّب */
+ try{const sp=$('#subSplit');if(sp)sp.textContent=T('الملخص مجاني دايمًا. الامتحان والمرشدون بالاشتراك.','The summary is always free. The exam and the mentors are for subscribers.');}catch(_){}
  const el=$('#subStatus');if(!el)return;
  if(!PAY.paymentsReady){el.textContent='الاشتراك غير متاح الآن. التطبيق يعمل عاديًا بالمجان.';return}
  /* a subscriber must never be told he has no plan: until the answer is in, say so */
@@ -6174,7 +6189,7 @@ function workOff(b){
  b.__work=null;
 }
 async function subscribe(tierKey,btn){
- const t=(PAY.tiers||[]).find(x=>x.key===tierKey);
+ const t=(PAY.tiers||[]).find(x=>x.key===tierKey)||((PAY.launch&&PAY.launch.key===tierKey&&PAY.launch.available)?PAY.launch:null);
  if(!t){subMsg('هذه الباقة غير متاحة.');return}
  if(!PAY.paymentsReady){subMsg('الدفع غير متاح الآن.');return}
  workOn(btn,'بنجهّز…','Opening…');

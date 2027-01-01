@@ -2,7 +2,7 @@
 // We read the payment from Pi, check it is really the tier the client claims,
 // then approve it. A tampered client cannot buy a month for 0.5 Pi.
 
-const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, send, readBody } = require('../../lib/pi-core');
+const { run, TIERS, tierFor, offerOpen, serverKey, piFetch, verifyUser, send, readBody } = require('../../lib/pi-core');
 
 async function main(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: { message: 'Method not allowed' } });
@@ -22,13 +22,18 @@ async function main(req, res) {
   if (p.user_uid !== user.uid) {
     return send(res, 403, { error: { message: 'هذه الدفعة ليست لحسابك.' } });
   }
-  const tier = tierFor(p.amount);
+  const claimed = p.metadata && p.metadata.tier;
+  const tier = tierFor(p.amount, claimed);
   if (!tier) {
     return send(res, 400, { error: { message: 'قيمة الدفعة لا تطابق أي باقة.' } });
   }
-  const claimed = p.metadata && p.metadata.tier;
   if (claimed && claimed !== tier) {
     return send(res, 400, { error: { message: 'الباقة في الطلب لا تطابق المبلغ.' } });
+  }
+  /* عرض الإطلاق بيتقبل بس لو لسه فيه مكان والحساب ده أول اشتراك ليه */
+  if (TIERS[tier].offer) {
+    const open = await offerOpen(user.uid);
+    if (!open.ok) return send(res, 400, { error: { message: open.message } });
   }
 
   const approved = await piFetch('/payments/' + encodeURIComponent(body.paymentId) + '/approve', {

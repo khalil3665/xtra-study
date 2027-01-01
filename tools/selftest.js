@@ -71,7 +71,11 @@ global.fetch = async function (url, opts) {
     if (key === 'busy-key') return reply(529, { error: { message: 'overloaded' } });
     return reply(200, { content: [{ type: 'text', text: '{"score":7,"feedback":"ok"}' }], stop_reason: 'end_turn', secret_extra: 'must not leak' });
   }
-  if (url.startsWith('https://api.minepi.com/v2/me')) return reply(200, { uid: 'pi-user-1', username: 'tester' });
+  if (url.startsWith('https://api.minepi.com/v2/me')) {
+    const auth = String((opts && opts.headers && (opts.headers.Authorization || opts.headers.authorization)) || '');
+    const tok = auth.replace(/^Bearer\s+/, '') || 'tok';
+    return reply(200, { uid: tok === 'tok' ? 'pi-user-1' : 'pi-user-' + tok, username: 'tester' });
+  }
   if (url.startsWith('https://api.minepi.com/v2/payments/')) {
     const m = /payments\/([^/]+)(\/(approve|complete|cancel))?/.exec(url);
     const p = piPayments[m[1]];
@@ -260,6 +264,70 @@ const load = (p) => require(path.join(root, p));
   const exp2 = r.json.expiresAt;
   r = await call(complete, 'POST', { paymentId: 'P2', txid: 'T2', accessToken: 'tok' });
   ok(r.json.expiresAt === exp2, 'and a third call still adds nothing');
+
+  console.log('prices, the launch offer, and what stays free');
+  const approve = load('api/pi/approve.js');
+  const config = load('api/pi/config.js');
+  const core = load('lib/pi-core.js');
+  const authCore = load('lib/auth-core.js');
+  delete process.env.PAYWALL_ENABLED;
+  r = await call(config, 'GET', null);
+  const prices = (r.json.tiers || []).map((t) => t.key + ':' + t.amount).join(' ');
+  ok(prices === 'day:0.2 week:1 month:2', 'the three plans carry the agreed prices', prices);
+  ok(r.json.launch && r.json.launch.amount === 1 && r.json.launch.limit === 100, 'the launch offer is one Pi for the first 100', r.json.launch);
+  ok(r.json.launch.available === false, 'with the paywall off the offer is not offered', r.json.launch);
+
+  // one Pi buys a week or the launch month: the payment's own label decides
+  piPayments.L1 = { identifier: 'L1', user_uid: 'pi-user-u2', amount: 1, metadata: { tier: 'launch' }, status: { transaction_verified: true, developer_completed: false }, transaction: { txid: 'TL1' } };
+  r = await call(approve, 'POST', { paymentId: 'L1', accessToken: 'u2' });
+  ok(r.statusCode === 200 && r.json.tier === 'launch', 'a one-Pi payment labelled as the launch offer is approved as that offer', r.json);
+  r = await call(complete, 'POST', { paymentId: 'L1', txid: 'TL1', accessToken: 'u2' });
+  ok(r.statusCode === 200 && r.json.granted, 'the launch month is granted', r.json);
+  const launchDays = Math.round((r.json.expiresAt - Date.now()) / 86400000);
+  ok(launchDays >= 29 && launchDays <= 30, 'the launch offer gives a full month', launchDays);
+  const offerAfter = JSON.parse((kv.get('xtra:offer:launch') || {}).v || '{}');
+  ok(Number(offerAfter.n) === 1, 'the offer counter counts one subscriber', offerAfter);
+  r = await call(config, 'GET', null);
+  ok(r.json.launch.left === 99, 'the page sees 99 places left', r.json.launch);
+
+  // the same account cannot take the offer a second time
+  piPayments.L2 = { identifier: 'L2', user_uid: 'pi-user-u2', amount: 1, metadata: { tier: 'launch' }, status: { transaction_verified: true, developer_completed: false }, transaction: { txid: 'TL2' } };
+  r = await call(approve, 'POST', { paymentId: 'L2', accessToken: 'u2' });
+  ok(r.statusCode === 400 && /أول اشتراك/.test(r.json.error.message), 'the offer is for a first subscription only', r.json);
+
+  // a one-Pi payment labelled as the week is still a week
+  piPayments.L3 = { identifier: 'L3', user_uid: 'pi-user-u3', amount: 1, metadata: { tier: 'week' }, status: { transaction_verified: true, developer_completed: false }, transaction: { txid: 'TL3' } };
+  r = await call(complete, 'POST', { paymentId: 'L3', txid: 'TL3', accessToken: 'u3' });
+  const weekDays = Math.round((r.json.expiresAt - Date.now()) / 86400000);
+  ok(r.statusCode === 200 && weekDays >= 6 && weekDays <= 7, 'a week at one Pi is seven days', weekDays);
+  const weekExpiry = r.json.expiresAt;
+
+  // a payment that was pending when the price changed keeps the plan it paid for
+  piPayments.L4 = { identifier: 'L4', user_uid: 'pi-user-u4', amount: 2, metadata: { tier: 'week' }, status: { transaction_verified: true, developer_completed: false }, transaction: { txid: 'TL4' } };
+  r = await call(complete, 'POST', { paymentId: 'L4', txid: 'TL4', accessToken: 'u4' });
+  const legacyDays = Math.round((r.json.expiresAt - Date.now()) / 86400000);
+  ok(r.statusCode === 200 && legacyDays >= 6 && legacyDays <= 7, 'an old two-Pi week still gets a week after the price change', legacyDays);
+
+  // an existing subscriber is untouched by anything here
+  const stillThere = await core.getEntitlement('pi-user-u3');
+  ok(stillThere.expiresAt === weekExpiry && stillThere.active, 'another student\'s payment did not touch an existing subscription', stillThere);
+
+  // the split: the summary stays free, the exam and the mentors are paid
+  process.env.PAYWALL_ENABLED = 'true';
+  r = await call(config, 'GET', null);
+  ok(r.json.paywall === true && r.json.launch.available === true, 'with the paywall on, the offer shows while it lasts', r.json.launch);
+  r = await call(messages, 'POST', { prompt: 'لخّص المادة', max_tokens: 400 }, '', '5.5.5.1');
+  ok(r.statusCode === 200, 'a summary needs no subscription', r.statusCode);
+  r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam' }, '', '5.5.5.2');
+  ok(r.statusCode === 403, 'an exam without a subscription is refused on the server', r.statusCode);
+  r = await call(messages, 'POST', { prompt: 'اشرح', max_tokens: 400, kind: 'mentor' }, '', '5.5.5.3');
+  ok(r.statusCode === 403, 'the mentors without a subscription are refused on the server', r.statusCode);
+  const paidWho = authCore.whoToken('pi-user-u2');
+  r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam', who: paidWho }, '', '5.5.5.4');
+  ok(r.statusCode === 200, 'a subscriber gets his exam through the same gate', r.statusCode);
+  r = await call(messages, 'POST', { prompt: 'امتحان', max_tokens: 400, kind: 'exam', who: authCore.whoToken('pi-user-u9') }, '', '5.5.5.5');
+  ok(r.statusCode === 403, 'an account with no subscription is still refused', r.statusCode);
+  delete process.env.PAYWALL_ENABLED;
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

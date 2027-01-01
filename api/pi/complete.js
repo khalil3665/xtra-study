@@ -2,7 +2,7 @@
 // { paymentId, txid, accessToken }          -> verify, grant time, complete.
 // { paymentId, cancel:true, accessToken }   -> cancel an approved payment that never got a transaction.
 
-const { run, TIERS, tierFor, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
+const { run, TIERS, tierFor, offerOpen, offerClaim, serverKey, piFetch, verifyUser, extendEntitlement, markPaymentOnce, unmarkPayment, storeMode, send, readBody } = require('../../lib/pi-core');
 const pays = require('../../lib/pays');
 const visits = require('../../lib/visits');
 const people = require('../../lib/people');
@@ -36,8 +36,13 @@ async function main(req, res) {
   }
 
   if (!body.txid) return send(res, 400, { error: { message: 'طلب غير صالح.' } });
-  const tier = tierFor(p.amount);
+  const claimedTier = p.metadata && p.metadata.tier;
+  const tier = tierFor(p.amount, claimedTier);
   if (!tier) return send(res, 400, { error: { message: 'قيمة الدفعة لا تطابق أي باقة.' } });
+  if (TIERS[tier].offer) {
+    const open = await offerOpen(user.uid);
+    if (!open.ok) return send(res, 400, { error: { message: open.message } });
+  }
 
   // Pi can take a moment to mark the transaction verified: look a few times before refusing.
   for (let i = 0; i < 4; i++) {
@@ -70,6 +75,8 @@ async function main(req, res) {
     return send(res, 502, { error: { message: 'مشكلة مؤقتة في تسجيل المدة. حدّث الصفحة.' } });
   }
   const expiresAt = grant.expiresAt;
+  /* العرض بيتحسب بعد ما المدة اتسجّلت فعلًا، ومرة واحدة لكل دفعة */
+  if (TIERS[tier].offer && mark === 'new' && !grant.replay) { try { await offerClaim(user.uid) } catch (e) { /* الاشتراك أهم */ } }
 
   /* The money moved, so the dashboard has to know: the payment as an event, and
      the Pioneer as someone who came in even if they never pressed «دخول». Both
