@@ -6253,7 +6253,12 @@ async function ensureAccess(){
  if(!PAY.paywall)return true;
  /* البوابة واحدة للكل: الضيف مش مستثنى، لأنه بياخد نفس الأسطح المدفوعة */
  const e=await entitlement();
- if(e&&e.active)return true;
+ if(e&&e.active){
+  /* الكارت كان بيقول «اختر باقة» من إجابة قديمة قبل ما Pi يرد؛ أول ما نعرف
+     إن الاشتراك ساري بنعيد رسم الحالة عشان السطر يقول التاريخ الصح */
+  try{paintSub()}catch(_){}
+  return true;
+ }
  try{if(window.__openSheet)window.__openSheet('sub')}catch(_){}
  const card=$('#subCard');if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
  subMsg('تحتاج اشتراكًا نشطًا. اختر باقة أدناه.');

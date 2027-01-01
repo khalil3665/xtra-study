@@ -17,7 +17,7 @@
    Registration lives in index.html with updateViaCache:'none', so the browser
    never checks the HTTP cache for a newer worker. */
 
-const VERSION='2027-01-01.144';
+const VERSION='2027-01-01.145';
 const CACHE = 'xtra-study-' + VERSION;
 
 /* The shell that is worth having offline. A missing file must not fail the
