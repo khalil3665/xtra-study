@@ -2031,11 +2031,11 @@ body .libundo button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:
 #cur .cur-lesson span{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.4}
 #cur .cur-lesson:active{background:color-mix(in srgb,var(--brand) 6%,transparent)}
 /* ---------- محوّل المقاييس ---------- */
-#conv .conv-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#conv .conv-cats::-webkit-scrollbar{display:none}
-#conv .conv-cat{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+#conv .conv-cats,#cur .conv-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#conv .conv-cats::-webkit-scrollbar,#cur .conv-cats::-webkit-scrollbar{display:none}
+#conv .conv-cat,#cur .conv-cat{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
  background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
-#conv .conv-cat[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px -8px var(--brand)}
+#conv .conv-cat[aria-pressed="true"],#cur .conv-cat[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px -8px var(--brand)}
 #conv .conv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:6px}
 #conv .conv-swap{grid-column:1 / -1;justify-self:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);
  background:var(--card);color:var(--brand);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
