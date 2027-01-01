@@ -1856,6 +1856,12 @@ html body #examOut .xr-note{color:rgba(255,255,255,.92)!important;background:rgb
 #subCard h2{padding-inline-start:3px}
 
 /* سطر بيقول الامتحان المعروض على أنهي مادة، فوق الامتحان نفسه */
+/* صفوف الأزرار اللي بتتزحلق أفقيًا (المناهج): حافة بتخفّف بدل ما الزرار يتقطع
+   في نصه، فيبان إن فيه كمان للجنب بدل ما يبان مكسور */
+#cur .conv-cats{
+ -webkit-mask-image:linear-gradient(to left,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
+ mask-image:linear-gradient(to left,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);
+}
 #examOut .xr-owner{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:2px 4px 10px;font-size:14px;line-height:1.55;color:var(--ink2)}
 #examOut .xr-owner .xr-owner-l{color:var(--mute);font-weight:700}
 #examOut .xr-owner b{color:var(--brand);font-weight:800}
@@ -12753,7 +12759,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var nu=book.units.length, nl=countLessons(book);
    var unitsAr=nu===1?'وحدة واحدة':(nu===2?'وحدتان':(nu<=10?nu+' وحدات':nu+' وحدة'));
    var lesAr=nl===1?'درس واحد':(nl===2?'درسان':(nl<=10?nl+' دروس':nl+' درسًا'));
-   meta.textContent=T(book.term+' · '+book.year+' · '+unitsAr+' و'+lesAr,
+   /* فاصل بين العدّادين بدل «و» ملزوقة في رقم لاتيني: «و17» كانت بتطلع بشكل
+      غريب في الرسم (حرف زيادة بين الرقم والكلمة) */
+   meta.textContent=T(book.term+' · '+book.year+' · '+unitsAr+' · '+lesAr,
                       (book.termEn||book.term)+' · '+book.year+' · '+nu+' units, '+nl+' lessons');
    lessonBox.appendChild(meta);
    book.units.forEach(function(u){
