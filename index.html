@@ -12490,6 +12490,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 })();
 </script>
 
+<script src="/assets/curriculum-prep-t1.js"></script>
 <script>
 /* ---------- المناهج الدراسية: مصر ----------
    الطالب بيختار المرحلة، الصف، المادة، الدرس، والتطبيق بيبني له مادة الدرس
@@ -12648,6 +12649,17 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    ]
   }
  };
+ /* الهيكل الرسمي اللي بييجي من ملف البيانات: بيضيف كتب الإعدادي كلها، ومواد
+    الصف بتتاخد من الكتب نفسها عشان كل مادة في المنهج يكون وراها كتاب رسمي.
+    الكتاب اللي مكتوب هنا بالنص اليدوي بيفضل هو الأول (مفيش استبدال). */
+ try{
+  (window.XS_BOOKS||[]).forEach(function(b){
+   if(b&&b.key&&b.book&&!BOOKS[b.key])BOOKS[b.key]=b.book;
+  });
+ }catch(_){}
+ try{
+  Object.keys(window.XS_SUBJECTS||{}).forEach(function(g){ SUBJ[g]=window.XS_SUBJECTS[g]; });
+ }catch(_){}
  function bookFor(){ return BOOKS[gradeId()+'|'+(ST.subject||'')]||null }
  function bookLesson(book,title){
   if(!book)return null;
