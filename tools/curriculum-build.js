@@ -57,7 +57,14 @@ function main() {
       const units = (b.units || []).map((u) => ({
         number: u.number,
         title: u.title,
-        lessons: (u.lessons || []).map((l) => ({ order: l.order, title: l.title, page: l.printed_page })),
+        lessons: (u.lessons || []).map((l) => {
+          const page = Number(l.printed_page);
+          /* صفحة مش معروفة (null) معناها إن الدرس موجود ومكانه محفوظ، بس مفيش رقم
+             يتكتب — الرقم الغلط أسوأ من الرقم الغايب */
+          return Number.isFinite(page) && page > 0
+            ? { order: l.order, title: l.title, page: page }
+            : { order: l.order, title: l.title };
+        }),
       }));
       const key = gid + '|' + disp;
       if (books.some((x) => x.key === key)) { console.warn('duplicate, keeping the first:', key); return; }

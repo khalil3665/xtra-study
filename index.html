@@ -12759,8 +12759,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      var b=document.createElement('button'); b.type='button'; b.className='cur-lesson';
      var n=document.createElement('b'); n.textContent=String(l.order);
      var t=document.createElement('span'); t.textContent=l.title;
-     var pg=document.createElement('i'); pg.className='cur-page'; pg.textContent=T('ص '+l.page,'p. '+l.page);
-     b.appendChild(n); b.appendChild(t); b.appendChild(pg);
+     b.appendChild(n); b.appendChild(t);
+     /* رقم الصفحة بيتكتب بس لما يكون معروف: درس من غير رقم بيتعرض من غيره */
+     if(l.page){ var pg=document.createElement('i'); pg.className='cur-page'; pg.textContent=T('ص '+l.page,'p. '+l.page); b.appendChild(pg) }
      b.onclick=function(){ ST.lesson=l.title; save(); startLesson(l.title,u) };
      lessonBox.appendChild(b);
     });
