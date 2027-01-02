@@ -88,8 +88,10 @@ function main() {
         key,
         book: {
           term: b.term, termEn: 'First term', year: b.year,
-          source: 'كتاب الوزارة — ' + official + '، ' + gradeName + (trackName ? '، ' + trackName : '') + ', الترم الأول',
-          sourceEn: 'the ministry book — ' + (SUBJ_EN[official] || official) + ', ' + (GRADE_EN[gradeName] || '') + (trackName ? ', ' + trackName : '') + ', first term',
+          /* الكتاب واحد لكل المسارات، فاسم المسار ما بيتكتبش في مصدره: الطالب في
+             مسار الأعمال ما يشوفش «مسار الطب» على كتابه. */
+          source: 'كتاب الوزارة — ' + official + '، ' + gradeName + ', الترم الأول',
+          sourceEn: 'the ministry book — ' + (SUBJ_EN[official] || official) + ', ' + (GRADE_EN[gradeName] || '') + ', first term',
           officialName: official,
           units,
         },
