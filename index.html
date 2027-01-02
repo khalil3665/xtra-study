@@ -12880,7 +12880,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 
   var subjRow=document.createElement('div'); subjRow.className='conv-cats';
   subs.forEach(function(s){
-   subjRow.appendChild(chip(s.ar,s.ar===ST.subject,function(){ ST.subject=s.ar; ST.lesson=null; save(); build() }));
+   var b=chip(s.ar,s.ar===ST.subject,function(){ ST.subject=s.ar; ST.lesson=null; save(); build() });
+   /* الشارة دي بتتحسب من البيانات: لو المادة وراها كتاب وزارة يبقى هيكلها رسمي،
+      ولو لأ يبقى مولَّد — وبتتشال لوحدها أول ما الكتاب الرسمي ينزل */
+   if(!BOOKS[gradeId()+'|'+s.ar]){
+    var tag=document.createElement('span');
+    tag.textContent=T('هيكل مولَّد','Generated outline');
+    tag.style.cssText='margin-inline-start:6px;padding:1px 7px;border-radius:999px;background:#f1ecff;color:#6a4bd4;font-size:10px;font-weight:700;white-space:nowrap;line-height:1.6';
+    b.appendChild(tag);
+   }
+   subjRow.appendChild(b);
   });
 
   var lessonBox=document.createElement('div'); lessonBox.className='cur-lessons';
