@@ -12862,6 +12862,8 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      if(!t.subs.some(function(x){return x.ar===n}))
       t.subs.push({ar:n,en:n.indexOf('الإسلامية')>0?'Islamic Religious Education':'Christian Religious Education',lessons:['القرآن الكريم','العقيدة','الفقه','السيرة']});
     });
+    /* مادة واحدة لكل اسم في المسار: ملف الوزارة ممكن يكرر سجل بنفس الاسم */
+    t.subs=t.subs.filter(function(x,i,a){ return a.findIndex(function(y){return y.ar===x.ar})===i });
    });
   });
  }catch(_){}
