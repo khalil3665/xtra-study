@@ -3926,8 +3926,13 @@ async function summarize(t,style,onProgress){
    ? ' الطالب في '+((typeof gradeLabel==='function')?gradeLabel():'المرحلة الابتدائية')+'، وعمره من ٦ سنين. اكتب بجمل قصيرة جدًا (٧ كلمات أو أقل)، وكلمات سهلة جدًا، ومن غير مصطلحات، وبنفس لغة المادة. الشرح أقل والرسم أكتر: لازم تحط رسم في diagram لكل جزء (مش null) طالما الدرس فيه أي شكل أو دورة أو ترتيب أو مقارنة، واستخدم أنواع بسيطة: shapes أو timeline أو compare أو chart أو cell أو circuit، وبمسميات عربية قصيرة جدًا (كلمة أو كلمتين).'
     +(KID_SMALL?' خلي بالك: الطفل في أول الابتدائي — جملة واحدة لكل نقطة، ومن غير أي كلام زيادة.':'')
    : '';
+  /* الابتدائي: مثال ممتلئ للرسم هو اللي بيرجّعه فعلًا — «null» في القالب بيخلي
+     الموديل يسيب الخانة فاضية. */
+  const SHAPE=KID
+   ? '{"title":"","overview":"سطر واحد قصير","sections":[{"heading":"","points":["جملة قصيرة","جملة قصيرة"]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصيحة قصيرة"],"diagram":{"type":"shapes","title":"","figures":[{"kind":"circle","label":"كلمة"},{"kind":"square","label":"كلمة"}]}} — الخانة diagram إلزامية: حط الرسم المناسب للدرس، ولو الدرس مش فيه شكل ولا ترتيب ولا مقارنة، حط {"type":"compare","title":"","columns":["",""],"rows":[["",""]]} بمقارنة بسيطة من الدرس نفسه.'
+   : '{"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}';
   const askOne=async(extra)=>{
-   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+KID_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
+   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+KID_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: '+SHAPE+'\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
    const secs=arr(r.sections).filter(s=>s&&typeof s==='object'&&(s.heading||arr(s.points).length))
     .map(s=>({heading:String(s.heading||''),points:arr(s.points).map(String)}));
    return {r:r,secs:secs};
@@ -4404,7 +4409,6 @@ function renderSummary(){
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
-   kidListen(S),
    diagramCard(S.diagram),
    sumBindingLine(),
    (function(){try{return nextStepCard()||''}catch(_){return ''}})(),
