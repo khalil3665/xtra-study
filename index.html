@@ -12622,6 +12622,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 <script src="/assets/curriculum-primary-languages-t1.js"></script>
 <script src="/assets/curriculum-primary-languages-2-t1.js"></script>
 <script src="/assets/curriculum-secondary-1-t1.js"></script>
+<script src="/assets/curriculum-secondary-2-t1.js"></script>
 <script>
 /* ---------- المناهج الدراسية: مصر ----------
    الطالب بيختار المرحلة، الصف، المادة، الدرس، والتطبيق بيبني له مادة الدرس
@@ -12838,8 +12839,29 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    return hit?out:list;
   };
   if(SUBJ.s1)SUBJ.s1=splitRel(SUBJ.s1);
+  /* مواد المسارات الجاية من ملفات الوزارة: بتحل محل القايمة المولَّدة، وأي مادة
+     رسمية كانت في القايمة القديمة ومالهاش كتاب في الملف بتفضل موجودة في آخرها. */
+  try{
+   var XT=window.XS_TRACK_SUBJECTS||{};
+   Object.keys(XT).forEach(function(g){
+    (TRACKS[g]||[]).forEach(function(t){
+     var fromFile=XT[g][t.ar];
+     if(!fromFile||!fromFile.length)return;
+     var merged=fromFile.slice();
+     (t.subs||[]).forEach(function(x){ if(!merged.some(function(y){return y.ar===x.ar}))merged.push(x) });
+     t.subs=merged;
+    });
+   });
+  }catch(_){}
   Object.keys(TRACKS).forEach(function(g){
-   TRACKS[g].forEach(function(t){ t.subs=splitRel(t.subs) });
+   TRACKS[g].forEach(function(t){
+    t.subs=splitRel(t.subs);
+    /* الثانوي: الدين مادتين في كل مسار وشعبة، زي الابتدائي */
+    ['التربية الدينية الإسلامية','التربية الدينية المسيحية'].forEach(function(n){
+     if(!t.subs.some(function(x){return x.ar===n}))
+      t.subs.push({ar:n,en:n.indexOf('الإسلامية')>0?'Islamic Religious Education':'Christian Religious Education',lessons:['القرآن الكريم','العقيدة','الفقه','السيرة']});
+    });
+   });
   });
  }catch(_){}
  function bookFor(){ return BOOKS[gradeId()+'|'+(ST.subject||'')]||null }

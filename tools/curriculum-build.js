@@ -47,10 +47,16 @@ function main() {
   }
   const books = [];
   const byGrade = {};
+  const byTrack = {};
   inputs.forEach((file) => {
     const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
     (doc.books || []).forEach((b) => {
-      const gid = GRADE_ID[b.grade];
+      /* الصف ممكن ييجي مع مساره: «الصف الثاني الثانوي - مسار الأعمال». المسار
+         بيتسجل لوحده عشان التطبيق يحط كل مادة تحت مسارها. */
+      const parts = String(b.grade || '').split(' - ');
+      const gradeName = parts[0].trim();
+      const trackName = parts.length > 1 ? parts.slice(1).join(' - ').trim() : '';
+      const gid = GRADE_ID[gradeName];
       if (!gid) { console.warn('skip (unknown grade):', b.grade, b.subject); return; }
       const official = b.subject;
       const disp = DISPLAY[official] || official;
@@ -66,22 +72,28 @@ function main() {
             : { order: l.order, title: l.title };
         }),
       }));
+      /* المادة بتتسجل لكل صف ولكل مسار قبل أي فحص تكرار: المادة المشتركة بين
+         مسارين ليها كتاب واحد، بس لازم تظهر في قايمة كل مسار بتاعها. */
+      const subjRec = { ar: disp, en: SUBJ_EN[official] || official, lessons: units.reduce((a, u) => a.concat(u.lessons.map((l) => l.title)), []) };
+      if (!byGrade[gid]) byGrade[gid] = [];
+      if (!byGrade[gid].some((x) => x.ar === disp)) byGrade[gid].push(subjRec);
+      if (trackName) {
+        if (!byTrack[gid]) byTrack[gid] = {};
+        if (!byTrack[gid][trackName]) byTrack[gid][trackName] = [];
+        if (!byTrack[gid][trackName].some((x) => x.ar === disp)) byTrack[gid][trackName].push(subjRec);
+      }
       const key = gid + '|' + disp;
-      if (books.some((x) => x.key === key)) { console.warn('duplicate, keeping the first:', key); return; }
+      if (books.some((x) => x.key === key)) { console.warn('duplicate book, keeping the first:', key); return; }
       books.push({
         key,
         book: {
           term: b.term, termEn: 'First term', year: b.year,
-          source: 'كتاب الوزارة — ' + official + '، ' + b.grade + ', الترم الأول',
-          sourceEn: 'the ministry book — ' + (SUBJ_EN[official] || official) + ', ' + (GRADE_EN[b.grade] || '') + ', first term',
+          source: 'كتاب الوزارة — ' + official + '، ' + gradeName + (trackName ? '، ' + trackName : '') + ', الترم الأول',
+          sourceEn: 'the ministry book — ' + (SUBJ_EN[official] || official) + ', ' + (GRADE_EN[gradeName] || '') + (trackName ? ', ' + trackName : '') + ', first term',
           officialName: official,
           units,
         },
       });
-      if (!byGrade[gid]) byGrade[gid] = [];
-      if (!byGrade[gid].some((s) => s.ar === disp)) {
-        byGrade[gid].push({ ar: disp, en: SUBJ_EN[official] || official, lessons: units.reduce((a, u) => a.concat(u.lessons.map((l) => l.title)), []) });
-      }
     });
   });
   Object.keys(byGrade).forEach((g) => {
@@ -94,10 +106,12 @@ function main() {
     + '   ملف مولَّد بـ tools/curriculum-build.js — متعدّلش فيه بإيدك. */\n';
   fs.writeFileSync(out, head
     + 'window.XS_BOOKS=' + JSON.stringify(books) + ';\n'
-    + 'window.XS_SUBJECTS=' + JSON.stringify(byGrade) + ';\n', 'utf8');
+    + 'window.XS_SUBJECTS=' + JSON.stringify(byGrade) + ';\n'
+    + (Object.keys(byTrack).length ? 'window.XS_TRACK_SUBJECTS=' + JSON.stringify(byTrack) + ';\n' : ''), 'utf8');
   const lessons = books.reduce((a, x) => a + x.book.units.reduce((n, u) => n + u.lessons.length, 0), 0);
   const units = books.reduce((a, x) => a + x.book.units.length, 0);
   console.log('wrote ' + out + ': ' + books.length + ' books, ' + units + ' units, ' + lessons + ' lessons');
   Object.keys(byGrade).sort().forEach((g) => console.log('  ' + g + ': ' + byGrade[g].map((s) => s.ar).join(' · ')));
+  Object.keys(byTrack).forEach((g) => Object.keys(byTrack[g]).forEach((t) => console.log('  ' + g + ' [' + t + ']: ' + byTrack[g][t].map((s) => s.ar).join(' · '))));
 }
 main();
