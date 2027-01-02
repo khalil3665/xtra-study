@@ -83,9 +83,22 @@ function main() {
         if (!byTrack[gid][trackName].some((x) => x.ar === disp)) byTrack[gid][trackName].push(subjRec);
       }
       const key = gid + '|' + disp;
-      if (books.some((x) => x.key === key)) { console.warn('duplicate book, keeping the first:', key); return; }
+      /* نفس المادة بنفس الصف ونفس المسار في سجلين (زي الرياضيات البحتة والتطبيقية
+         في علمي رياضة): بتتجمع مادة واحدة ووحداتها ورا بعضها بترتيب الملف. نفس
+         المادة في مسار تاني بكتاب واحد: بيتحفظ الأول وبس. */
+      const same = books.filter((x) => x.key === key);
+      if (same.length) {
+        const twin = same.filter((x) => (x.track || '') === trackName)[0];
+        if (!twin) { console.warn('duplicate book, keeping the first:', key); return; }
+        const merged = twin.book.units.concat(units);
+        merged.forEach((u, ix) => { u.number = ix + 1; });
+        twin.book.units = merged;
+        console.warn('merged into one subject:', key, '->', merged.length, 'units');
+        return;
+      }
       books.push({
         key,
+        track: trackName,
         book: {
           term: b.term, termEn: 'First term', year: b.year,
           /* الكتاب واحد لكل المسارات، فاسم المسار ما بيتكتبش في مصدره: الطالب في
