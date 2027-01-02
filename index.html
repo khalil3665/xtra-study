@@ -12973,9 +12973,11 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    lessonBox.appendChild(meta);
    book.units.forEach(function(u){
     var uh=document.createElement('div'); uh.className='cur-unit';
-    uh.textContent=BOOK_EN
-     ?('Unit '+u.number+': '+u.title)
-     :T('الوحدة '+u.number+': '+u.title,'Unit '+u.number+': '+u.title);
+    /* عنوان الوحدة في بعض كتب الوزارة بيبدأ بنفسه بـ«الوحدة الأولى» أو «Unit 1»،
+       فبنكتبه مرة واحدة بدل «الوحدة 1: الوحدة الأولى: …» */
+    var ut=String(u.title||'');
+    var hasOwn=/^\s*(الوحدة|الباب|Unit|Chapter)\b/i.test(ut);
+    uh.textContent=hasOwn?ut:(BOOK_EN?('Unit '+u.number+': '+ut):T('الوحدة '+u.number+': '+ut,'Unit '+u.number+': '+ut));
     lessonBox.appendChild(uh);
     u.lessons.forEach(function(l){
      var b=document.createElement('button'); b.type='button'; b.className='cur-lesson';
