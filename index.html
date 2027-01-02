@@ -4467,6 +4467,90 @@ window.addEventListener('popstate',function(){
  const w=$('#cardMode');
  if(w&&!w.hidden)cardModeHide(true);
 });
+/* ---------- زرار الرجوع في الموبايل ----------
+   جوه متصفح Pi زرار الرجوع بيمشي في هيستوري الصفحة، ولما الهيستوري يخلص بيقفل
+   التطبيق على طول. فبنحط علامة في الهيستوري مع كل خطوة جوه التطبيق: الرجوع بقى
+   بيرجع خطوة لورا (يقفل النافذة المفتوحة، أو يرجع من الامتحان للملخص للرفع)،
+   وآخر خطوة بتسأل «تحب تخرج من التطبيق؟» قبل ما تخرج. */
+(function(){
+ var NAV={stack:[],cur:'up',allow:false,asking:false};
+ window.__XS_NAV=NAV;
+ var rawShow=window.show;
+ function push(){try{history.pushState({xsNav:1},'')}catch(_){}}
+ /* كل نقلة بين الشاشات بتسجّل نفسها، والرجوع بيرجعها من غير ما يخرج */
+ if(typeof rawShow==='function'){
+  window.show=function(t){
+   try{
+    if(typeof t==='string'&&t!==NAV.cur){NAV.stack.push(NAV.cur);NAV.cur=t;push()}
+   }catch(_){}
+   return rawShow.apply(this,arguments);
+  };
+ }
+ function exitAsk(){return document.getElementById('exitAsk')}
+ function topOverlay(){
+  var ids=['cardMode','shareSheet','camSheet','solveSheet'];
+  for(var i=ids.length-1;i>=0;i--){var el=document.getElementById(ids[i]);if(el&&!el.hidden)return el}
+  var d=document.querySelector('.dlwrap.on');if(d)return d;
+  var sh=[].slice.call(document.querySelectorAll('.sheet')).filter(function(x){return !x.hidden&&x.offsetParent!==null});
+  return sh.length?sh[sh.length-1]:null;
+ }
+ function closeOverlay(el){
+  if(!el)return false;
+  try{
+   if(el.id==='cardMode'){cardModeHide(true);return true}
+   if(el.id==='shareSheet'){shareSheetHide();return true}
+   var x=el.querySelector('.dlx,.sheetx,[data-close]');
+   if(x){x.click();return true}
+   if(el.classList.contains('dlwrap')){el.classList.remove('on');setTimeout(function(){try{el.remove()}catch(_){}},180);return true}
+   el.hidden=true;return true;
+  }catch(_){return false}
+ }
+ function askExit(){
+  if(NAV.asking||exitAsk())return;
+  NAV.asking=true;
+  var w=document.createElement('div');w.id='exitAsk';
+  w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
+  w.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(24,16,54,.45);padding:22px';
+  var c=document.createElement('div');
+  c.style.cssText='background:#fff;border-radius:20px;padding:22px 20px 16px;max-width:330px;width:100%;box-shadow:0 18px 50px rgba(20,10,50,.28);text-align:center';
+  var t1=document.createElement('div');t1.textContent=TX('تحب تخرج من التطبيق؟','Leave the app?');
+  t1.style.cssText='font-weight:800;font-size:17px;color:#1d1440;margin-bottom:6px';
+  var t2=document.createElement('div');t2.textContent=TX('شغلك زي ما هو. لو خرجت هتحتاج تفتح التطبيق تاني.','Nothing changes. If you leave, you will need to open the app again.');
+  t2.style.cssText='font-size:13px;color:#6b6386;line-height:1.7;margin-bottom:16px';
+  var row=document.createElement('div');row.style.cssText='display:flex;gap:10px';
+  var stay=document.createElement('button');stay.type='button';stay.textContent=TX('رجوع','Stay');
+  stay.style.cssText='flex:1;padding:13px;border-radius:14px;border:0;background:#5b32e0;color:#fff;font-weight:700;font-size:14px;font-family:inherit';
+  var go=document.createElement('button');go.type='button';go.textContent=TX('خروج','Leave');
+  go.style.cssText='flex:1;padding:13px;border-radius:14px;border:1px solid #ddd6f3;background:#fff;color:#4a3f70;font-weight:700;font-size:14px;font-family:inherit';
+  function close(){try{w.remove()}catch(_){}NAV.asking=false}
+  stay.onclick=function(){close()};
+  go.onclick=function(){
+   close();NAV.allow=true;
+   try{window.close()}catch(_){}
+   /* لو المتصفح رفض يقفل الصفحة، بنسحب العلامة اللي حجزناها في الهيستوري،
+      فالضغطة الجاية على زرار الرجوع بتخرج فعلاً */
+   setTimeout(function(){
+    try{history.back()}catch(_){}
+    setTimeout(function(){
+     try{ if(!document.hidden) toast({kind:'ok',title:TX('اضغط زرار الرجوع مرة كمان','Press back again'),sub:TX('كده التطبيق بيقفل من غير ما تفقد حاجة.','That closes the app, and nothing is lost.')}) }catch(_){}
+    },420);
+   },60);
+  };
+  row.appendChild(stay);row.appendChild(go);c.appendChild(t1);c.appendChild(t2);c.appendChild(row);w.appendChild(c);
+  document.body.appendChild(w);
+ }
+ window.addEventListener('popstate',function(){
+  try{
+   if(NAV.allow){NAV.allow=false;return}
+   if(exitAsk()){try{exitAsk().remove()}catch(_){}NAV.asking=false;push();return}
+   var ov=topOverlay();
+   if(ov){closeOverlay(ov);push();return}
+   if(NAV.stack.length){var prev=NAV.stack.pop();NAV.cur=prev;rawShow(prev);return}
+   push();askExit();return;
+  }catch(_){}
+ });
+ push();
+})();
 window.__cardModeShow=cardModeShow;
 var SHARE_FILE=null,SHARE_URL='',SHARE_LINK='';
 var CARD_CACHE={key:'',file:null};
