@@ -4473,15 +4473,22 @@ window.addEventListener('popstate',function(){
    بيرجع خطوة لورا (يقفل النافذة المفتوحة، أو يرجع من الامتحان للملخص للرفع)،
    وآخر خطوة بتسأل «تحب تخرج من التطبيق؟» قبل ما تخرج. */
 (function(){
- var NAV={stack:[],cur:'up',allow:false,asking:false};
+ var NAV={stack:[],cur:'up',exiting:false,asking:false};
  window.__XS_NAV=NAV;
+ /* في متصفح Pi الزرار بيقفل الميني أب من نفسه ومش بيستنى الصفحة، فمفيش فايدة من
+    رسالة «تحب تخرج؟» هناك — شغلنا إن الرجوع بالغلط يبقى مش مكلّف، والتطبيق بيرجع
+    لآخر شاشة وملخص لما يتفتح تاني. بره متصفح Pi الرسالة بتشتغل عادي. */
+ var IS_PI=/PiBrowser/i.test((navigator&&navigator.userAgent)||'');
  var rawShow=window.show;
  function push(){try{history.pushState({xsNav:1},'')}catch(_){}}
  /* كل نقلة بين الشاشات بتسجّل نفسها، والرجوع بيرجعها من غير ما يخرج */
  if(typeof rawShow==='function'){
   window.show=function(t){
    try{
-    if(typeof t==='string'&&t!==NAV.cur){NAV.stack.push(NAV.cur);NAV.cur=t;push()}
+    if(typeof t==='string'&&t!==NAV.cur){
+     NAV.stack.push(NAV.cur);NAV.cur=t;push();
+     try{localStorage.setItem('xs_last_tab',t)}catch(_){}
+    }
    }catch(_){}
    return rawShow.apply(this,arguments);
   };
@@ -4561,6 +4568,7 @@ window.addEventListener('popstate',function(){
    var ov=topOverlay();
    if(ov){closeOverlay(ov);push();return}
    if(NAV.stack.length){var prev=NAV.stack.pop();NAV.cur=prev;rawShow(prev);return}
+   if(IS_PI)return;
    push();askExit();return;
   }catch(_){}
  });
@@ -7638,7 +7646,15 @@ function wipeWork(){
   }
   restoring=false;
  }
- try{if(summary)show('sum');else if(st&&st.exam)show('exam')}catch(_){}
+ try{
+  if(summary)show('sum');
+  else if(st&&st.exam)show('exam');
+  else{
+   /* مفيش ملخص ولا امتحان محفوظ: لو كان واقف في المناهج بيرجع لنفس الدرس */
+   var lt='';try{lt=localStorage.getItem('xs_last_tab')||''}catch(_){}
+   if(lt==='cur'||lt==='mentor'||lt==='conv')show(lt);
+  }
+ }catch(_){}
  paintSavedBar();
 })();
 </script>
