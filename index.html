@@ -12933,6 +12933,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    lessonBox.appendChild(hint);
   } else if(bookFor()){
    var book=bookFor();
+   /* كتاب بالإنجليزي أو الفرنسي: عناوين وحداته مش عربية، فالعناوين الجانبية
+      (وحدة/صفحة/الترم) تتكتب بلغة الكتاب نفسه مش بلغة الواجهة */
+   var BOOK_EN=!/[\u0600-\u06FF]/.test(String((book.units[0]&&book.units[0].title)||''));
    var meta=document.createElement('div'); meta.className='small';
    meta.style.margin='10px 0 2px';
    var nu=book.units.length, nl=countLessons(book);
@@ -12940,12 +12943,16 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
    var lesAr=nl===1?'درس واحد':(nl===2?'درسان':(nl<=10?nl+' دروس':nl+' درسًا'));
    /* فاصل بين العدّادين بدل «و» ملزوقة في رقم لاتيني: «و17» كانت بتطلع بشكل
       غريب في الرسم (حرف زيادة بين الرقم والكلمة) */
-   meta.textContent=T(book.term+' · '+book.year+' · '+unitsAr+' · '+lesAr,
-                      (book.termEn||book.term)+' · '+book.year+' · '+nu+' units, '+nl+' lessons');
+   meta.textContent=BOOK_EN
+    ?((book.termEn||book.term)+' · '+book.year+' · '+nu+' units · '+nl+' lessons')
+    :T(book.term+' · '+book.year+' · '+unitsAr+' · '+lesAr,
+       (book.termEn||book.term)+' · '+book.year+' · '+nu+' units, '+nl+' lessons');
    lessonBox.appendChild(meta);
    book.units.forEach(function(u){
     var uh=document.createElement('div'); uh.className='cur-unit';
-    uh.textContent=T('الوحدة '+u.number+': '+u.title,'Unit '+u.number+': '+u.title);
+    uh.textContent=BOOK_EN
+     ?('Unit '+u.number+': '+u.title)
+     :T('الوحدة '+u.number+': '+u.title,'Unit '+u.number+': '+u.title);
     lessonBox.appendChild(uh);
     u.lessons.forEach(function(l){
      var b=document.createElement('button'); b.type='button'; b.className='cur-lesson';
@@ -12953,7 +12960,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
      var t=document.createElement('span'); t.textContent=l.title;
      b.appendChild(n); b.appendChild(t);
      /* رقم الصفحة بيتكتب بس لما يكون معروف: درس من غير رقم بيتعرض من غيره */
-     if(l.page){ var pg=document.createElement('i'); pg.className='cur-page'; pg.textContent=T('ص '+l.page,'p. '+l.page); b.appendChild(pg) }
+     if(l.page){ var pg=document.createElement('i'); pg.className='cur-page'; pg.textContent=BOOK_EN?('p. '+l.page):T('ص '+l.page,'p. '+l.page); b.appendChild(pg) }
      b.onclick=function(){ ST.lesson=l.title; save(); startLesson(l.title,u) };
      lessonBox.appendChild(b);
     });
