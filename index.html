@@ -12621,6 +12621,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
 <script src="/assets/curriculum-primary-4-6-t1.js"></script>
 <script src="/assets/curriculum-primary-languages-t1.js"></script>
 <script src="/assets/curriculum-primary-languages-2-t1.js"></script>
+<script src="/assets/curriculum-secondary-1-t1.js"></script>
 <script>
 /* ---------- المناهج الدراسية: مصر ----------
    الطالب بيختار المرحلة، الصف، المادة، الدرس، والتطبيق بيبني له مادة الدرس
@@ -12819,6 +12820,27 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  }catch(_){}
  try{
   Object.keys(window.XS_SUBJECTS||{}).forEach(function(g){ SUBJ[g]=window.XS_SUBJECTS[g]; });
+ }catch(_){}
+ /* في الثانوي الدين بيتعرض مادتين زي الابتدائي: إسلامي ومسيحي. القسمة دي بتتطبق
+    على القوايم المولَّدة وعلى اللي جاية من كتب الوزارة، والكتاب اللي اسمه لسه
+    «التربية الدينية» ما بينسبش لدين معيّن — المادتين بيفضلوا بشارة لحد ما كتاب
+    كل دين يوصل باسمه. */
+ try{
+  var splitRel=function(list){
+   var hit=false,out=[];
+   (list||[]).forEach(function(s){
+    if(s.ar==='التربية الدينية'){
+     hit=true;
+     out.push({ar:'التربية الدينية الإسلامية',en:'Islamic Religious Education',lessons:s.lessons||[]});
+     out.push({ar:'التربية الدينية المسيحية',en:'Christian Religious Education',lessons:s.lessons||[]});
+    }else out.push(s);
+   });
+   return hit?out:list;
+  };
+  if(SUBJ.s1)SUBJ.s1=splitRel(SUBJ.s1);
+  Object.keys(TRACKS).forEach(function(g){
+   TRACKS[g].forEach(function(t){ t.subs=splitRel(t.subs) });
+  });
  }catch(_){}
  function bookFor(){ return BOOKS[gradeId()+'|'+(ST.subject||'')]||null }
  function bookLesson(book,title){
