@@ -3919,8 +3919,9 @@ async function summarize(t,style,onProgress){
    +' أو {"type":"chart","title":"","unit":"","items":[{"label":"","value":0}]}'
    +'. لو الرسم مش بيضيف حاجة أو مش متأكد من شكل صح، اكتب "diagram":null. ممنوع أي كود أو SVG جاهز في الخانة دي — بيانات بس.';
   /* ابتدائي: الرسم هو الأساس والكلام أقل، والطالب ممكن يكون عنده ٦ سنين */
-  const KID=(typeof ST!=='undefined'&&ST.stage==='p');
-  const KID_SMALL=(KID&&ST.grade<=3);
+  const _st=window.__XS_CUR||null;
+  const KID=!!(_st&&_st.stage==='p');
+  const KID_SMALL=!!(KID&&_st.grade<=3);
   const KID_RULE=KID
    ? ' الطالب في '+((typeof gradeLabel==='function')?gradeLabel():'المرحلة الابتدائية')+'، وعمره من ٦ سنين. اكتب بجمل قصيرة جدًا (٧ كلمات أو أقل)، وكلمات سهلة جدًا، ومن غير مصطلحات، وبنفس لغة المادة. الشرح أقل والرسم أكتر: لازم تحط رسم في diagram لكل جزء (مش null) طالما الدرس فيه أي شكل أو دورة أو ترتيب أو مقارنة، واستخدم أنواع بسيطة: shapes أو timeline أو compare أو chart أو cell أو circuit، وبمسميات عربية قصيرة جدًا (كلمة أو كلمتين).'
     +(KID_SMALL?' خلي بالك: الطفل في أول الابتدائي — جملة واحدة لكل نقطة، ومن غير أي كلام زيادة.':'')
@@ -4216,7 +4217,7 @@ function dgEl(tag,attrs){
  });
  return e;
 }
-function dgKids(){try{return typeof ST!=='undefined'&&ST.stage==='p'}catch(_){return false}}
+function dgKids(){try{var st=window.__XS_CUR;return !!(st&&st.stage==='p')}catch(_){return false}}
 function dgText(x,y,txt,anchor,size){
  var t=dgEl('text',{x:x,y:y,'text-anchor':anchor||'middle','font-size':(size||13)+(dgKids()?3:0)});
  t.setAttribute('style','fill:var(--ink);font-family:inherit;font-weight:600');
@@ -13085,6 +13086,9 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
  var GRADE_EN={p:['Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6'],e:['Grade 7','Grade 8','Grade 9'],s:['Grade 10','Grade 11','Grade 12']};
 
  var ST={stage:'e',grade:1,subject:null,lesson:null,track:null};
+ /* الحالة دي جوه البلوك ده، وباقي التطبيق محتاج يعرف المرحلة (ابتدائي؟) عشان
+    يكبّر الخط ويحط زرار السماع ويطلب رسم — فبنعرضها على window */
+ try{window.__XS_CUR=ST}catch(_){}
  try{ var raw=localStorage.getItem(CUR_KEY); if(raw){var g=JSON.parse(raw); if(g&&g.stage)ST=g;} }catch(_){}
  function save(){try{localStorage.setItem(CUR_KEY,JSON.stringify(ST))}catch(_){}}
 
