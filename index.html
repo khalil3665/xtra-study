@@ -3918,8 +3918,15 @@ async function summarize(t,style,onProgress){
    +' أو {"type":"compare","title":"","columns":["",""],"rows":[["",""]]}'
    +' أو {"type":"chart","title":"","unit":"","items":[{"label":"","value":0}]}'
    +'. لو الرسم مش بيضيف حاجة أو مش متأكد من شكل صح، اكتب "diagram":null. ممنوع أي كود أو SVG جاهز في الخانة دي — بيانات بس.';
+  /* ابتدائي: الرسم هو الأساس والكلام أقل، والطالب ممكن يكون عنده ٦ سنين */
+  const KID=(typeof ST!=='undefined'&&ST.stage==='p');
+  const KID_SMALL=(KID&&ST.grade<=3);
+  const KID_RULE=KID
+   ? ' الطالب في '+((typeof gradeLabel==='function')?gradeLabel():'المرحلة الابتدائية')+'، وعمره من ٦ سنين. اكتب بجمل قصيرة جدًا (٧ كلمات أو أقل)، وكلمات سهلة جدًا، ومن غير مصطلحات، وبنفس لغة المادة. الشرح أقل والرسم أكتر: لازم تحط رسم في diagram لكل جزء (مش null) طالما الدرس فيه أي شكل أو دورة أو ترتيب أو مقارنة، واستخدم أنواع بسيطة: shapes أو timeline أو compare أو chart أو cell أو circuit، وبمسميات عربية قصيرة جدًا (كلمة أو كلمتين).'
+    +(KID_SMALL?' خلي بالك: الطفل في أول الابتدائي — جملة واحدة لكل نقطة، ومن غير أي كلام زيادة.':'')
+   : '';
   const askOne=async(extra)=>{
-   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
+   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+KID_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
    const secs=arr(r.sections).filter(s=>s&&typeof s==='object'&&(s.heading||arr(s.points).length))
     .map(s=>({heading:String(s.heading||''),points:arr(s.points).map(String)}));
    return {r:r,secs:secs};
@@ -4209,8 +4216,9 @@ function dgEl(tag,attrs){
  });
  return e;
 }
+function dgKids(){try{return typeof ST!=='undefined'&&ST.stage==='p'}catch(_){return false}}
 function dgText(x,y,txt,anchor,size){
- var t=dgEl('text',{x:x,y:y,'text-anchor':anchor||'middle','font-size':size||13});
+ var t=dgEl('text',{x:x,y:y,'text-anchor':anchor||'middle','font-size':(size||13)+(dgKids()?3:0)});
  t.setAttribute('style','fill:var(--ink);font-family:inherit;font-weight:600');
  t.textContent=String(txt==null?'':txt).slice(0,28);
  return t;
@@ -4325,6 +4333,42 @@ function dgChart(d){
  });
  return box;
 }
+
+/* ---------- اسمع الملخص بصوت عالي ----------
+   للصفوف الصغيرة الزرار بيبقى ظاهر فوق الملخص على طول، لأن طفل ٦ سنين مش هيقرأ.
+   بيقرا بعرض المتصفح نفسه، من غير أي طلب للسيرفر. */
+var KID_SPK=null;
+function kidListen(S){
+ try{
+  if(!dgKids())return '';
+  if(!('speechSynthesis' in window))return '';
+  var txt=function(){
+   var out=[];
+   if(S&&S.title)out.push(String(S.title));
+   if(S&&S.overview)out.push(String(S.overview));
+   arr(S&&S.sections).forEach(function(x){
+    if(x&&x.heading)out.push(String(x.heading));
+    arr(x&&x.points).forEach(function(pt){out.push(String(pt))});
+   });
+   return out.join('. ');
+  };
+  var b=h('button',{class:'btn wide',type:'button',style:'margin:10px 0;font-size:17px;padding:15px'},
+   PT('🔊 اسمع الملخص','🔊 Listen to the summary'));
+  b.onclick=function(){
+   try{
+    if(KID_SPK){window.speechSynthesis.cancel();KID_SPK=null;b.textContent=PT('🔊 اسمع الملخص','🔊 Listen to the summary');return}
+    var u=new SpeechSynthesisUtterance(txt());
+    u.lang=(typeof LANG!=='undefined'&&LANG==='en')?'en-US':'ar-SA';
+    u.rate=0.92;
+    u.onend=u.onerror=function(){KID_SPK=null;try{b.textContent=PT('🔊 اسمع الملخص','🔊 Listen to the summary')}catch(_){}};
+    KID_SPK=u;
+    b.textContent=PT('⏹ وقّف القراءة','⏹ Stop reading');
+    window.speechSynthesis.speak(u);
+   }catch(_){}
+  };
+  return b;
+ }catch(_){return ''}
+}
 function diagramCard(d){
  try{
   if(!d||typeof d!=='object')return '';
@@ -4337,8 +4381,9 @@ function diagramCard(d){
   else if(t==='cell')body=dgCell(d);
   if(!body)return '';
   var title=String(d.title||'').slice(0,80);
-  return h('div',{class:'card',style:'margin:10px 0'},
-   title?h('h3',{style:'margin:0 0 10px;font-size:15px'},title):'',
+  var kid=dgKids();
+  return h('div',{class:'card',style:'margin:10px 0'+(kid?';padding:16px':'' )},
+   title?h('h3',{style:'margin:0 0 10px;font-size:'+(kid?'18px':'15px')+';line-height:1.5'},title):'',
    body);
  }catch(_){return ''}
 }
@@ -4358,6 +4403,7 @@ function renderSummary(){
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
+   kidListen(S),
    diagramCard(S.diagram),
    sumBindingLine(),
    (function(){try{return nextStepCard()||''}catch(_){return ''}})(),
