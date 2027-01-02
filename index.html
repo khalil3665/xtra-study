@@ -12976,7 +12976,7 @@ body.ios-install-on{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
     /* عنوان الوحدة في بعض كتب الوزارة بيبدأ بنفسه بـ«الوحدة الأولى» أو «Unit 1»،
        فبنكتبه مرة واحدة بدل «الوحدة 1: الوحدة الأولى: …» */
     var ut=String(u.title||'');
-    var hasOwn=/^\s*(الوحدة|الباب|Unit|Chapter)\b/i.test(ut);
+    var hasOwn=/^\s*(الوحدة|الباب|Unit|Chapter)/i.test(ut);
     uh.textContent=hasOwn?ut:(BOOK_EN?('Unit '+u.number+': '+ut):T('الوحدة '+u.number+': '+ut,'Unit '+u.number+': '+ut));
     lessonBox.appendChild(uh);
     u.lessons.forEach(function(l){
