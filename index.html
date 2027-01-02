@@ -4478,7 +4478,7 @@ window.addEventListener('popstate',function(){
  /* في متصفح Pi الزرار بيقفل الميني أب من نفسه ومش بيستنى الصفحة، فمفيش فايدة من
     رسالة «تحب تخرج؟» هناك — شغلنا إن الرجوع بالغلط يبقى مش مكلّف، والتطبيق بيرجع
     لآخر شاشة وملخص لما يتفتح تاني. بره متصفح Pi الرسالة بتشتغل عادي. */
- var IS_PI=/PiBrowser/i.test((navigator&&navigator.userAgent)||'');
+ var IS_PI=/PiBrowser|Pi Browser/i.test((navigator&&navigator.userAgent)||'');
  var rawShow=window.show;
  function push(){try{history.pushState({xsNav:1},'')}catch(_){}}
  /* كل نقلة بين الشاشات بتسجّل نفسها، والرجوع بيرجعها من غير ما يخرج */
