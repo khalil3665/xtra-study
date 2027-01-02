@@ -3929,7 +3929,7 @@ async function summarize(t,style,onProgress){
   /* الابتدائي: مثال ممتلئ للرسم هو اللي بيرجّعه فعلًا — «null» في القالب بيخلي
      الموديل يسيب الخانة فاضية. */
   const SHAPE=KID
-   ? '{"title":"","overview":"سطر واحد قصير","sections":[{"heading":"","points":["جملة قصيرة","جملة قصيرة"]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصيحة قصيرة"],"diagram":{"type":"shapes","title":"","figures":[{"kind":"circle","label":"كلمة"},{"kind":"square","label":"كلمة"}]}} — الخانة diagram إلزامية: حط الرسم المناسب للدرس، ولو الدرس مش فيه شكل ولا ترتيب ولا مقارنة، حط {"type":"compare","title":"","columns":["",""],"rows":[["",""]]} بمقارنة بسيطة من الدرس نفسه.'
+   ? '{"title":"","overview":"سطر واحد قصير","diagram":{"type":"shapes","title":"","figures":[{"kind":"circle","label":"كلمة"},{"kind":"square","label":"كلمة"}]},"sections":[{"heading":"","points":["جملة قصيرة","جملة قصيرة"]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصيحة قصيرة"]} — ابدأ بـ diagram قبل sections لأنه أهم حاجة في الابتدائي، وهو إلزامي: حط الرسم المناسب للدرس، ولو الدرس مش فيه شكل ولا ترتيب ولا مقارنة، حط {"type":"compare","title":"","columns":["",""],"rows":[["",""]]} بمقارنة بسيطة من الدرس نفسه.'
    : '{"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}';
   const askOne=async(extra)=>{
    const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+KID_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: '+SHAPE+'\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
