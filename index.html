@@ -4525,23 +4525,38 @@ window.addEventListener('popstate',function(){
   function close(){try{w.remove()}catch(_){}NAV.asking=false}
   stay.onclick=function(){close()};
   go.onclick=function(){
-   close();NAV.allow=true;
+   close();NAV.exiting=true;
    try{window.close()}catch(_){}
-   /* لو المتصفح رفض يقفل الصفحة، بنسحب العلامة اللي حجزناها في الهيستوري،
-      فالضغطة الجاية على زرار الرجوع بتخرج فعلاً */
+   /* محاولة الخروج بضغطة واحدة: بنسحب علامتنا من الهيستوري، ولما الـpopstate
+      يرجع بنسحب اللي قبلها كمان — لو الويب فيو بيسمح، التطبيق بيقفل على طول */
+   setTimeout(function(){try{history.back()}catch(_){}},50);
    setTimeout(function(){
-    try{history.back()}catch(_){}
-    setTimeout(function(){
-     try{ if(!document.hidden) toast({kind:'ok',title:TX('اضغط زرار الرجوع مرة كمان','Press back again'),sub:TX('كده التطبيق بيقفل من غير ما تفقد حاجة.','That closes the app, and nothing is lost.')}) }catch(_){}
-    },420);
-   },60);
+    if(!NAV.exiting)return;
+    NAV.exiting=false;
+    try{ if(document.hidden)return }catch(_){}
+    /* المتصفح رفض يقفل التطبيق: بنقولها بصراحة بدل ما الزرار يبان مش شغال */
+    if(exitAsk())return;
+    var w=document.createElement('div');w.id='exitAsk';
+    w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
+    w.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(24,16,54,.45);padding:22px';
+    var c=document.createElement('div');
+    c.style.cssText='background:#fff;border-radius:20px;padding:22px 20px 16px;max-width:330px;width:100%;box-shadow:0 18px 50px rgba(20,10,50,.28);text-align:center';
+    var t1=document.createElement('div');t1.textContent=TX('الإغلاق من المتصفح','Close from the browser');
+    t1.style.cssText='font-weight:800;font-size:17px;color:#1d1440;margin-bottom:6px';
+    var t2=document.createElement('div');t2.textContent=TX('متصفح Pi مش بيسمح للتطبيق يقفل نفسه. اقفله من زرار الإغلاق أو الرجوع اللي في المتصفح نفسه — وشغلك زي ما هو.','The Pi Browser does not let the app close itself. Close it with the browser’s own close or back control — nothing is lost.');
+    t2.style.cssText='font-size:13px;color:#6b6386;line-height:1.7;margin-bottom:16px';
+    var ok=document.createElement('button');ok.type='button';ok.textContent=TX('تمام','OK');
+    ok.style.cssText='width:100%;padding:13px;border-radius:14px;border:0;background:#5b32e0;color:#fff;font-weight:700;font-size:14px;font-family:inherit';
+    ok.onclick=function(){try{w.remove()}catch(_){}};
+    c.appendChild(t1);c.appendChild(t2);c.appendChild(ok);w.appendChild(c);document.body.appendChild(w);
+   },900);
   };
   row.appendChild(stay);row.appendChild(go);c.appendChild(t1);c.appendChild(t2);c.appendChild(row);w.appendChild(c);
   document.body.appendChild(w);
  }
  window.addEventListener('popstate',function(){
   try{
-   if(NAV.allow){NAV.allow=false;return}
+   if(NAV.exiting){try{history.back()}catch(_){}return}
    if(exitAsk()){try{exitAsk().remove()}catch(_){}NAV.asking=false;push();return}
    var ov=topOverlay();
    if(ov){closeOverlay(ov);push();return}
