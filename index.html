@@ -3908,8 +3908,18 @@ async function summarize(t,style,onProgress){
   const retryNote=hints.length>=2
    ?' المراجعة اللي فاتت رجعت أقسام عامة مش مربوطة بأقسام الجزء. المطلوب دلوقتي أقسام مربوطة بالأرقام والأسماء دي بالظبط: '+hints.slice(0,60).join(' · ')
    :'';
+  /* الرسم اختياري ومسقوف الشكل: الأنواع دي بس، ولو مش متأكد يكتب null — رسم
+     غلط أسوأ من مفيش رسم. */
+  const DIAG_RULE=' رسم توضيحي اختياري في خانة diagram: استخدمه بس لو الرسم بيوضح الفكرة فعلًا (شكل هندسي، دايرة كهربية، خلية، خط زمني، جدول مقارنة، رسم بياني). الشكل واحد من دول حرفيًا:'
+   +' {"type":"shapes","title":"","figures":[{"kind":"triangle|rectangle|square|circle|rightTriangle|angle","label":""}]}'
+   +' أو {"type":"circuit","title":"","labels":{"battery":"","bulb":"","switch":""}}'
+   +' أو {"type":"cell","title":"","labels":{"membrane":"","nucleus":"","cytoplasm":""}}'
+   +' أو {"type":"timeline","title":"","items":[{"label":"","text":""}]}'
+   +' أو {"type":"compare","title":"","columns":["",""],"rows":[["",""]]}'
+   +' أو {"type":"chart","title":"","unit":"","items":[{"label":"","value":0}]}'
+   +'. لو الرسم مش بيضيف حاجة أو مش متأكد من شكل صح، اكتب "diagram":null. ممنوع أي كود أو SVG جاهز في الخانة دي — بيانات بس.';
   const askOne=async(extra)=>{
-   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"]}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
+   const r=await ask('أنت مدرس خبير. لخّص المادة الدراسية التالية '+style+'، وبنفس لغة المادة.'+partNote+extra+DIAG_RULE+' أعد JSON فقط بدون أي نص آخر بالشكل: {"title":"","overview":"فقرة قصيرة","sections":[{"heading":"","points":["",""]}],"terms":[{"term":"","def":"","chapter":""}],"tips":["نصائح للمذاكرة"],"diagram":null}\n\nالمادة:\n'+parts[i],8000,pickScript(countScripts(parts[i])));
    const secs=arr(r.sections).filter(s=>s&&typeof s==='object'&&(s.heading||arr(s.points).length))
     .map(s=>({heading:String(s.heading||''),points:arr(s.points).map(String)}));
    return {r:r,secs:secs};
@@ -3953,6 +3963,7 @@ async function summarize(t,style,onProgress){
   resps.forEach(r=>{
    if(!out.title&&r.title)out.title=String(r.title).trim();
    if(r.overview)out.overview+=(out.overview?' ':'')+r.overview;
+   if(!out.diagram&&r.diagram)out.diagram=r.diagram;
   });
   got.secs.forEach(s=>{
    const pts=arr(s.points);
@@ -4185,6 +4196,152 @@ function nextStepCard(){
  return h('div',{class:'card nsc',id:'nextStep'},kids);
 }
 
+
+/* ---------- الرسم التوضيحي جوه الملخص ----------
+   الموديل بيبعت مواصفة رسم صغيرة (بيانات بس)، والتطبيق بيرسمها بنفسه بالـSVG.
+   مفيش صور متولدة ومفيش نداء زيادة. أي مواصفة ناقصة أو غريبة بترجع فاضي، فالشاشة
+   بتفضل زي ما هي — رسم غلط أسوأ من مفيش رسم. */
+var SVGNS='http://www.w3.org/2000/svg';
+function dgEl(tag,attrs){
+ var e=document.createElementNS(SVGNS,tag);
+ if(attrs)Object.keys(attrs).forEach(function(k){
+  if(k==='style')e.setAttribute('style',attrs[k]);else e.setAttribute(k,attrs[k]);
+ });
+ return e;
+}
+function dgText(x,y,txt,anchor,size){
+ var t=dgEl('text',{x:x,y:y,'text-anchor':anchor||'middle','font-size':size||13});
+ t.setAttribute('style','fill:var(--ink);font-family:inherit;font-weight:600');
+ t.textContent=String(txt==null?'':txt).slice(0,28);
+ return t;
+}
+function dgSvg(w,h){
+ var s=dgEl('svg',{viewBox:'0 0 '+w+' '+h,preserveAspectRatio:'xMidYMid meet'});
+ s.setAttribute('style','width:100%;max-width:100%;height:auto;display:block;direction:ltr');
+ return s;
+}
+var DG_STROKE='stroke:var(--ink);fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round';
+function dgShapes(d){
+ var figs=Array.isArray(d.figures)?d.figures.slice(0,6):[];
+ if(!figs.length)return null;
+ var perRow=Math.min(3,figs.length),rows=Math.ceil(figs.length/perRow),w=perRow*120,h=rows*110+6;
+ var svg=dgSvg(w,h);
+ figs.forEach(function(f,i){
+  var cx=(i%perRow)*120+60, cy=Math.floor(i/perRow)*110+50;
+  var g=dgEl('g',{});
+  var kind=String((f&&f.kind)||'');
+  var sh;
+  if(kind==='triangle')sh=dgEl('polygon',{points:(cx)+','+(cy-34)+' '+(cx+34)+','+(cy+28)+' '+(cx-34)+','+(cy+28)});
+  else if(kind==='rightTriangle')sh=dgEl('polygon',{points:(cx-32)+','+(cy-30)+' '+(cx-32)+','+(cy+30)+' '+(cx+34)+','+(cy+30)});
+  else if(kind==='rectangle')sh=dgEl('rect',{x:cx-40,y:cy-26,width:80,height:52,rx:3});
+  else if(kind==='square')sh=dgEl('rect',{x:cx-30,y:cy-30,width:60,height:60,rx:3});
+  else if(kind==='circle')sh=dgEl('circle',{cx:cx,cy:cy,r:32});
+  else if(kind==='angle'){
+   sh=dgEl('path',{d:'M'+(cx-30)+','+(cy+26)+' L'+(cx-30)+','+(cy-30)+' M'+(cx-30)+','+(cy+26)+' L'+(cx+34)+','+(cy+26)});
+   sh.setAttribute('style',DG_STROKE);
+   g.appendChild(sh);g.appendChild(dgEl('path',{d:'M'+(cx-14)+','+(cy+26)+' A16,16 0 0 0 '+(cx-30)+','+(cy+10),style:DG_STROKE}));
+   sh=null;
+  } else return;
+  if(sh){sh.setAttribute('style',DG_STROKE);g.appendChild(sh)}
+  var lbl=String((f&&f.label)||'').slice(0,20);
+  if(lbl)g.appendChild(dgText(cx,cy+46,lbl,'middle',12));
+  svg.appendChild(g);
+ });
+ return svg;
+}
+function dgCircuit(d){
+ var L=(d.labels&&typeof d.labels==='object')?d.labels:{};
+ var svg=dgSvg(260,170);
+ svg.appendChild(dgEl('rect',{x:30,y:24,width:200,height:112,rx:8,style:DG_STROKE}));
+ /* البطارية على الضلع الشمال */
+ svg.appendChild(dgEl('line',{x1:30,y1:66,x2:30,y2:74,style:'stroke:var(--ink);stroke-width:3'}));
+ svg.appendChild(dgEl('line',{x1:22,y1:80,x2:38,y2:80,style:'stroke:var(--ink);stroke-width:3'}));
+ svg.appendChild(dgEl('line',{x1:30,y1:86,x2:30,y2:94,style:'stroke:var(--ink);stroke-width:3'}));
+ /* المصباح أعلى الدايرة */
+ svg.appendChild(dgEl('circle',{cx:130,cy:24,r:14,style:DG_STROKE}));
+ svg.appendChild(dgEl('path',{d:'M122,16 L138,32 M138,16 L122,32',style:DG_STROKE}));
+ /* المفتاح على الضلع اليمين */
+ svg.appendChild(dgEl('line',{x1:230,y1:60,x2:230,y2:76,style:DG_STROKE}));
+ svg.appendChild(dgEl('line',{x1:230,y1:84,x2:230,y2:100,style:DG_STROKE}));
+ svg.appendChild(dgEl('line',{x1:230,y1:76,x2:246,y2:64,style:DG_STROKE}));
+ var lb=function(x,y,txt){var t=String(txt||'').slice(0,24);if(t)svg.appendChild(dgText(x,y,t,'middle',12))};
+ lb(56,104,L.battery||'');
+ lb(130,8,L.bulb||'');
+ lb(196,52,L.switch||'');
+ return svg;
+}
+function dgCell(d){
+ var L=(d.labels&&typeof d.labels==='object')?d.labels:{};
+ var svg=dgSvg(260,170);
+ svg.appendChild(dgEl('rect',{x:26,y:20,width:208,height:126,rx:26,style:DG_STROKE}));
+ svg.appendChild(dgEl('circle',{cx:108,cy:82,r:30,style:DG_STROKE}));
+ svg.appendChild(dgEl('circle',{cx:108,cy:82,r:9,style:'fill:var(--brand);opacity:.55'}));
+ var lb=function(x,y,txt){var t=String(txt||'').slice(0,24);if(t)svg.appendChild(dgText(x,y,t,'middle',12))};
+ lb(108,132,L.cytoplasm||'');
+ lb(108,82,L.nucleus||'');
+ lb(196,34,L.membrane||'');
+ return svg;
+}
+function dgTimeline(d){
+ var items=Array.isArray(d.items)?d.items.slice(0,6):[];
+ if(!items.length)return null;
+ var box=h('div',{style:'display:flex;flex-direction:column;gap:0'});
+ items.forEach(function(it,i){
+  var row=h('div',{style:'display:flex;gap:10px;align-items:flex-start'},
+   h('div',{style:'display:flex;flex-direction:column;align-items:center;min-width:18px'},
+    h('span',{style:'width:11px;height:11px;border-radius:50%;background:var(--brand);display:block;margin-top:5px'}),
+    i<items.length-1?h('span',{style:'width:2px;flex:1;background:var(--line);min-height:18px;display:block'}):''),
+   h('div',{style:'padding-bottom:12px'},
+    h('b',{style:'font-size:13px'},String((it&&it.label)||'')),
+    h('div',{class:'small'},String((it&&it.text)||''))));
+  box.appendChild(row);
+ });
+ return box;
+}
+function dgCompare(d){
+ var cols=Array.isArray(d.columns)?d.columns.slice(0,4).map(String):[];
+ var rows=Array.isArray(d.rows)?d.rows.slice(0,8):[];
+ if(!cols.length||!rows.length)return null;
+ var tbl=h('table',{style:'width:100%;border-collapse:collapse;font-size:13px'},
+  h('thead',{},h('tr',{},cols.map(c=>h('th',{style:'text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);color:var(--ink2);font-weight:700'},c)))),
+  h('tbody',{},rows.map(r=>h('tr',{},(Array.isArray(r)?r:[]).slice(0,cols.length).map((c,ci)=>h('td',{style:'padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top'+(ci===0?';font-weight:600':'')},String(c==null?'':c)))))));
+ return h('div',{style:'overflow-x:auto'},tbl);
+}
+function dgChart(d){
+ var items=Array.isArray(d.items)?d.items.slice(0,7):[];
+ var vals=items.map(x=>Number(x&&x.value)).filter(v=>isFinite(v));
+ if(!items.length||!vals.length)return null;
+ var max=Math.max.apply(null,vals.map(Math.abs))||1;
+ var unit=String(d.unit||'');
+ var box=h('div',{style:'display:flex;flex-direction:column;gap:8px'});
+ items.forEach(function(it){
+  var v=Number(it&&it.value); if(!isFinite(v))return;
+  var pct=Math.max(3,Math.round(Math.abs(v)/max*100));
+  box.appendChild(h('div',{style:'display:flex;align-items:center;gap:8px'},
+   h('span',{class:'small',style:'min-width:74px;text-align:right'},String((it&&it.label)||'')),
+   h('span',{style:'flex:1;background:var(--brand-soft);border-radius:999px;overflow:hidden;height:12px'},
+    h('span',{style:'display:block;height:12px;width:'+pct+'%;background:var(--brand);border-radius:999px'})),
+   h('span',{class:'small',style:'min-width:44px;text-align:left'},(v%1?v.toFixed(1):String(v))+(unit?' '+unit:''))));
+ });
+ return box;
+}
+function diagramCard(d){
+ try{
+  if(!d||typeof d!=='object')return '';
+  var t=String(d.type||''), body=null;
+  if(t==='compare')body=dgCompare(d);
+  else if(t==='timeline')body=dgTimeline(d);
+  else if(t==='chart')body=dgChart(d);
+  else if(t==='shapes')body=dgShapes(d);
+  else if(t==='circuit')body=dgCircuit(d);
+  else if(t==='cell')body=dgCell(d);
+  if(!body)return '';
+  var title=String(d.title||'').slice(0,80);
+  return h('div',{class:'card',style:'margin:10px 0'},
+   title?h('h3',{style:'margin:0 0 10px;font-size:15px'},title):'',
+   body);
+ }catch(_){return ''}
+}
 function renderSummary(){
  const S=summary,o=$('#sumOut');
  /* the mistakes recorded against this material. When there are any, the summary
@@ -4201,6 +4358,7 @@ function renderSummary(){
  o.replaceChildren(h('div',{},
   h('div',{class:'card',style:'padding:0;overflow:hidden;border:0;box-shadow:none;background:none'},
    h('div',{class:'sumhead'},h('h2',{},S.title||'الملخص'),h('p',{},S.overview||'')),
+   diagramCard(S.diagram),
    sumBindingLine(),
    (function(){try{return nextStepCard()||''}catch(_){return ''}})(),
    (S.coverage&&S.coverage.line)?h('div',{class:'msg',role:'status',style:'margin:10px 0'},S.coverage.line):'',
